@@ -32,6 +32,7 @@
     { "action": "shell", "resource": "git log*", "effect": "allow" },
     { "action": "shell", "resource": "python scripts/validate_all.py*", "effect": "allow" },
     { "action": "shell", "resource": "python scripts/make_review_packet.py*", "effect": "allow" },
+    { "action": "shell", "resource": "powershell -ExecutionPolicy Bypass -File scripts/build_java.ps1*", "effect": "allow" },
     { "action": "shell", "resource": "git push --force*", "effect": "deny" },
     { "action": "shell", "resource": "git push -f*", "effect": "deny" },
     { "action": "shell", "resource": "git reset --hard*", "effect": "deny" },

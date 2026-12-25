@@ -1,6 +1,6 @@
-# QuestBook External Pack Format
+# KnoxQuest External Pack Format
 
-QuestBook separates the **public quest engine** from **quest content packs**. Any server or modpack can ship its own quests as pure JSON + `Translate/<LANG>/IG_UI.json` files without touching Java or altering `QuestBook_Client.jar`'s SHA-256.
+KnoxQuest separates the **public quest engine** from **quest content packs**. Any server or modpack can ship its own quests as pure JSON + `Translate/<LANG>/IG_UI.json` files without touching Java or altering `KnoxQuest_Client.jar`'s SHA-256.
 
 ## 1. Directory Structure of a Quest Pack
 
@@ -51,18 +51,18 @@ The validator verifies:
 
 ## 3. Private Content-Pack Migration Notes (Future `CoopPack_QuestPack`)
 
-> **Important:** Private/modpack-specific quests are **never** stored in the public `QuestBook` repository. They will live in a separate companion pack mod (`CoopPack_QuestPack`).
+> **Important:** Private/modpack-specific quests are **never** stored in the public `KnoxQuest` repository. They will live in a separate companion pack mod (`CoopPack_QuestPack`).
 
 Audit notes recorded during Phase 0 for the future converter script (migrating legacy `build_ftb_quests.py` + `CoopPack_FTBQuests.lua` + `IGUI_CoopFTB_*`):
 
 - **Legacy source layout:**
   - Generator script builds `CoopPack_FTBQuests.lua` (pure 7-bit ASCII) with `IGUI_CoopFTB_camp_*`, `IGUI_CoopFTB_ch_*`, `IGUI_CoopFTB_t_<id>`, `IGUI_CoopFTB_d_<id>`, and `IGUI_CoopFTB_rwt_*` keys written to `Translate/{RU,EN}/IG_UI.json`.
-  - Quest rows map cleanly to QuestBook JSON:
+  - Quest rows map cleanly to KnoxQuest JSON:
     - `campaign` -> `chapter_groups.json` group
     - `chain` (`chapter:step`) -> `chapters/<id>.json` + auto-grid `(x, y)` layout
     - `req` (`a+b`) -> `dependencies: ["a", "b"]`, `dependency_requirement: "all_completed"`
-    - `obj` (`COLLECT`, `SKILL`, `KILL`, `CRAFT`, `BUILD`, `EAT`, `READ`, `LOOT`, `ANIMAL`, `REPAIR`) -> QuestBook `tasks[]`
-    - `rew` / `choice` (`ITEM`, `XP`, `TITLE`) -> QuestBook `rewards[]` (with `team_reward: false`)
+    - `obj` (`COLLECT`, `SKILL`, `KILL`, `CRAFT`, `BUILD`, `EAT`, `READ`, `LOOT`, `ANIMAL`, `REPAIR`) -> KnoxQuest `tasks[]`
+    - `rew` / `choice` (`ITEM`, `XP`, `TITLE`) -> KnoxQuest `rewards[]` (with `team_reward: false`)
 - **Broken Legacy Item ID Replacements (Verified against `UnifiedCarts` Workshop `3841311674`):**
   - `coop42_015` reward `Base.FTZ_Wheelbarrow` -> replace with **`UnifiedCarts.Wheelbarrow`** (metal wheelbarrow, `DisplayName = Wheelbarrow`) or **`UnifiedCarts.WoodenWheelbarrow`** (craftable wooden wheelbarrow, `DisplayName = Wooden Wheelbarrow`).
   - `coop42_077` reward `Base.FTZ_GardenCart` -> replace with **`UnifiedCarts.GardenCart`** (`DisplayName = Garden Cart`).

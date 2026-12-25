@@ -2,7 +2,7 @@
 
 ## Scope
 
-QuestBook includes a client-side Java bytecode mod (`media/java/client/QuestBook_Client.jar`) loaded by ZombieBuddy and server-side Lua scripts handling multiplayer progression and rewards.
+KnoxQuest includes a client-side Java bytecode mod (`media/java/client/KnoxQuest_Client.jar`) loaded by ZombieBuddy and server-side Lua scripts handling multiplayer progression and rewards.
 
 Security-sensitive issues include:
 - Reward duplication, inventory spoofing, or privilege escalation in multiplayer (`OnClientCommand` validation).

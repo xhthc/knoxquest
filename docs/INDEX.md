@@ -1,4 +1,4 @@
-# QuestBook Documentation Index
+# KnoxQuest Documentation Index
 
 Start every session by reading **this file**, [`STATUS.md`](STATUS.md), and [`DECISIONS.md`](DECISIONS.md).
 

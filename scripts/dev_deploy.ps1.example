@@ -3,13 +3,13 @@
 
 param(
     [string]$TargetModsDir = "$env:USERPROFILE\Zomboid\mods",
-    [string]$BackupRoot = "$env:USERPROFILE\Zomboid\backups\QuestBook"
+    [string]$BackupRoot = "$env:USERPROFILE\Zomboid\backups\KnoxQuest"
 )
 
 $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $SourceModDir = Join-Path $RepoRoot "mod\42"
-$DestModDir = Join-Path $TargetModsDir "QuestBook"
+$DestModDir = Join-Path $TargetModsDir "KnoxQuest"
 $Dest42Dir = Join-Path $DestModDir "42"
 
 # 1. Stop-gate: refuse deploy while Project Zomboid is running
@@ -33,10 +33,10 @@ if (Test-Path $Dest42Dir) {
 }
 New-Item -ItemType Directory -Force -Path $Dest42Dir | Out-Null
 Copy-Item -Path (Join-Path $SourceModDir "*") -Destination $Dest42Dir -Recurse -Force
-Write-Output "Deployed QuestBook to: $Dest42Dir"
+Write-Output "Deployed KnoxQuest to: $Dest42Dir"
 
 # 4. Print client JAR SHA-256 (for ZombieBuddy mod_approvals.json)
-$clientJar = Join-Path $Dest42Dir "media\java\client\QuestBook_Client.jar"
+$clientJar = Join-Path $Dest42Dir "media\java\client\KnoxQuest_Client.jar"
 if (Test-Path $clientJar) {
     $sha = (Get-FileHash -Path $clientJar -Algorithm SHA256).Hash.ToLower()
     Write-Output "Client JAR SHA-256: $sha"

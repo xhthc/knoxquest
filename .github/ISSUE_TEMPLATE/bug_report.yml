@@ -1,5 +1,5 @@
 name: Bug Report
-description: Report a bug in QuestBook (UI, multiplayer sync, pack loading, or compatibility)
+description: Report a bug in KnoxQuest (UI, multiplayer sync, pack loading, or compatibility)
 title: "[Bug]: "
 labels: ["bug"]
 body:

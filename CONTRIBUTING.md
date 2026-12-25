@@ -1,6 +1,6 @@
-# Contributing to QuestBook
+# Contributing to KnoxQuest
 
-Thank you for your interest in contributing to **QuestBook**!
+Thank you for your interest in contributing to **KnoxQuest**!
 
 ## Core Rules
 

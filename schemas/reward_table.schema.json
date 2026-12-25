@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://questbook.example/schemas/reward_table.schema.json",
-  "title": "QuestBook Reward Table",
+  "$id": "https://knoxquest.example/schemas/reward_table.schema.json",
+  "title": "KnoxQuest Reward Table",
   "type": "object",
   "required": ["schema_version", "id", "title_key", "rolls", "entries"],
   "additionalProperties": false,

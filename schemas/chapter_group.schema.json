@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://questbook.example/schemas/chapter_group.schema.json",
-  "title": "QuestBook Chapter Groups",
+  "$id": "https://knoxquest.example/schemas/chapter_group.schema.json",
+  "title": "KnoxQuest Chapter Groups",
   "type": "object",
   "required": ["schema_version", "pack_id", "groups"],
   "additionalProperties": false,

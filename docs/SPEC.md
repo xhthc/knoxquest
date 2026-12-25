@@ -1,8 +1,8 @@
-# QuestBook Specification (MVP to v1)
+# KnoxQuest Specification (MVP to v1)
 
 ## 1. Product Vision
 
-**QuestBook** is a graph-based progression and survival guide engine for **Project Zomboid Build 42.23.0+** (Singleplayer & Multiplayer). Players open a clean zoomable/pannable node canvas, track chapters and dependencies, submit/complete tasks, and claim rewards. Pack authors ship pure JSON quest packs with zero Java compilation.
+**KnoxQuest** is a graph-based progression and survival guide engine for **Project Zomboid Build 42.23.0+** (Singleplayer & Multiplayer). Players open a clean zoomable/pannable node canvas, track chapters and dependencies, submit/complete tasks, and claim rewards. Pack authors ship pure JSON quest packs with zero Java compilation.
 
 ## 2. Core Data Model
 
@@ -71,7 +71,7 @@
 
 ## 7. Explicit Non-Goals (Out of Scope)
 
-To prevent bloat and maintain crisp focus, QuestBook will **NOT** implement:
+To prevent bloat and maintain crisp focus, KnoxQuest will **NOT** implement:
 - S / A / B / C quest grading or Hunter Rank systems
 - Fail conditions, timed failure penalties, or quest expiration timers
 - 3D character portraits or live animated avatars in the quest window

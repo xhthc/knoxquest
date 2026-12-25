@@ -1,21 +1,23 @@
-# QuestBook
+# KnoxQuest
 
-> **Status:** Phase 0 — Repository Bootstrap & Technical Audit complete. Gameplay/UI implementation begins in Phase 1.
+> **Status:** Phase 0.5 — Repository finalized as `KnoxQuest` (`xhthc/knoxquest`). Phase 1 vertical slice in progress.
 
-**QuestBook** is an open-source, data-driven graph quest engine for **Project Zomboid Build 42.23.0+**, built with a **Hybrid Java/ImGui Client + Pure Lua Authoritative Server** architecture.
+**KnoxQuest** — *An independent, open-source visual quest book for Project Zomboid Build 42 — inspired by graph-based progression mods like Minecraft's FTB Quests. Not affiliated with or endorsed by FTB Team.*
+
+Built with a **Hybrid Java/ImGui Client + Pure Lua Authoritative Server** architecture for **Project Zomboid Build 42.23.0+**.
 
 [Читать на русском (README.ru.md)](README.ru.md)
 
 ## Key Design Principles
 
-- **Engine vs. Quest Pack separation:** `QuestBook` ships only the engine, schemas, default theme, and a tiny 4-node `example_pack`. Server owners and modpack authors drop external JSON packs into `media/data/` without touching Java or rebuilding the client JAR.
-- **Zero approval churn:** All quest graphs, layouts, reward tables, and themes live **outside** `media/java/client/QuestBook_Client.jar`. Updating quests never changes the client JAR SHA-256 in ZombieBuddy's `mod_approvals.json`.
+- **Engine vs. Quest Pack separation:** `KnoxQuest` ships only the engine, schemas, default theme, and a tiny 4-node `example_pack`. Server owners and modpack authors drop external JSON packs into `media/data/` without touching Java or rebuilding the client JAR.
+- **Zero approval churn:** All quest graphs, layouts, reward tables, and themes live **outside** `media/java/client/KnoxQuest_Client.jar`. Updating quests never changes the client JAR SHA-256 in ZombieBuddy's `mod_approvals.json`.
 - **Multiplayer-safe & server-authoritative:** The dedicated server runs **pure Lua** (ZombieBuddy skips `media/java/client/` on dedicated servers automatically). Clients send intents (`claim`, `submit`, `pin`, `draft_save`); the server validates inventory/state, mutates player progress keyed by `username`, and prevents reward duplication.
 - **Viewpoint & Intel Arc friendly:** Client UI renders via an isolated Dear ImGui context (`ImGuiImplGl3`) using explicit context and FBO save/restore — never competing with vanilla debug ImGui or Project Viewpoint `0.1.7.2`.
 
 ## Repository Layout
 
-- `java/` — Gradle skeleton targeting JDK 21 bytecode (`--release 21`) for `media/java/client/QuestBook_Client.jar` and offline ZombieBuddy weaving smoke tests.
+- `java/` — Gradle skeleton targeting JDK 21 bytecode (`--release 21`) for `media/java/client/KnoxQuest_Client.jar` and offline ZombieBuddy weaving smoke tests.
 - `mod/42/` — Project Zomboid Build 42 mod layout (`mod.info`, `media/data/`, `media/fonts/`, `media/lua/{shared,server,client}/`).
 - `schemas/` — JSON Schemas for `theme.json`, chapter groups, chapters, and reward tables.
 - `docs/` — Architecture, spec, verified B42.23.0/ZB 2.3.4 API contract, design system, pack format, ADRs, and phase status (`docs/INDEX.md`).

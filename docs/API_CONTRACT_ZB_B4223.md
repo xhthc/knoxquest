@@ -31,7 +31,7 @@ Verified via `javap -p -c me.zed_0xff.zombie_buddy.JavaModInfo`:
 - **Client/Server automatic skip (`validateAndCreate`):**
   - Path containing `"media/java/client/"` -> logs `"Skipping client-only mod"` on dedicated servers.
   - Path containing `"media/java/server/"` -> logs `"Skipping server-only mod"` on clients.
-- **Implication for QuestBook:** Placing `QuestBook_Client.jar` at `mod/42/media/java/client/QuestBook_Client.jar` guarantees dedicated servers run pure Lua without needing Java loading or JAR approvals.
+- **Implication for KnoxQuest:** Placing `KnoxQuest_Client.jar` at `mod/42/media/java/client/KnoxQuest_Client.jar` guarantees dedicated servers run pure Lua without needing Java loading or JAR approvals.
 
 ---
 
@@ -64,12 +64,12 @@ Verified via `javap -p -c` on `viewpoint.platform.ImGuiFrame`, `viewpoint.platfo
 - **`DeadCountyNights.jar`** (SHA-256 `4c82f310bb74c3b6a47a8f20dcaceed0f423512189842c41ac53697e5b8f6456`): Uses **zero** ImGui. `FrameGenOverlayLogic` hooks Viewpoint's `AfterHudless` pass (before UI/HUD) and explicitly saves/restores VAO, program, sampler, texture, FBO, and viewport.
 - **`ArcFrame` (`Viewpoint_ArcB580_017`):** Uses **zero** ImGui and does not patch `Display.update` UI presentation; its GL memory barriers protect Viewpoint 3D compute/SSBO/shadow/framegen passes on Intel Arc B580.
 
-### 3.4 Coexistence Strategy for QuestBook (Contract)
-- **Own Isolated Context:** Create QuestBook's own `ImGuiContext` + `ImGuiImplGl3("#version 130")` on the RenderThread (never `ImGuiImplGlfw`).
-- **Strict Save/Restore:** On every frame where QuestBook UI is visible, save/restore `ImGui.getCurrentContext()`, `GL_DRAW_FRAMEBUFFER_BINDING` (bind FBO `0` while drawing), and defensively preserve viewport/scissor/program state; always call `ImGui.freeDrawData(drawData)`.
+### 3.4 Coexistence Strategy for KnoxQuest (Contract)
+- **Own Isolated Context:** Create KnoxQuest's own `ImGuiContext` + `ImGuiImplGl3("#version 130")` on the RenderThread (never `ImGuiImplGlfw`).
+- **Strict Save/Restore:** On every frame where KnoxQuest UI is visible, save/restore `ImGui.getCurrentContext()`, `GL_DRAW_FRAMEBUFFER_BINDING` (bind FBO `0` while drawing), and defensively preserve viewport/scissor/program state; always call `ImGui.freeDrawData(drawData)`.
 - **Hook Point:** Patch `org.lwjglx.opengl.Display.update()` `@OnEnter` (RenderThread, same stage as Viewpoint's `SettingsWindow.render()`). **UNVERIFIED (runtime):** Exact patch ordering relative to Viewpoint's `FrameGenPass.presenting()` when Frame Generation is enabled on Intel Arc B580 / GTX 1060 6GB — must be live-tested in Phase 1.
 - **GLFW Text Input:** Chain `GLFW.glfwSetCharCallback` and always invoke the previous callback so Viewpoint and PZ never lose text input.
-- **Viewpoint Cursor Unlock & Input Blocking:** While QuestBook is open, either host a lightweight Lua modal anchor recognized by PZ/Viewpoint (`UIManager` modal) or explicitly gate `MouseStateCache` / `KeyboardState` + Viewpoint cursor mode so FP camera look unlocks cleanly and restores prior state on close. **UNVERIFIED (runtime):** Exact interaction with Viewpoint `FP.cursorMode()` and `ProjectViewpointQOL` auto-relock — must be live-tested in Phase 1.
+- **Viewpoint Cursor Unlock & Input Blocking:** While KnoxQuest is open, either host a lightweight Lua modal anchor recognized by PZ/Viewpoint (`UIManager` modal) or explicitly gate `MouseStateCache` / `KeyboardState` + Viewpoint cursor mode so FP camera look unlocks cleanly and restores prior state on close. **UNVERIFIED (runtime):** Exact interaction with Viewpoint `FP.cursorMode()` and `ProjectViewpointQOL` auto-relock — must be live-tested in Phase 1.
 
 ---
 

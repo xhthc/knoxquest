@@ -1,6 +1,6 @@
-# QuestBook Design System (Starter Contract for Astra UI)
+# KnoxQuest Design System (Starter Contract for Astra Coder)
 
-This document defines the visual language and ImGui rendering contract for **QuestBook**. All tokens are externalized in `mod/42/media/data/theme.json` and validated by `schemas/theme.schema.json`.
+This document defines the visual language and ImGui rendering contract for **KnoxQuest**. All tokens are externalized in `mod/42/media/data/theme.json` and validated by `schemas/theme.schema.json`.
 
 ## 1. Visual Direction
 

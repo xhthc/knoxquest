@@ -1,4 +1,4 @@
-# QuestBook Architecture
+# KnoxQuest Architecture
 
 ## 1. High-Level Topology: Hybrid Java/ImGui Client + Pure Lua Server
 
@@ -9,7 +9,7 @@
 |  [External JSON Packs + theme.json] (mod/42/media/data) |
 |                    |  (hot-reloadable, outside JAR)     |
 |                    v                                    |
-|  [Java Client: QuestBook_Client.jar (ZombieBuddy 2.3.4)]|
+|  [Java Client: KnoxQuest_Client.jar (ZombieBuddy 2.3.4)]|
 |    - Isolated ImGuiContext + ImGuiImplGl3 (RenderThread)|
 |    - ImDrawList DAG Canvas, Inspector, Edit Mode        |
 |    - Item Icon Texture Bridge (Texture.getID())         |
@@ -43,16 +43,16 @@
 ## 2. Why This Split Works
 
 1. **Zero Java on Dedicated Server:** ZombieBuddy `2.3.4` (`JavaModInfo.validateAndCreate`) automatically skips `media/java/client/*` on dedicated servers. Server owners do not need ZombieBuddy or JAR approvals on headless Linux/Windows servers.
-2. **Zero Approval Churn (`mod_approvals.json`):** `QuestBook_Client.jar` contains **only engine code**. All quest graphs, reward tables, layouts, and `theme.json` live in external files under `media/data/` (and in third-party Quest Pack mods). Editing quests never changes the client JAR SHA-256.
+2. **Zero Approval Churn (`mod_approvals.json`):** `KnoxQuest_Client.jar` contains **only engine code**. All quest graphs, reward tables, layouts, and `theme.json` live in external files under `media/data/` (and in third-party Quest Pack mods). Editing quests never changes the client JAR SHA-256.
 3. **60+ FPS Graph Rendering:** Dear ImGui `ImDrawList` (already bundled inside PZ 42.23.0's `projectzomboid.jar` + `imgui-java64.dll`) renders hundreds of nodes, smooth bezier/orthogonal links, pan/zoom, and item textures without Kahlua/ISUI layout lag.
 4. **Coexistence with Viewpoint `0.1.7.2` & ArcFrame:** Client ImGui runs in its own isolated `ImGuiContext` with strict context + FBO save/restore on `Display.update` (RenderThread) — see `docs/API_CONTRACT_ZB_B4223.md` and `ADR-005`.
 
 ## 3. External JSON Pack Discovery & Hot-Reload
 
 1. **Discovery Order:**
-   - Base engine default theme: `QuestBook/42/media/data/theme.json`
-   - Built-in demo pack (disabled automatically if an external pack registers or if configured off): `QuestBook/42/media/data/example_pack/`
-   - External Quest Pack mods: Any enabled mod providing `media/data/questbook_pack/` (or registering via `QuestBook.registerPack(packManifest)` in `lua/shared/`).
+   - Base engine default theme: `KnoxQuest/42/media/data/theme.json`
+   - Built-in demo pack (disabled automatically if an external pack registers or if configured off): `KnoxQuest/42/media/data/example_pack/`
+   - External Quest Pack mods: Any enabled mod providing `media/data/knoxquest_pack/` (or registering via `KnoxQuest.registerPack(packManifest)` in `lua/shared/`).
 2. **Hot-Reload Flow (Dev & Edit Mode):**
    - Theme hot-reload (`theme.json`): Client re-reads JSON and updates ImGui color/sizing tokens in place (font atlas rebuilds only if `font_file` or pixel sizes changed).
    - Pack hot-reload (`draft -> publish`): Admin edits graph in Edit Mode -> saves draft JSON -> validates DAG (acyclic, valid refs) -> publishes -> server increments `packRevision` and broadcasts `pack_reloaded` to connected clients.

@@ -4,10 +4,10 @@ Use `python scripts/make_review_packet.py` to generate a scrubbed packet in `bui
 
 ---
 
-## QuestBook Review Handoff
+## KnoxQuest Review Handoff
 
 - **Phase / Milestone:** `<Phase X — short title>`
-- **Agent / Role:** `<Neon Architect | Astra UI | Reviewer>`
+- **Agent / Role:** `<Neon Architect | Astra Coder | Reviewer>`
 - **Branch / Commit:** `<branch @ short-sha>`
 - **Client JAR SHA-256 changed?** `<No | Yes: <sha256>>`
 

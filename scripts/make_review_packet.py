@@ -79,7 +79,7 @@ def main() -> int:
     now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%SZ")
     packet = "\n".join(
         [
-            "# QuestBook Review Packet",
+            "# KnoxQuest Review Packet",
             "",
             f"- Generated (UTC): `{now_utc}`",
             f"- Branch: `{git_branch or 'uninitialized'}`",

@@ -11,4 +11,4 @@ pzInstallDir=/path/to/ProjectZomboid
 zombieBuddyJar=/path/to/ZombieBuddy.jar
 
 # Optional: deterministic timestamp for reproducible client JAR SHA-256
-# questbookJarTimestamp=2026-01-01T00:00:00Z
+# knoxquestJarTimestamp=2026-01-01T00:00:00Z

@@ -4,7 +4,7 @@ plugins {
     id 'java'
 }
 
-group = 'io.github.questbook'
+group = 'io.github.xhthc.knoxquest'
 version = '0.1.0-alpha'
 
 java {
@@ -35,7 +35,7 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 tasks.named('jar', Jar) {
-    archiveFileName.set('QuestBook_Client.jar')
+    archiveFileName.set('KnoxQuest_Client.jar')
     destinationDirectory.set(layout.projectDirectory.dir('../mod/42/media/java/client'))
     preserveFileTimestamps = false
     reproducibleFileOrder = true
@@ -72,7 +72,7 @@ tasks.register('offlineWeaveTest', JavaExec) {
     group = 'verification'
     description = 'Runs offline ZombieBuddy PatchEngine weaving smoke test without launching PZ.'
     dependsOn 'verifyLocalDeps', 'testClasses'
-    mainClass.set('io.github.questbook.OfflineWeaveSmokeTest')
+    mainClass.set('io.github.xhthc.knoxquest.OfflineWeaveSmokeTest')
     classpath = sourceSets.test.runtimeClasspath
     // Needed when offline smoke tests use PatchEngine / Unsafe stubs on JDK 21+
     jvmArgs '--add-opens=java.base/java.lang=ALL-UNNAMED'

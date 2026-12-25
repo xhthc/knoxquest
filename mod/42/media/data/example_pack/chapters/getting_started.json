@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "getting_started",
   "group_id": "basics",
-  "title_key": "IGUI_QuestBook_Example_Ch_GettingStarted",
+  "title_key": "IGUI_KnoxQuest_Example_Ch_GettingStarted",
   "title_fallback": "First Day in Knox",
   "icon": "Base.Hammer",
   "order": 10,
@@ -10,8 +10,8 @@
   "quests": [
     {
       "id": "ex_welcome",
-      "title_key": "IGUI_QuestBook_Example_Q_Welcome_Title",
-      "desc_key": "IGUI_QuestBook_Example_Q_Welcome_Desc",
+      "title_key": "IGUI_KnoxQuest_Example_Q_Welcome_Title",
+      "desc_key": "IGUI_KnoxQuest_Example_Q_Welcome_Desc",
       "icon": "Base.Notebook",
       "shape": "hexagon",
       "size": 1.2,
@@ -37,8 +37,8 @@
     },
     {
       "id": "ex_water",
-      "title_key": "IGUI_QuestBook_Example_Q_Water_Title",
-      "desc_key": "IGUI_QuestBook_Example_Q_Water_Desc",
+      "title_key": "IGUI_KnoxQuest_Example_Q_Water_Title",
+      "desc_key": "IGUI_KnoxQuest_Example_Q_Water_Desc",
       "icon": "Base.WaterBottle",
       "shape": "rounded_square",
       "x": 2.0,
@@ -65,8 +65,8 @@
     },
     {
       "id": "ex_tools",
-      "title_key": "IGUI_QuestBook_Example_Q_Tools_Title",
-      "desc_key": "IGUI_QuestBook_Example_Q_Tools_Desc",
+      "title_key": "IGUI_KnoxQuest_Example_Q_Tools_Title",
+      "desc_key": "IGUI_KnoxQuest_Example_Q_Tools_Desc",
       "icon": "Base.Hammer",
       "shape": "rounded_square",
       "x": 2.0,
@@ -95,8 +95,8 @@
     },
     {
       "id": "ex_first_shelter",
-      "title_key": "IGUI_QuestBook_Example_Q_Shelter_Title",
-      "desc_key": "IGUI_QuestBook_Example_Q_Shelter_Desc",
+      "title_key": "IGUI_KnoxQuest_Example_Q_Shelter_Title",
+      "desc_key": "IGUI_KnoxQuest_Example_Q_Shelter_Desc",
       "icon": "Base.NailsBox",
       "shape": "diamond",
       "size": 1.15,
