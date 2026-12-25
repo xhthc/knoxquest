@@ -1,0 +1,14 @@
+{
+  "IGUI_QuestBook_Title": "QuestBook",
+  "IGUI_QuestBook_Example_Group_Basics": "Getting Started",
+  "IGUI_QuestBook_Example_Ch_GettingStarted": "First Day in Knox",
+  "IGUI_QuestBook_Example_Crate_Starter": "Starter Supply Crate",
+  "IGUI_QuestBook_Example_Q_Welcome_Title": "Open Your Journal",
+  "IGUI_QuestBook_Example_Q_Welcome_Desc": "Check off this introductory node to learn how QuestBook graphs unlock.",
+  "IGUI_QuestBook_Example_Q_Water_Title": "Stay Hydrated",
+  "IGUI_QuestBook_Example_Q_Water_Desc": "Keep a Water Bottle in your inventory.",
+  "IGUI_QuestBook_Example_Q_Tools_Title": "Basic Toolkit",
+  "IGUI_QuestBook_Example_Q_Tools_Desc": "Find a Hammer to start fortifying shelter.",
+  "IGUI_QuestBook_Example_Q_Shelter_Title": "First Fortification",
+  "IGUI_QuestBook_Example_Q_Shelter_Desc": "Build any structure or barricade to claim a Starter Supply Crate."
+}

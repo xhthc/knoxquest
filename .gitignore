@@ -1,0 +1,40 @@
+# Build outputs & Gradle
+build/
+.gradle/
+java/build/
+java/.gradle/
+out/
+target/
+*.class
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+
+# Local configuration & secrets (NEVER commit)
+gradle.properties
+*.local.*
+.env
+.env.*
+.secret-denylist.local.txt
+scripts/dev_deploy.local.ps1
+
+# Project Zomboid runtime / approval / log artifacts
+Zomboid/
+console.txt
+mod_approvals.json
+*.log
+hs_err_pid*.log
+replay_pid*.log
+
+# Fonts (downloaded or placed locally; do not commit proprietary/game fonts)
+mod/42/media/fonts/*.ttf
+mod/42/media/fonts/*.otf
+
+# Python & OS / IDE noise
+__pycache__/
+*.py[cod]
+.venv/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

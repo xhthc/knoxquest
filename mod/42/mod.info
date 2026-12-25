@@ -1,0 +1,10 @@
+name=QuestBook
+id=QuestBook
+author=QuestBook Contributors
+description=Data-driven graph quest engine for Project Zomboid Build 42 (Hybrid Java/ImGui Client + Pure Lua Server).
+modversion=0.1.0-alpha
+versionMin=42.23
+require=\ZombieBuddy
+ZBVersionMin=2.3.4
+javaJarFile=media/java/client/QuestBook_Client.jar
+javaPkgName=io.github.questbook

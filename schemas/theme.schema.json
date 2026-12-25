@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://questbook.example/schemas/theme.schema.json",
+  "title": "QuestBook Theme",
+  "type": "object",
+  "required": ["schema_version", "name", "palette", "typography", "nodes", "motion"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "palette": {
+      "type": "object",
+      "required": [
+        "canvas_bg",
+        "canvas_grid",
+        "panel_bg",
+        "panel_elevated",
+        "border_subtle",
+        "border_strong",
+        "text_primary",
+        "text_secondary",
+        "text_muted",
+        "accent_primary",
+        "state_locked",
+        "state_available",
+        "state_in_progress",
+        "state_claimable",
+        "state_completed",
+        "edge_locked",
+        "edge_unlocked",
+        "edge_completed"
+      ],
+      "additionalProperties": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$" }
+    },
+    "typography": {
+      "type": "object",
+      "required": ["font_file", "base_size_px", "title_size_px", "label_size_px", "cyrillic_range"],
+      "properties": {
+        "font_file": { "type": "string", "minLength": 1 },
+        "base_size_px": { "type": "number", "minimum": 10, "maximum": 28 },
+        "title_size_px": { "type": "number", "minimum": 14, "maximum": 36 },
+        "label_size_px": { "type": "number", "minimum": 9, "maximum": 24 },
+        "cyrillic_range": { "type": "boolean" }
+      }
+    },
+    "nodes": {
+      "type": "object",
+      "required": ["default_shape", "base_size_px", "border_thickness_px", "edge_thickness_px", "shapes"],
+      "properties": {
+        "default_shape": { "type": "string", "enum": ["circle", "rounded_square", "square", "hexagon", "diamond", "gear"] },
+        "base_size_px": { "type": "number", "minimum": 24, "maximum": 96 },
+        "border_thickness_px": { "type": "number", "minimum": 1, "maximum": 6 },
+        "edge_thickness_px": { "type": "number", "minimum": 1, "maximum": 6 },
+        "shapes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "enum": ["circle", "rounded_square", "square", "hexagon", "diamond", "gear"] }
+        }
+      }
+    },
+    "motion": {
+      "type": "object",
+      "required": ["reduced_motion_default", "claimable_pulse_hz", "hover_scale"],
+      "properties": {
+        "reduced_motion_default": { "type": "boolean" },
+        "claimable_pulse_hz": { "type": "number", "minimum": 0, "maximum": 3 },
+        "hover_scale": { "type": "number", "minimum": 1.0, "maximum": 1.25 }
+      }
+    }
+  }
+}

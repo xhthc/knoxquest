@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://questbook.example/schemas/reward_table.schema.json",
+  "title": "QuestBook Reward Table",
+  "type": "object",
+  "required": ["schema_version", "id", "title_key", "rolls", "entries"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+    "title_key": { "type": "string", "minLength": 1 },
+    "title_fallback": { "type": "string" },
+    "crate_item_id": { "type": "string" },
+    "rolls": { "type": "integer", "minimum": 1, "maximum": 10 },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["item", "count", "weight"],
+        "additionalProperties": false,
+        "properties": {
+          "item": { "type": "string", "minLength": 1 },
+          "count": { "type": "integer", "minimum": 1 },
+          "weight": { "type": "number", "exclusiveMinimum": 0 }
+        }
+      }
+    }
+  }
+}

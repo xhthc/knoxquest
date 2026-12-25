@@ -1,0 +1,40 @@
+name: Bug Report
+description: Report a bug in QuestBook (UI, multiplayer sync, pack loading, or compatibility)
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: pz_version
+    attributes:
+      label: Project Zomboid & ZombieBuddy Versions
+      placeholder: "PZ 42.23.0, ZombieBuddy 2.3.4"
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Environment
+      options:
+        - Singleplayer
+        - Multiplayer (Client)
+        - Multiplayer (Dedicated Server)
+    validations:
+      required: true
+  - type: input
+    id: gpu_mods
+    attributes:
+      label: GPU & Relevant Mods (e.g., Viewpoint, ArcFrame)
+      placeholder: "Intel Arc B580 / GTX 1060, Viewpoint 0.1.7.2"
+  - type: textarea
+    id: description
+    attributes:
+      label: What Happened?
+      description: Describe the expected vs. actual behavior and reproduction steps.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Log Excerpt (Sanitized)
+      description: Remove personal paths, usernames, IPs, and tokens before pasting.
+      render: text

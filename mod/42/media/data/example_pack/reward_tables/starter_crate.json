@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "starter_crate",
+  "title_key": "IGUI_QuestBook_Example_Crate_Starter",
+  "title_fallback": "Starter Supply Crate",
+  "rolls": 1,
+  "entries": [
+    { "item": "Base.TinnedBeans", "count": 2, "weight": 40 },
+    { "item": "Base.AlcoholBandage", "count": 2, "weight": 35 },
+    { "item": "Base.Battery", "count": 2, "weight": 25 }
+  ]
+}

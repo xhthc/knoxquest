@@ -1,0 +1,14 @@
+{
+  "IGUI_QuestBook_Title": "QuestBook",
+  "IGUI_QuestBook_Example_Group_Basics": "Основы выживания",
+  "IGUI_QuestBook_Example_Ch_GettingStarted": "Первый день в Ноксе",
+  "IGUI_QuestBook_Example_Crate_Starter": "Стартовый ящик припасов",
+  "IGUI_QuestBook_Example_Q_Welcome_Title": "Открой журнал",
+  "IGUI_QuestBook_Example_Q_Welcome_Desc": "Отметь этот вводный узел, чтобы увидеть, как открываются ветки графа QuestBook.",
+  "IGUI_QuestBook_Example_Q_Water_Title": "Запас воды",
+  "IGUI_QuestBook_Example_Q_Water_Desc": "Найди и держи в инвентаре бутылку воды.",
+  "IGUI_QuestBook_Example_Q_Tools_Title": "Базовый инструмент",
+  "IGUI_QuestBook_Example_Q_Tools_Desc": "Найди молоток для укрепления убежища.",
+  "IGUI_QuestBook_Example_Q_Shelter_Title": "Первое укрепление",
+  "IGUI_QuestBook_Example_Q_Shelter_Desc": "Построй любой объект или баррикаду, чтобы получить стартовый ящик припасов."
+}

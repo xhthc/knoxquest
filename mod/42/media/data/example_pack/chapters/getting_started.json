@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "id": "getting_started",
+  "group_id": "basics",
+  "title_key": "IGUI_QuestBook_Example_Ch_GettingStarted",
+  "title_fallback": "First Day in Knox",
+  "icon": "Base.Hammer",
+  "order": 10,
+  "default_quest_shape": "rounded_square",
+  "quests": [
+    {
+      "id": "ex_welcome",
+      "title_key": "IGUI_QuestBook_Example_Q_Welcome_Title",
+      "desc_key": "IGUI_QuestBook_Example_Q_Welcome_Desc",
+      "icon": "Base.Notebook",
+      "shape": "hexagon",
+      "size": 1.2,
+      "x": 0.0,
+      "y": 0.0,
+      "dependencies": [],
+      "team_reward": false,
+      "tasks": [
+        {
+          "id": "t_read_intro",
+          "type": "checkmark"
+        }
+      ],
+      "rewards": [
+        {
+          "id": "r_bandage",
+          "type": "item",
+          "item": "Base.Bandage",
+          "count": 2,
+          "team_reward": false
+        }
+      ]
+    },
+    {
+      "id": "ex_water",
+      "title_key": "IGUI_QuestBook_Example_Q_Water_Title",
+      "desc_key": "IGUI_QuestBook_Example_Q_Water_Desc",
+      "icon": "Base.WaterBottle",
+      "shape": "rounded_square",
+      "x": 2.0,
+      "y": -1.0,
+      "dependencies": ["ex_welcome"],
+      "team_reward": false,
+      "tasks": [
+        {
+          "id": "t_bottle",
+          "type": "item",
+          "item": "Base.WaterBottle",
+          "count": 1,
+          "consume": false
+        }
+      ],
+      "rewards": [
+        {
+          "id": "r_xp_forage",
+          "type": "xp",
+          "perk": "PlantScavenging",
+          "amount": 100
+        }
+      ]
+    },
+    {
+      "id": "ex_tools",
+      "title_key": "IGUI_QuestBook_Example_Q_Tools_Title",
+      "desc_key": "IGUI_QuestBook_Example_Q_Tools_Desc",
+      "icon": "Base.Hammer",
+      "shape": "rounded_square",
+      "x": 2.0,
+      "y": 1.0,
+      "dependencies": ["ex_welcome"],
+      "team_reward": false,
+      "tasks": [
+        {
+          "id": "t_hammer",
+          "type": "item",
+          "item": "Base.Hammer",
+          "count": 1,
+          "consume": false
+        }
+      ],
+      "rewards": [
+        {
+          "id": "r_choice_tool",
+          "type": "choice",
+          "choices": [
+            { "item": "Base.Saw", "count": 1 },
+            { "item": "Base.Screwdriver", "count": 1 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ex_first_shelter",
+      "title_key": "IGUI_QuestBook_Example_Q_Shelter_Title",
+      "desc_key": "IGUI_QuestBook_Example_Q_Shelter_Desc",
+      "icon": "Base.NailsBox",
+      "shape": "diamond",
+      "size": 1.15,
+      "x": 4.0,
+      "y": 0.0,
+      "dependencies": ["ex_water", "ex_tools"],
+      "dependency_requirement": "all_completed",
+      "team_reward": false,
+      "tasks": [
+        {
+          "id": "t_build_barricade",
+          "type": "build",
+          "target": "ANY",
+          "count": 1
+        }
+      ],
+      "rewards": [
+        {
+          "id": "r_starter_crate",
+          "type": "loot_crate",
+          "table_id": "starter_crate"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://questbook.example/schemas/chapter_group.schema.json",
+  "title": "QuestBook Chapter Groups",
+  "type": "object",
+  "required": ["schema_version", "pack_id", "groups"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "pack_id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+    "pack_version": { "type": "string" },
+    "groups": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "title_key", "order", "chapters"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+          "title_key": { "type": "string", "minLength": 1 },
+          "title_fallback": { "type": "string" },
+          "order": { "type": "integer" },
+          "chapters": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "pattern": "^[a-z0-9_]+$" }
+          }
+        }
+      }
+    }
+  }
+}

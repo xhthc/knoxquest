@@ -1,0 +1,14 @@
+# Copy this file to gradle.properties (gitignored) and set local paths,
+# OR export PZ_INSTALL_DIR and ZOMBIEBUDDY_JAR as environment variables.
+#
+# NEVER commit gradle.properties or hardcode personal paths in tracked files.
+
+# Path to your local Project Zomboid Build 42.23.0 installation directory
+# (must contain projectzomboid.jar)
+pzInstallDir=/path/to/ProjectZomboid
+
+# Path to ZombieBuddy 2.3.4+ JAR (either in PZ root or Workshop 3619862853/mods/ZombieBuddy/libs/ZombieBuddy.jar)
+zombieBuddyJar=/path/to/ZombieBuddy.jar
+
+# Optional: deterministic timestamp for reproducible client JAR SHA-256
+# questbookJarTimestamp=2026-01-01T00:00:00Z

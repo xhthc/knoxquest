@@ -1,0 +1,79 @@
+import java.security.MessageDigest
+
+plugins {
+    id 'java'
+}
+
+group = 'io.github.questbook'
+version = '0.1.0-alpha'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+def pzInstallDir = (findProperty('pzInstallDir') ?: System.getenv('PZ_INSTALL_DIR') ?: '').toString().trim()
+def zombieBuddyJarPath = (findProperty('zombieBuddyJar') ?: System.getenv('ZOMBIEBUDDY_JAR') ?: '').toString().trim()
+def pzJarFile = pzInstallDir ? file("${pzInstallDir}/projectzomboid.jar") : null
+def zbJarFile = zombieBuddyJarPath ? file(zombieBuddyJarPath) : (pzInstallDir ? file("${pzInstallDir}/ZombieBuddy.jar") : null)
+
+dependencies {
+    if (pzJarFile != null && pzJarFile.exists()) {
+        compileOnly files(pzJarFile)
+        testImplementation files(pzJarFile)
+    }
+    if (zbJarFile != null && zbJarFile.exists()) {
+        compileOnly files(zbJarFile)
+        testImplementation files(zbJarFile)
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+}
+
+tasks.named('jar', Jar) {
+    archiveFileName.set('QuestBook_Client.jar')
+    destinationDirectory.set(layout.projectDirectory.dir('../mod/42/media/java/client'))
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    doLast {
+        def outJar = archiveFile.get().asFile
+        def digest = MessageDigest.getInstance('SHA-256')
+        outJar.withInputStream { is ->
+            byte[] buf = new byte[8192]
+            int read
+            while ((read = is.read(buf)) != -1) {
+                digest.update(buf, 0, read)
+            }
+        }
+        def sha256 = digest.digest().collect { String.format('%02x', it) }.join('')
+        logger.lifecycle("Built client JAR: ${outJar.name}")
+        logger.lifecycle("SHA-256 (for mod_approvals.json): ${sha256}")
+    }
+}
+
+tasks.register('verifyLocalDeps') {
+    group = 'verification'
+    description = 'Checks that local PZ 42.23.0 projectzomboid.jar and ZombieBuddy.jar are configured.'
+    doLast {
+        if (pzJarFile == null || !pzJarFile.exists()) {
+            throw new GradleException('Missing projectzomboid.jar. Set pzInstallDir in gitignored gradle.properties or PZ_INSTALL_DIR env var.')
+        }
+        if (zbJarFile == null || !zbJarFile.exists()) {
+            throw new GradleException('Missing ZombieBuddy.jar. Set zombieBuddyJar in gitignored gradle.properties or ZOMBIEBUDDY_JAR env var.')
+        }
+    }
+}
+
+tasks.register('offlineWeaveTest', JavaExec) {
+    group = 'verification'
+    description = 'Runs offline ZombieBuddy PatchEngine weaving smoke test without launching PZ.'
+    dependsOn 'verifyLocalDeps', 'testClasses'
+    mainClass.set('io.github.questbook.OfflineWeaveSmokeTest')
+    classpath = sourceSets.test.runtimeClasspath
+    // Needed when offline smoke tests use PatchEngine / Unsafe stubs on JDK 21+
+    jvmArgs '--add-opens=java.base/java.lang=ALL-UNNAMED'
+}

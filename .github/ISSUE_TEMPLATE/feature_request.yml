@@ -1,0 +1,28 @@
+name: Feature Request
+description: Propose a new engine capability, schema field, or UI enhancement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / Use Case
+      description: What gameplay or quest-pack authoring problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Design
+      description: Describe the desired behavior and verify it aligns with docs/SPEC.md Non-Goals.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Scope Checks
+      options:
+        - label: Checked docs/SPEC.md Non-Goals to ensure this is in scope
+          required: true
+        - label: Keeps QuestBook engine generic (no modpack-specific hardcoded item IDs)
+          required: true

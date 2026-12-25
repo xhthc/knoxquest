@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "name": "QuestBook Dark Slate",
+  "palette": {
+    "canvas_bg": "#11151C",
+    "canvas_grid": "#1B222E",
+    "panel_bg": "#171C26",
+    "panel_elevated": "#202736",
+    "border_subtle": "#2B3447",
+    "border_strong": "#3E4C66",
+    "text_primary": "#E8EEF7",
+    "text_secondary": "#A7B4C9",
+    "text_muted": "#6E7C94",
+    "accent_primary": "#4EA1FF",
+    "state_locked": "#3B4252",
+    "state_available": "#4EA1FF",
+    "state_in_progress": "#F59E0B",
+    "state_claimable": "#10B981",
+    "state_completed": "#22C55E",
+    "edge_locked": "#2D3648",
+    "edge_unlocked": "#64748B",
+    "edge_completed": "#22C55E"
+  },
+  "typography": {
+    "font_file": "media/fonts/ui-regular.ttf",
+    "base_size_px": 15,
+    "title_size_px": 20,
+    "label_size_px": 13,
+    "cyrillic_range": true
+  },
+  "nodes": {
+    "default_shape": "rounded_square",
+    "base_size_px": 48,
+    "border_thickness_px": 2.0,
+    "edge_thickness_px": 2.5,
+    "shapes": ["circle", "rounded_square", "square", "hexagon", "diamond", "gear"]
+  },
+  "motion": {
+    "reduced_motion_default": false,
+    "claimable_pulse_hz": 1.2,
+    "hover_scale": 1.06
+  }
+}
