@@ -1,0 +1,82 @@
+package io.github.xhthc.knoxquest.runtime;
+
+import zombie.core.textures.Texture;
+import zombie.scripting.ScriptManager;
+import zombie.scripting.objects.Item;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Lazy, fail-closed item icon texture cache mapping PZ item IDs (e.g. {@code Base.Hammer})
+ * to OpenGL texture IDs and atlas UVs for {@code ImDrawList.addImage}.
+ */
+public final class ItemTextureCache {
+    public static final class IconTex {
+        public final int texId;
+        public final float u0;
+        public final float v0;
+        public final float u1;
+        public final float v1;
+
+        public IconTex(int texId, float u0, float v0, float u1, float v1) {
+            this.texId = texId;
+            this.u0 = u0;
+            this.v0 = v0;
+            this.u1 = u1;
+            this.v1 = v1;
+        }
+    }
+
+    private static final IconTex MISSING = new IconTex(-1, 0f, 0f, 1f, 1f);
+    private final Map<String, IconTex> cache = new ConcurrentHashMap<>();
+
+    public void clear() {
+        cache.clear();
+    }
+
+    /**
+     * Returns a valid {@link IconTex} with {@code texId > 0}, or {@code null} if unavailable.
+     */
+    public IconTex get(String itemId) {
+        if (itemId == null || itemId.isEmpty()) {
+            return null;
+        }
+        IconTex cached = cache.get(itemId);
+        if (cached != null) {
+            return cached == MISSING ? null : cached;
+        }
+        IconTex resolved = resolve(itemId);
+        cache.put(itemId, resolved != null ? resolved : MISSING);
+        return resolved;
+    }
+
+    private static IconTex resolve(String itemId) {
+        try {
+            Texture tex = null;
+            if (ScriptManager.instance != null) {
+                Item item = ScriptManager.instance.FindItem(itemId);
+                if (item != null) {
+                    tex = item.getNormalTexture();
+                    if (tex == null) {
+                        String icon = item.getIcon();
+                        if (icon != null && !icon.isEmpty()) {
+                            tex = Texture.getSharedTexture("Item_" + icon);
+                        }
+                    }
+                }
+            }
+            if (tex == null) {
+                int dot = itemId.lastIndexOf('.');
+                String shortName = dot >= 0 ? itemId.substring(dot + 1) : itemId;
+                tex = Texture.getSharedTexture("Item_" + shortName);
+            }
+            if (tex != null && tex.getID() > 0 && tex.getWidth() > 0 && tex.getHeight() > 0) {
+                return new IconTex(tex.getID(), tex.getXStart(), tex.getYStart(), tex.getXEnd(), tex.getYEnd());
+            }
+        } catch (Throwable ignored) {
+            // Fail closed: render '?' placeholder instead of crashing UI.
+        }
+        return null;
+    }
+}

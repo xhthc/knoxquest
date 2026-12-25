@@ -17,16 +17,16 @@ Configure paths via either:
 
 ## Commands
 
-With Gradle installed locally:
+Recommended one-command build, pure-Java unit tests, deterministic JAR + SHA-256, and real offline ZombieBuddy `2.3.4` weaving test:
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/build_java.ps1
+```
+
+Or with Gradle installed locally:
 ```bash
+gradle -p java coreUnitTests
 gradle -p java jar
 gradle -p java offlineWeaveTest
 ```
 
-Or directly with JDK `javac` / `jar` (no Gradle required during Phase 0/1 bring-up):
-```powershell
-javac --release 21 -encoding UTF-8 -cp "$env:PZ_INSTALL_DIR\projectzomboid.jar;$env:ZOMBIEBUDDY_JAR" -d java\build\classes java\src\main\java\io\github\knoxquest\KnoxQuestMarker.java
-jar --create --date=2026-01-01T00:00:00Z --file mod\42\media\java\client\KnoxQuest_Client.jar -C java\build\classes .
-```
-
-> **Phase 0 Note:** No `@Patch` hooks or UI rendering code exist yet. `KnoxQuestMarker.java` and `OfflineWeaveSmokeTest.java` are intentionally minimal placeholders.
+> **Phase 1 Status (`[OFFLINE-VERIFIED]`):** Compiles with `--release 21`, runs pure-Java `CoreUnitTests` (zero PZ JARs), builds deterministic `mod/42/media/java/client/KnoxQuest_Client.jar` (zero JSON packed inside), and verifies real `PatchEngine.applyPatches("io.github.xhthc.knoxquest", cl)` against local `projectzomboid.jar` + `ZombieBuddy.jar`.

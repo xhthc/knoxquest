@@ -1,7 +1,7 @@
 # KnoxQuest Project Status
 
-**Current Phase:** Phase 0.5 — Repo Finalization & Multi-Agent Parity (**Complete**)
-**Next Milestone:** Phase 1 — Buildable ImGui Vertical Slice + Offline ZB 2.3.4 Weaving
+**Current Phase:** Phase 1 — Buildable ImGui Vertical Slice & Offline ZB 2.3.4 Weaving (**Offline Build Complete — Awaiting Live PC #1 Verification**)
+**Next Milestone:** Owner Live Smoke Test (Arc B580 + Viewpoint 0.1.7.2 + GTX 1060) -> Phase 2 (Pure Lua Authoritative Server / UI Polish)
 
 > **Evidence Tags:** `[LIVE-VERIFIED]` (in-game PZ 42.23.0 + logs), `[TESTER-CLAIM]` (tester report awaiting log repro), `[OFFLINE-VERIFIED]` (`javap`/unit tests/offline `PatchEngine.applyPatches`), `[UNVERIFIED]` (untested runtime behavior).
 
@@ -9,10 +9,21 @@
 
 ## Active Baton
 
-- **Owner / Current Lead:** `neon-architect` (peer handoff ready for `astra-coder`)
-- **Active Milestone:** Phase 1 — Client ImGui Vertical Slice (`io.github.xhthc.knoxquest`)
-- **Next Concrete Action:** Implement deterministic `scripts/build_java.ps1`, external JSON loader + immutable `RenderSnapshot`, fail-closed `@Patch` hooks (`Display.update`, input gating), isolated ImGui 4-node DAG canvas, minimal Lua Viewpoint cursor anchor, and pass offline ZB `2.3.4` weaving + unit tests.
-- **Blockers / Open Risks:** `[UNVERIFIED]` Runtime `Display.update` patch ordering vs Viewpoint `FrameGenPass.presenting()`, Viewpoint `FP.cursorMode()` lock/restore, and Arc B580 / GTX 1060 frame time (awaiting owner live test after Phase 1 build).
+- **Owner / Current Lead:** Ready for **Owner Live Test** on PC #1 OR **`astra-coder`** handoff (Phase 1 triage / Phase 2 UI polish & Lua server).
+- **Active Milestone:** Phase 1 Live Verification (`KnoxQuest_Client.jar` SHA-256 `7658106182483998a22f19d80e8e93a49d61af83f41b341cbbd4bdceb97834c2`, `50,871` bytes).
+- **What Just Landed (`[OFFLINE-VERIFIED]`):**
+  - Deterministic `scripts/build_java.ps1` + synced `java/build.gradle` + CI pure-Java `CoreUnitTests` (`5/5` groups pass, zero PZ JARs).
+  - External JSON loader (`MiniJson`, `PackLoader`, `SnapshotStore` with `AtomicReference<RenderSnapshot>`) + `Ctrl+R` hot-reload with inline error bar (zero JSON packed inside JAR).
+  - Fail-closed `@Patch` layer in exact `javaPkgName` (`Patch_DisplayUpdate` with `@OnEnter`/`@OnExit` depth guard, `Patch_MouseUpdate`, `Patch_KeyboardState`) + `@Exposer.LuaClass` `KnoxQuestBridge` + `mod/42/media/lua/client/KnoxQuest_Bridge.lua` Viewpoint cursor anchor.
+  - Isolated `ImGuiContext` + `ImGuiImplGl3("#version 130")` (`KnoxQuestOverlay`), `Core.isImGui()` guard, FBO save/restore, Cyrillic TTF loader with ASCII fallback notice, 4-node DAG canvas (`F9`, pan/zoom-to-cursor `0.3x..3.0x`, frustum culling, vector shapes, `Texture.getID()` icons, detail drawer with local `Locked -> Available -> Complete -> Claimed` demo, `Ctrl+Shift+D` diagnostics).
+  - Real offline ZombieBuddy `2.3.4` weaving (`PatchEngine.applyPatches("io.github.xhthc.knoxquest", cl)`) transformed `Display`, `Mouse`, and `KeyboardState` with `0` errors.
+- **Next Concrete Action:**
+  1. Owner runs manual live test on PC #1 (`F9`, Viewpoint FPS cursor unlock/relock, optional `Inter-Regular.ttf` Cyrillic check, pan/zoom/`Ctrl+R`/click, `console.txt`, Arc B580 frame time).
+  2. If live test surfaces any FrameGen ordering, cursor-lock, or input quirk, either `neon-architect` or `astra-coder` triages from `console.txt`; otherwise proceed to Phase 2 (pure Lua server + UI polish).
+- **Open Runtime Risks (`[UNVERIFIED]`):**
+  - `Display.update` patch ordering relative to Viewpoint `FrameGenPass.presenting()` when FrameGen is active on Arc B580 / GTX 1060.
+  - Viewpoint `FP.cursorMode()` unlock/relock via `KnoxQuest_Bridge.lua` `ISLiteratureUI` anchor and `ProjectViewpointQOL` interaction.
+  - Item icon `Texture.getID()` atlas UV rendering on first frame before inventory textures warm up.
 
 ---
 
@@ -32,12 +43,12 @@
   - [x] Add ArcFrame-style evidence tags and `## Active Baton` handoff protocol
 
 - [ ] **Phase 1: Client ImGui Host & External JSON Vertical Slice**
-  - [ ] Deterministic `scripts/build_java.ps1` + synced `java/build.gradle` + pure Java unit tests
-  - [ ] External JSON loader (`theme.json`, `example_pack`, EN/RU `IG_UI.json`) + `AtomicReference<RenderSnapshot>` + `Ctrl+R` hot-reload
-  - [ ] Isolated `ImGuiContext` + `ImGuiImplGl3("#version 130")` on `Display.update` `@OnEnter` with context/FBO save-restore + `Core.isImGui()` guard
-  - [ ] Interactive 4-node DAG canvas (`F9`, pan/zoom-to-cursor, frustum culling, shapes, `Texture.getID()` icons, drawer + mock `CHECKMARK`, `Ctrl+Shift+D` diagnostics)
-  - [ ] Viewpoint `0.1.7.2` cursor unlock + mouse/keyboard capture gating + `Esc` close
-  - [ ] Offline `PatchEngine.applyPatches("io.github.xhthc.knoxquest", cl)` smoke test passing `[OFFLINE-VERIFIED]`
+  - [x] Deterministic `scripts/build_java.ps1` + synced `java/build.gradle` + pure Java unit tests `[OFFLINE-VERIFIED]`
+  - [x] External JSON loader (`theme.json`, `example_pack`, EN/RU `IG_UI.json`) + `AtomicReference<RenderSnapshot>` + `Ctrl+R` hot-reload `[OFFLINE-VERIFIED]`
+  - [x] Isolated `ImGuiContext` + `ImGuiImplGl3("#version 130")` on `Display.update` `@OnEnter`/`@OnExit` with context/FBO save-restore + `Core.isImGui()` guard `[OFFLINE-VERIFIED]`
+  - [x] Interactive 4-node DAG canvas (`F9`, pan/zoom-to-cursor, frustum culling, shapes, `Texture.getID()` icons, drawer + mock `CHECKMARK`, `Ctrl+Shift+D` diagnostics) `[OFFLINE-VERIFIED]`
+  - [x] Viewpoint `0.1.7.2` cursor unlock Lua anchor + mouse/keyboard capture gating + `Esc` close `[OFFLINE-VERIFIED]` *(runtime interaction `[UNVERIFIED]`)*
+  - [x] Offline `PatchEngine.applyPatches("io.github.xhthc.knoxquest", cl)` smoke test passing (`3/3` targets transformed, `0` errors) `[OFFLINE-VERIFIED]`
   - [ ] Live GPU smoke test on Intel Arc B580 (with Viewpoint + ArcFrame) and GTX 1060 6GB `[UNVERIFIED]`
 
 - [ ] **Phase 2: Pure Lua Authoritative Server & Task/Reward Engine**
@@ -72,4 +83,5 @@
 
 | Date (UTC) | Commit / Version | JAR Filename | SHA-256 | Notes |
 | --- | --- | --- | --- | --- |
-| — | Phase 0.5 (`0.1.0-alpha`) | `KnoxQuest_Client.jar` | *(not built yet)* | Rename + peer-coder parity; Phase 1 build next |
+| — | Phase 0.5 (`0.1.0-alpha`) | `KnoxQuest_Client.jar` | *(not built yet)* | Rename + peer-coder parity |
+| 2026-12-25 | Phase 1 (`0.1.0-alpha`) | `KnoxQuest_Client.jar` | `7658106182483998a22f19d80e8e93a49d61af83f41b341cbbd4bdceb97834c2` | `50,871` bytes; `--release 21`; deterministic; `3/3` ZB 2.3.4 weave `[OFFLINE-VERIFIED]` |

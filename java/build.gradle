@@ -68,12 +68,37 @@ tasks.register('verifyLocalDeps') {
     }
 }
 
+tasks.register('coreUnitTests', JavaExec) {
+    group = 'verification'
+    description = 'Runs pure-Java KnoxQuest core unit tests without PZ JARs.'
+    dependsOn 'testClasses'
+    mainClass.set('io.github.xhthc.knoxquest.CoreUnitTests')
+    classpath = sourceSets.test.runtimeClasspath
+    systemProperty 'knoxquest.mod.dir', file('../mod/42').absolutePath
+}
+
+tasks.register('testAgentJar', Jar) {
+    dependsOn 'testClasses'
+    archiveFileName.set('test-agent.jar')
+    destinationDirectory.set(layout.buildDirectory)
+    from(sourceSets.test.output) {
+        include 'io/github/xhthc/knoxquest/TestAgent.class'
+    }
+    manifest {
+        attributes(
+            'Premain-Class': 'io.github.xhthc.knoxquest.TestAgent',
+            'Can-Redefine-Classes': 'true',
+            'Can-Retransform-Classes': 'true'
+        )
+    }
+}
+
 tasks.register('offlineWeaveTest', JavaExec) {
     group = 'verification'
-    description = 'Runs offline ZombieBuddy PatchEngine weaving smoke test without launching PZ.'
-    dependsOn 'verifyLocalDeps', 'testClasses'
+    description = 'Runs real offline ZombieBuddy 2.3.4 PatchEngine weaving test without launching PZ.'
+    dependsOn 'verifyLocalDeps', 'jar', 'testClasses', 'testAgentJar'
     mainClass.set('io.github.xhthc.knoxquest.OfflineWeaveSmokeTest')
-    classpath = sourceSets.test.runtimeClasspath
-    // Needed when offline smoke tests use PatchEngine / Unsafe stubs on JDK 21+
-    jvmArgs '--add-opens=java.base/java.lang=ALL-UNNAMED'
+    classpath = files(tasks.named('jar').get().archiveFile) + sourceSets.test.runtimeClasspath
+    jvmArgs "--add-opens=java.base/java.lang=ALL-UNNAMED",
+            "-javaagent:${layout.buildDirectory.file('test-agent.jar').get().asFile.absolutePath}"
 }

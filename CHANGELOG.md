@@ -1,0 +1,19 @@
+# Changelog
+
+All notable changes to **KnoxQuest** are documented in this file.
+
+## [0.1.0-alpha] - 2026-12-25
+
+### Phase 0.5 — Repository Finalization & Multi-Agent Parity
+- Renamed repository, Mod ID, Java package (`io.github.xhthc.knoxquest`), client JAR (`mod/42/media/java/client/KnoxQuest_Client.jar`), and repo slug (`xhthc/knoxquest`) cleanly to **KnoxQuest**.
+- Finalized `ADR-004` (`MIT` license, primary Cyrillic OFL-1.1 UI font `Inter` with `Noto Sans` optional note, explicit non-affiliation attribution).
+- Upgraded `.opencode/agents/astra-ui.md` -> `.opencode/agents/astra-coder.md` with full peer-coder write access inside the repo; kept `reviewer.md` strictly read-only.
+- Added ArcFrame-style evidence tags (`[LIVE-VERIFIED]`, `[TESTER-CLAIM]`, `[OFFLINE-VERIFIED]`, `[UNVERIFIED]`) and `## Active Baton` handoff protocol.
+
+### Phase 1 — Buildable ImGui Vertical Slice & Offline ZombieBuddy 2.3.4 Weaving `[OFFLINE-VERIFIED]`
+- Added deterministic `scripts/build_java.ps1` (synced with `java/build.gradle` and GitHub Actions CI pure-Java core test step).
+- Implemented zero-dependency pure-Java core (`MiniJson`, `QuestModel`, `PackLoader`, `GraphCamera`, `SnapshotStore`) loading `theme.json`, `example_pack`, and EN/RU `IG_UI.json` strictly from disk outside the JAR, with `AtomicReference<RenderSnapshot>` hot-reload (`Ctrl+R`) and inline error reporting.
+- Implemented fail-closed ZombieBuddy `@Patch` layer (`Patch_DisplayUpdate` with per-frame depth guard, `Patch_MouseUpdate`, `Patch_KeyboardState`) and `@Exposer.LuaClass` `KnoxQuestBridge` in exact `javaPkgName` per verified ZB 2.3.4 discovery rules.
+- Implemented isolated Dear ImGui host (`KnoxQuestOverlay` with `ImGuiImplGl3("#version 130")`, `Core.isImGui()` guard, context/FBO save-restore, chained GLFW char/scroll callbacks, Cyrillic TTF loader with ASCII fallback notice, circuit breaker, `F9`/`Esc`/`Ctrl+R`/`Ctrl+Shift+D`, 4-node DAG canvas with pan/zoom-to-cursor `0.3x..3.0x`, frustum culling, vector shapes, cached `Texture.getID()` icons, and local state transition drawer).
+- Added minimal 7-bit ASCII Kahlua-safe `mod/42/media/lua/client/KnoxQuest_Bridge.lua` popup anchor for non-invasive Viewpoint `0.1.7.2` FPS cursor unlock/relock.
+- Verified with `CoreUnitTests` (`5/5` assertion groups) and real offline `PatchEngine.applyPatches("io.github.xhthc.knoxquest", cl)` (`3/3` targets transformed, `0` errors). Live in-game GPU/Viewpoint verification pending on PC #1 (`[UNVERIFIED]`).

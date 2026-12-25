@@ -14,6 +14,7 @@
 .opencode/agents/neon-architect.md
 .opencode/agents/reviewer.md
 AGENTS.md
+CHANGELOG.md
 CODE_OF_CONDUCT.md
 CONTRIBUTING.md
 LICENSE
@@ -35,8 +36,23 @@ gradle.properties.example
 java/README.md
 java/build.gradle
 java/settings.gradle
+java/src/main/java/io/github/xhthc/knoxquest/KnoxQuestBridge.java
 java/src/main/java/io/github/xhthc/knoxquest/KnoxQuestMarker.java
+java/src/main/java/io/github/xhthc/knoxquest/Patch_DisplayUpdate.java
+java/src/main/java/io/github/xhthc/knoxquest/Patch_KeyboardState.java
+java/src/main/java/io/github/xhthc/knoxquest/Patch_MouseUpdate.java
+java/src/main/java/io/github/xhthc/knoxquest/core/GraphCamera.java
+java/src/main/java/io/github/xhthc/knoxquest/core/MiniJson.java
+java/src/main/java/io/github/xhthc/knoxquest/core/PackLoader.java
+java/src/main/java/io/github/xhthc/knoxquest/core/QuestModel.java
+java/src/main/java/io/github/xhthc/knoxquest/core/SnapshotStore.java
+java/src/main/java/io/github/xhthc/knoxquest/runtime/ItemTextureCache.java
+java/src/main/java/io/github/xhthc/knoxquest/runtime/ModPathResolver.java
+java/src/main/java/io/github/xhthc/knoxquest/runtime/ViewpointCompat.java
+java/src/main/java/io/github/xhthc/knoxquest/ui/KnoxQuestOverlay.java
+java/src/test/java/io/github/xhthc/knoxquest/CoreUnitTests.java
 java/src/test/java/io/github/xhthc/knoxquest/OfflineWeaveSmokeTest.java
+java/src/test/java/io/github/xhthc/knoxquest/TestAgent.java
 mod/42/media/data/example_pack/chapter_groups.json
 mod/42/media/data/example_pack/chapters/getting_started.json
 mod/42/media/data/example_pack/reward_tables/starter_crate.json
@@ -44,6 +60,7 @@ mod/42/media/data/theme.json
 mod/42/media/fonts/.gitkeep
 mod/42/media/fonts/README.md
 mod/42/media/lua/client/.gitkeep
+mod/42/media/lua/client/KnoxQuest_Bridge.lua
 mod/42/media/lua/server/.gitkeep
 mod/42/media/lua/shared/.gitkeep
 mod/42/media/lua/shared/Translate/EN/IG_UI.json
@@ -54,6 +71,7 @@ schemas/chapter.schema.json
 schemas/chapter_group.schema.json
 schemas/reward_table.schema.json
 schemas/theme.schema.json
+scripts/build_java.ps1
 scripts/dev_deploy.ps1.example
 scripts/make_review_packet.py
 scripts/validate_all.py

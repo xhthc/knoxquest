@@ -1,6 +1,6 @@
 # KnoxQuest
 
-> **Status:** Phase 0.5 — Repository finalized as `KnoxQuest` (`xhthc/knoxquest`). Phase 1 vertical slice in progress.
+> **Status:** Phase 1 — Buildable ImGui vertical slice + offline ZombieBuddy `2.3.4` weaving complete (`[OFFLINE-VERIFIED]`); awaiting live PC #1 GPU/Viewpoint verification (`[UNVERIFIED]`).
 
 **KnoxQuest** — *An independent, open-source visual quest book for Project Zomboid Build 42 — inspired by graph-based progression mods like Minecraft's FTB Quests. Not affiliated with or endorsed by FTB Team.*
 

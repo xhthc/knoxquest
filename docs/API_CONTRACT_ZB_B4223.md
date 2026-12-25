@@ -18,9 +18,9 @@ All entries below were verified statically via `jar tf` and `javap -p -c` agains
 
 ---
 
-## 2. ZombieBuddy 2.3.4 `mod.info` & Server-Skip Contract (Verified)
+## 2. ZombieBuddy 2.3.4 `mod.info`, Package Discovery & Server-Skip Contract `[OFFLINE-VERIFIED]`
 
-Verified via `javap -p -c me.zed_0xff.zombie_buddy.JavaModInfo`:
+Verified via `javap -p -c me.zed_0xff.zombie_buddy.JavaModInfo`, `PatchEngine`, and real offline `PatchEngine.applyPatches("io.github.xhthc.knoxquest", cl)`:
 
 - **Parsed keys (`parseModInfoFile`, case-insensitive prefix match, NO numeric suffixes):**
   - `javajarfile=`
@@ -28,6 +28,13 @@ Verified via `javap -p -c me.zed_0xff.zombie_buddy.JavaModInfo`:
   - `zbversionmin=`
   - `zbversionmax=`
   - `javapreload=`
+- **CRITICAL — Exact-Package Discovery Rule `[OFFLINE-VERIFIED]`:**
+  - `PatchEngine.collectPatches(pkgName, cl)` and `@Exposer.LuaClass` ONLY register classes directly inside the exact `javaPkgName` package (`io.github.xhthc.knoxquest`) and **skip subpackages** (e.g. `.events`, `.runtime`).
+  - Therefore all thin `@Patch` classes (`Patch_DisplayUpdate`, `Patch_MouseUpdate`, `Patch_KeyboardState`) and `@Exposer.LuaClass` (`KnoxQuestBridge`) MUST reside directly in `io.github.xhthc.knoxquest` and delegate into `ui/`, `runtime/`, and `core/`.
+- **Patch Ordering & Overload Matching `[OFFLINE-VERIFIED]` (runtime FrameGen order `[UNVERIFIED]`):**
+  - `@Patch` has NO `priority` or `order` attribute (`className`, `methodName`, `isAdvice`, `warmUp`, `IKnowWhatIAmDoing`, `strictMatch`).
+  - `PatchEngine.applyPatches` installs one `AgentBuilder.Default()` `ClassFileTransformer` per mod in mod-load order using ByteBuddy `Advice.to(patchClass).on(matcher)`.
+  - `org.lwjglx.opengl.Display.update()` delegates to `Display.update(boolean)`, and a 0-arg `@Patch.OnEnter` matches `update` with `minParams: 0`. `Patch_DisplayUpdate` therefore pairs `@Patch.OnEnter` + `@Patch.OnExit` with a `displayUpdateDepth` re-entrancy guard so `KnoxQuestOverlay.onDisplayUpdate()` runs **exactly once per frame**.
 - **Client/Server automatic skip (`validateAndCreate`):**
   - Path containing `"media/java/client/"` -> logs `"Skipping client-only mod"` on dedicated servers.
   - Path containing `"media/java/server/"` -> logs `"Skipping server-only mod"` on clients.
@@ -60,26 +67,33 @@ Verified via `javap -p -c` on `viewpoint.platform.ImGuiFrame`, `viewpoint.platfo
    - Viewpoint frees the FP mouse cursor when any of these are active: `SettingsWindow.shown()`, `DownloadAsk.shown()`, `BuildDriver.freeCursor()`, `InventoryScreen.freeCursor()`, or `GamePopups.freeCursor()`.
    - `viewpoint.interact.GamePopups.popup(KahluaTable)` checks `UIManager.getUI()` for Lua elements whose `Type` is in `GamePopups.TYPES` (includes `ISModalDialog`, `ISLiteratureUI`, `ISWorldMap`, `ISTradingUI`, `ISBaseEntityWindow`, etc.).
 
-### 3.3 DeadCountyNights & ArcFrame (`Viewpoint_ArcB580_017`)
-- **`DeadCountyNights.jar`** (SHA-256 `4c82f310bb74c3b6a47a8f20dcaceed0f423512189842c41ac53697e5b8f6456`): Uses **zero** ImGui. `FrameGenOverlayLogic` hooks Viewpoint's `AfterHudless` pass (before UI/HUD) and explicitly saves/restores VAO, program, sampler, texture, FBO, and viewport.
-- **`ArcFrame` (`Viewpoint_ArcB580_017`):** Uses **zero** ImGui and does not patch `Display.update` UI presentation; its GL memory barriers protect Viewpoint 3D compute/SSBO/shadow/framegen passes on Intel Arc B580.
+### 3.3 Sibling Mod Conflict Audit (`DeadCountyNights`, `ArcFrame`, `FPCameraFix`, `CleanUI`) `[OFFLINE-VERIFIED]`
+- **`DeadCountyNights.jar`** (SHA-256 `4c82f310bb74c3b6a47a8f20dcaceed0f423512189842c41ac53697e5b8f6456`): Uses **zero** ImGui and zero `Display.update`/`Mouse`/`KeyboardState` patches. `FrameGenOverlayLogic` hooks Viewpoint's `AfterHudless` pass (before UI/HUD) and explicitly saves/restores VAO, program, sampler, texture, FBO, and viewport.
+- **`ArcFrame` (`Viewpoint_ArcB580_017`):** Uses **zero** ImGui and zero input/`Display.update` UI patches; its GL memory barriers protect Viewpoint 3D compute/SSBO/shadow/framegen passes on Intel Arc B580.
+- **`CoopPack_FPCameraFix_4223`:** Uses **zero** ImGui and zero `Display.update`/`Mouse`/`KeyboardState` patches (camera clearance/FOV/hair/near-AO only).
+- **`CleanUI` (Workshop `3437629766`):** Pure Lua UI skin (`0` `.jar` files); zero Java/ByteBuddy conflict with KnoxQuest.
 
-### 3.4 Coexistence Strategy for KnoxQuest (Contract)
-- **Own Isolated Context:** Create KnoxQuest's own `ImGuiContext` + `ImGuiImplGl3("#version 130")` on the RenderThread (never `ImGuiImplGlfw`).
-- **Strict Save/Restore:** On every frame where KnoxQuest UI is visible, save/restore `ImGui.getCurrentContext()`, `GL_DRAW_FRAMEBUFFER_BINDING` (bind FBO `0` while drawing), and defensively preserve viewport/scissor/program state; always call `ImGui.freeDrawData(drawData)`.
-- **Hook Point:** Patch `org.lwjglx.opengl.Display.update()` `@OnEnter` (RenderThread, same stage as Viewpoint's `SettingsWindow.render()`). **UNVERIFIED (runtime):** Exact patch ordering relative to Viewpoint's `FrameGenPass.presenting()` when Frame Generation is enabled on Intel Arc B580 / GTX 1060 6GB — must be live-tested in Phase 1.
-- **GLFW Text Input:** Chain `GLFW.glfwSetCharCallback` and always invoke the previous callback so Viewpoint and PZ never lose text input.
-- **Viewpoint Cursor Unlock & Input Blocking:** While KnoxQuest is open, either host a lightweight Lua modal anchor recognized by PZ/Viewpoint (`UIManager` modal) or explicitly gate `MouseStateCache` / `KeyboardState` + Viewpoint cursor mode so FP camera look unlocks cleanly and restores prior state on close. **UNVERIFIED (runtime):** Exact interaction with Viewpoint `FP.cursorMode()` and `ProjectViewpointQOL` auto-relock — must be live-tested in Phase 1.
+### 3.4 Coexistence Implementation in Phase 1 (`[OFFLINE-VERIFIED]` static/weave; `[UNVERIFIED]` runtime)
+- **Own Isolated Context:** `KnoxQuestOverlay` owns a private `ImGuiContext` + `ImGuiImplGl3("#version 130")` on the RenderThread (never `ImGuiImplGlfw`), skips cleanly if `Core.isImGui()` is `true`, and trips a fail-closed circuit breaker after `5` consecutive frame errors.
+- **Strict Save/Restore:** Saves/restores `ImGui.getCurrentContext()` and `GL_DRAW_FRAMEBUFFER_BINDING` (`36006`) in `finally`, binds FBO `0` while drawing, and always calls `ImGui.freeDrawData(drawData)`.
+- **Hook Point & FrameGen Ordering:** `Patch_DisplayUpdate` hooks `org.lwjglx.opengl.Display.update` (`@OnEnter` + `@OnExit` depth guard). `[UNVERIFIED]` Exact live ordering relative to Viewpoint's `FrameGenPass.presenting()` under Frame Generation on Intel Arc B580 / GTX 1060 6GB must be live-tested in Phase 1.
+- **GLFW Chaining & Input Swallow:** Chains both `GLFW.glfwSetCharCallback` and `GLFW.glfwSetScrollCallback` (forwarding to previous callbacks whenever overlay is closed). While open, `Patch_MouseUpdate` (`Mouse.update` `@OnExit`) zeroes `Mouse.buttonDownStates` + `Mouse.wheelDelta`, and `Patch_KeyboardState` (`KeyboardState.isKeyDown(int)` `@OnExit`) returns `false`.
+- **Viewpoint Cursor Unlock:** `mod/42/media/lua/client/KnoxQuest_Bridge.lua` polls `KnoxQuestBridge.isOverlayOpen()` on `Events.OnTick` (zero inventory scans) and adds/removes a transparent 1x1 `ISPanel` with `Type = "ISLiteratureUI"` (verified member of `viewpoint.interact.GamePopups.TYPES`) to `UIManager`, triggering Viewpoint's native `GamePopups.freeCursor()` / `lookAgain()` without touching `Viewpoint.jar`. `[UNVERIFIED]` Live lock/relock feel with `ProjectViewpointQOL` requires live verification.
 
 ---
 
 ## 4. Verified B42.23.0 Java & Lua Hook Targets
 
-### 4.1 Textures & World Map (Verified via `javap`)
-- `zombie.core.textures.Texture`:
+### 4.1 Textures, Items, Paths & World Map `[OFFLINE-VERIFIED]`
+- `zombie.scripting.ScriptManager` & `zombie.scripting.objects.Item`:
+  - `ScriptManager.instance.FindItem(String)` -> `Item.getNormalTexture()`, `Item.getIcon()`
+- `zombie.core.textures.Texture` & `imgui.ImDrawList`:
   - `public static Texture getSharedTexture(String)`
-  - `public int getID()` (OpenGL texture ID usable in `ImDrawList.addImage`)
-  - `public int getWidth()`, `public int getHeight()`, `public int getWidthHW()`, `public int getHeightHW()`
+  - `public int getID()`, `getWidth()`, `getHeight()`, `getXStart()`, `getYStart()`, `getXEnd()`, `getYEnd()`
+  - `ImDrawList.addImage(int texId, float pMinX, float pMinY, float pMaxX, float pMaxY, float uv0x, float uv0y, float uv1x, float uv1y, int col)` (takes `int` texture ID directly matching `Texture.getID()`, plus atlas UVs)
+- `zombie.ZomboidFileSystem` & `zombie.core.Translator`:
+  - `ZomboidFileSystem.instance.getModDir(String modId)` (with `CodeSource` parent walk fallback in `ModPathResolver`)
+  - `Translator.getLanguage()` -> `Language.name()` (`"EN"`, `"RU"`, etc.)
 - `zombie.worldMap.WorldMapVisited`:
   - `public static WorldMapVisited getInstance()`
   - `public void setKnownInSquares(int, int, int, int)`

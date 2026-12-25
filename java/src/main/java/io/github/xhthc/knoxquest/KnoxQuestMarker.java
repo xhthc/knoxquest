@@ -1,14 +1,12 @@
 package io.github.xhthc.knoxquest;
 
 /**
- * Phase 0 buildable package placeholder for KnoxQuest client JAR.
- *
- * <p>No ZombieBuddy {@code @Patch} hooks or UI rendering logic belong in Phase 0.
- * Runtime hooks and isolated ImGui rendering will be added in Phase 1.
+ * Identity constants and package marker for the KnoxQuest Build 42 client module.
  */
 public final class KnoxQuestMarker {
     public static final String MOD_ID = "KnoxQuest";
     public static final String PACKAGE_NAME = "io.github.xhthc.knoxquest";
+    public static final String VERSION = "0.1.0-alpha";
 
     private KnoxQuestMarker() {
     }
