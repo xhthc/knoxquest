@@ -66,8 +66,8 @@ public final class KnoxQuestOverlay {
     private static final GraphCamera CAMERA = new GraphCamera();
     private static final Set<String> LOGGED_ERRORS = ConcurrentHashMap.newKeySet();
 
-    // Re-entrancy guard: Display.update() delegates to Display.update(boolean); run once per frame
-    private static int displayUpdateDepth;
+    // One-shot liveness log to prove Patch_DisplayUpdate executed on Display.update(boolean)
+    private static volatile boolean loggedDisplayPatchActive;
 
     // Cross-thread overlay toggle state (read from MainThread/Lua, updated on RenderThread/Lua)
     private static volatile boolean open;
@@ -166,23 +166,14 @@ public final class KnoxQuestOverlay {
     }
 
     /**
-     * RenderThread entry point called from {@code Patch_DisplayUpdate} ({@code Display.update()} {@code @OnEnter}).
-     * Guarded by {@code displayUpdateDepth} because {@code Display.update()} calls {@code Display.update(boolean)}.
+     * RenderThread entry point called from {@code Patch_DisplayUpdate} on
+     * {@code Display.update(boolean)} {@code @OnEnter} (non-recursive).
      */
-    public static void onDisplayUpdateEnter() {
-        if (displayUpdateDepth++ > 0) {
-            return;
-        }
-        onDisplayUpdate();
-    }
-
-    public static void onDisplayUpdateExit() {
-        if (displayUpdateDepth > 0) {
-            displayUpdateDepth--;
-        }
-    }
-
     public static void onDisplayUpdate() {
+        if (!loggedDisplayPatchActive) {
+            loggedDisplayPatchActive = true;
+            System.out.println("[KnoxQuest] Patch_DisplayUpdate active on Display.update(boolean)");
+        }
         if (disabledByCircuitBreaker) {
             return;
         }

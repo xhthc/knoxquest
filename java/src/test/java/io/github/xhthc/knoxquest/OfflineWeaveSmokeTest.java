@@ -3,23 +3,45 @@ package io.github.xhthc.knoxquest;
 import me.zed_0xff.zombie_buddy.Exposer;
 import me.zed_0xff.zombie_buddy.Loader;
 import me.zed_0xff.zombie_buddy.PatchEngine;
+import net.bytebuddy.jar.asm.ClassReader;
+import net.bytebuddy.jar.asm.ClassVisitor;
+import net.bytebuddy.jar.asm.MethodVisitor;
+import net.bytebuddy.jar.asm.Opcodes;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
+import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
+import java.security.ProtectionDomain;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Real offline ZombieBuddy 2.3.4 weaving verification test.
  *
  * <p>Invokes {@link PatchEngine#applyPatches(String, ClassLoader)} against actual local
  * {@code projectzomboid.jar} and {@code ZombieBuddy.jar}, triggers bytecode transformation of
- * all target classes without running native LWJGL static initializers, and asserts ZERO ByteBuddy
- * errors, missing descriptors, or NPEs.
+ * all target classes without running native LWJGL static initializers, and asserts:
+ * <ul>
+ *   <li>ZERO ByteBuddy errors, missing descriptors, or NPEs.</li>
+ *   <li>Exact runtime overload weaving verified via ASM bytecode inspection of transformed classes:
+ *     <ul>
+ *       <li>{@code org.lwjglx.opengl.Display.update(Z)V} invokes {@code KnoxQuestOverlay.onDisplayUpdate()V}
+ *           (and dead 0-arg {@code Display.update()V} is NOT woven).</li>
+ *       <li>{@code zombie.input.Mouse.update()V} invokes {@code KnoxQuestOverlay.swallowGameMouse()V}.</li>
+ *       <li>{@code zombie.input.KeyboardState.isKeyDown(I)Z} invokes {@code KnoxQuestOverlay.shouldSwallowInput()Z}.</li>
+ *     </ul>
+ *   </li>
+ * </ul>
  */
 public final class OfflineWeaveSmokeTest {
+    private static final String OVERLAY_INTERNAL = "io/github/xhthc/knoxquest/ui/KnoxQuestOverlay";
     private static final String[] EXPECTED_TARGETS = {
             "org.lwjglx.opengl.Display",
             "zombie.input.Mouse",
@@ -72,10 +94,29 @@ public final class OfflineWeaveSmokeTest {
         PrintStream teeOut = new PrintStream(new TeeOutputStream(origOut, cap), true, StandardCharsets.UTF_8);
         PrintStream teeErr = new PrintStream(new TeeOutputStream(origErr, cap), true, StandardCharsets.UTF_8);
 
+        // Read-only capturing transformer registered AFTER ZombieBuddy to inspect woven bytecode
+        Map<String, byte[]> wovenBytes = new ConcurrentHashMap<>();
+        ClassFileTransformer spy = new ClassFileTransformer() {
+            @Override
+            public byte[] transform(
+                    ClassLoader loader,
+                    String className,
+                    Class<?> classBeingRedefined,
+                    ProtectionDomain protectionDomain,
+                    byte[] classfileBuffer) {
+                if (className != null && classfileBuffer != null && isTrackedTarget(className)) {
+                    wovenBytes.put(className, classfileBuffer.clone());
+                }
+                return null;
+            }
+        };
+
         System.setOut(teeOut);
         System.setErr(teeErr);
         try {
             PatchEngine.applyPatches(KnoxQuestMarker.PACKAGE_NAME, cl);
+            // Must use canRetransform=true so JVM runs spy AFTER ByteBuddy's retransformation-capable transformer
+            inst.addTransformer(spy, true);
 
             // Force bytecode loading & transformation of every target class (initialize=false avoids LWJGL natives)
             for (String target : EXPECTED_TARGETS) {
@@ -86,6 +127,7 @@ public final class OfflineWeaveSmokeTest {
                 System.out.println("[INFO] Loaded & transformed target: " + loaded.getName());
             }
         } finally {
+            inst.removeTransformer(spy);
             teeOut.flush();
             teeErr.flush();
             System.setOut(origOut);
@@ -112,7 +154,76 @@ public final class OfflineWeaveSmokeTest {
             }
         }
 
+        // Verify exact method-level overload matching on the ACTUAL woven bytecode
+        verifyWovenMethod(wovenBytes, "org/lwjglx/opengl/Display", "update(Z)V",
+                OVERLAY_INTERNAL + ".onDisplayUpdate()V", true);
+        verifyWovenMethod(wovenBytes, "org/lwjglx/opengl/Display", "update()V",
+                OVERLAY_INTERNAL + ".onDisplayUpdate()V", false);
+        verifyWovenMethod(wovenBytes, "zombie/input/Mouse", "update()V",
+                OVERLAY_INTERNAL + ".swallowGameMouse()V", true);
+        verifyWovenMethod(wovenBytes, "zombie/input/KeyboardState", "isKeyDown(I)Z",
+                OVERLAY_INTERNAL + ".shouldSwallowInput()Z", true);
+
+        System.out.println("[PASS] Exact woven bytecode signatures verified:");
+        System.out.println("  - org.lwjglx.opengl.Display.update(Z)V -> KnoxQuestOverlay.onDisplayUpdate()V (and update()V untouched)");
+        System.out.println("  - zombie.input.Mouse.update()V -> KnoxQuestOverlay.swallowGameMouse()V");
+        System.out.println("  - zombie.input.KeyboardState.isKeyDown(I)Z -> KnoxQuestOverlay.shouldSwallowInput()Z");
         System.out.println("[PASS] Offline ZombieBuddy 2.3.4 weaving verified cleanly for all 3 targets (0 errors).");
+    }
+
+    private static boolean isTrackedTarget(String internalName) {
+        for (String t : EXPECTED_TARGETS) {
+            if (t.replace('.', '/').equals(internalName)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void verifyWovenMethod(
+            Map<String, byte[]> wovenBytes,
+            String internalClassName,
+            String methodSig,
+            String expectedCall,
+            boolean mustBePresent) {
+        byte[] bytes = wovenBytes.get(internalClassName);
+        if (bytes == null) {
+            throw new AssertionError("Did not capture woven bytecode for " + internalClassName);
+        }
+        Map<String, Set<String>> callsByMethod = extractMethodCalls(bytes);
+        Set<String> calls = callsByMethod.get(methodSig);
+        if (calls == null) {
+            throw new AssertionError("Expected method " + internalClassName + "." + methodSig
+                    + " not found in woven class. Declared: " + callsByMethod.keySet());
+        }
+        boolean found = calls.contains(expectedCall);
+        if (mustBePresent && !found) {
+            throw new AssertionError("Woven method " + internalClassName + "." + methodSig
+                    + " did NOT invoke " + expectedCall + " (calls=" + calls + ")");
+        }
+        if (!mustBePresent && found) {
+            throw new AssertionError("Overload " + internalClassName + "." + methodSig
+                    + " unexpectedly invoked " + expectedCall + " (strictMatch overload leak)");
+        }
+    }
+
+    private static Map<String, Set<String>> extractMethodCalls(byte[] classBytes) {
+        Map<String, Set<String>> result = new HashMap<>();
+        ClassReader reader = new ClassReader(classBytes);
+        reader.accept(new ClassVisitor(Opcodes.ASM9) {
+            @Override
+            public MethodVisitor visitMethod(int access, String name, String descriptor, String sig, String[] ex) {
+                Set<String> calls = new HashSet<>();
+                result.put(name + descriptor, calls);
+                return new MethodVisitor(Opcodes.ASM9) {
+                    @Override
+                    public void visitMethodInsn(int opcode, String owner, String mName, String mDesc, boolean itf) {
+                        calls.add(owner + "." + mName + mDesc);
+                    }
+                };
+            }
+        }, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        return result;
     }
 
     private static final class TeeOutputStream extends java.io.OutputStream {

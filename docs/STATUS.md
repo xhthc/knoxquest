@@ -10,19 +10,21 @@
 ## Active Baton
 
 - **Owner / Current Lead:** Ready for **Owner Live Test** on PC #1 OR **`astra-coder`** handoff (Phase 1 triage / Phase 2 UI polish & Lua server).
-- **Active Milestone:** Phase 1 Live Verification (`KnoxQuest_Client.jar` SHA-256 `7658106182483998a22f19d80e8e93a49d61af83f41b341cbbd4bdceb97834c2`, `50,871` bytes).
-- **What Just Landed (`[OFFLINE-VERIFIED]`):**
-  - Deterministic `scripts/build_java.ps1` + synced `java/build.gradle` + CI pure-Java `CoreUnitTests` (`5/5` groups pass, zero PZ JARs).
-  - External JSON loader (`MiniJson`, `PackLoader`, `SnapshotStore` with `AtomicReference<RenderSnapshot>`) + `Ctrl+R` hot-reload with inline error bar (zero JSON packed inside JAR).
-  - Fail-closed `@Patch` layer in exact `javaPkgName` (`Patch_DisplayUpdate` with `@OnEnter`/`@OnExit` depth guard, `Patch_MouseUpdate`, `Patch_KeyboardState`) + `@Exposer.LuaClass` `KnoxQuestBridge` + `mod/42/media/lua/client/KnoxQuest_Bridge.lua` Viewpoint cursor anchor.
-  - Isolated `ImGuiContext` + `ImGuiImplGl3("#version 130")` (`KnoxQuestOverlay`), `Core.isImGui()` guard, FBO save/restore, Cyrillic TTF loader with ASCII fallback notice, 4-node DAG canvas (`F9`, pan/zoom-to-cursor `0.3x..3.0x`, frustum culling, vector shapes, `Texture.getID()` icons, detail drawer with local `Locked -> Available -> Complete -> Claimed` demo, `Ctrl+Shift+D` diagnostics).
-  - Real offline ZombieBuddy `2.3.4` weaving (`PatchEngine.applyPatches("io.github.xhthc.knoxquest", cl)`) transformed `Display`, `Mouse`, and `KeyboardState` with `0` errors.
+- **Active Milestone:** Phase 1 Live Verification (`KnoxQuest_Client.jar` SHA-256 `63302eb70cbb134d7e82200c8e4e01d1d41a26663a427b3f54be7fbf136d6cbc`, `50,844` bytes).
+- **What Just Landed (`[OFFLINE-VERIFIED]` + `[LIVE-VERIFIED]` DebugLog root-cause fix):**
+  - Fixed `Patch_DisplayUpdate` overload mismatch against ZombieBuddy `2.3.4` (`strictMatch = true` with 0-arg advice matched dead `Display.update()V` and skipped `Display.update(Z)V` called by `RenderThread`). Kept `strictMatch = true`, bound explicitly via `@Patch.Argument(0) boolean processMessages` to `Display.update(Z)V`, removed `@OnExit` and `displayUpdateDepth` completely (non-recursive), and added a one-shot liveness log (`[KnoxQuest] Patch_DisplayUpdate active on Display.update(boolean)`).
+  - Audited `Patch_MouseUpdate` (`zombie.input.Mouse.update()V`, called by `GameWindow`) and `Patch_KeyboardState` (`zombie.input.KeyboardState.isKeyDown(I)Z`, called by `GameKeyboard`) against `2026-12-25_22-02_DebugLog.txt`, `projectzomboid.jar`, and `PatchEngine$2`: both are single-overload methods matching their real runtime signatures.
+  - Hardened `OfflineWeaveSmokeTest` with a post-ZB `canRetransform=true` `ClassFileTransformer` + ASM `ClassReader` assertion verifying actual woven bytecode calls in `Display.update(Z)V`, `Mouse.update()V`, and `KeyboardState.isKeyDown(I)Z` (and asserting `Display.update()V` is NOT woven).
+  - Documented the ZB `2.3.4` `strictMatch = true` overload trap in `docs/API_CONTRACT_ZB_B4223.md` and `docs/DECISIONS.md`.
 - **Next Concrete Action:**
-  1. Owner runs manual live test on PC #1 (`F9`, Viewpoint FPS cursor unlock/relock, optional `Inter-Regular.ttf` Cyrillic check, pan/zoom/`Ctrl+R`/click, `console.txt`, Arc B580 frame time).
-  2. If live test surfaces any FrameGen ordering, cursor-lock, or input quirk, either `neon-architect` or `astra-coder` triages from `console.txt`; otherwise proceed to Phase 2 (pure Lua server + UI polish).
+  1. Owner runs manual live test on PC #1: confirm `[KnoxQuest] Patch_DisplayUpdate active on Display.update(boolean)` in `DebugLog.txt` / `console.txt`, verify `F9` opens/closes the overlay, test pan/zoom/`Ctrl+R`/click/`Inter-Regular.ttf` Cyrillic, and check Arc B580 frame time + Viewpoint FrameGen ordering.
+  2. **Queued Follow-Up — MP Client-Only Viewpoint Cursor Unlock (`[OFFLINE-VERIFIED]` analysis, kept out of this minimal fix so `F9` opening is verified first):**
+     - When joining an MP server without `KnoxQuest` in `Mods=`, PZ skips `KnoxQuest_Bridge.lua` (so the Lua `ISLiteratureUI` popup anchor never loads).
+     - `javap` of `Viewpoint.jar` (`viewpoint.FP`, `viewpoint.input.Look`, `viewpoint.interact.GamePopups`) shows `Look.wantCapture = !FP.cursorMode && !player.isDead() && !UIManager.isModalVisible() && !View.cursorHeld`, and `Look.poll` forces `GLFW_CURSOR_DISABLED` every frame while `wantCapture == true` (so calling `GLFW_CURSOR_NORMAL` from RenderThread would fight Viewpoint).
+     - Mutating `UIManager.getUI()`/`toAdd`/`toRemove` from RenderThread is unsafe (`ArrayList` is MainThread-only). Once `F9` opening is `[LIVE-VERIFIED]`, add a clean, fail-closed MainThread cursor unlock fallback (either dispatching a lightweight Java `UIElement` with `Type = "ISLiteratureUI"` on MainThread via `Mouse.update()` when Lua bridge is inactive, or a gated modal check after auditing vanilla `UIManager.isModalVisible()` callers) without touching `Viewpoint.jar`.
 - **Open Runtime Risks (`[UNVERIFIED]`):**
-  - `Display.update` patch ordering relative to Viewpoint `FrameGenPass.presenting()` when FrameGen is active on Arc B580 / GTX 1060.
-  - Viewpoint `FP.cursorMode()` unlock/relock via `KnoxQuest_Bridge.lua` `ISLiteratureUI` anchor and `ProjectViewpointQOL` interaction.
+  - `Display.update(boolean)` patch ordering relative to Viewpoint `FrameGenPass.presenting()` when FrameGen is active on Arc B580 / GTX 1060.
+  - Viewpoint `FP.cursorMode()` unlock/relock on SP/MP (especially client-only MP servers without `KnoxQuest` in `Mods=`, plus `ProjectViewpointQOL` interaction).
   - Item icon `Texture.getID()` atlas UV rendering on first frame before inventory textures warm up.
 
 ---
@@ -45,10 +47,10 @@
 - [ ] **Phase 1: Client ImGui Host & External JSON Vertical Slice**
   - [x] Deterministic `scripts/build_java.ps1` + synced `java/build.gradle` + pure Java unit tests `[OFFLINE-VERIFIED]`
   - [x] External JSON loader (`theme.json`, `example_pack`, EN/RU `IG_UI.json`) + `AtomicReference<RenderSnapshot>` + `Ctrl+R` hot-reload `[OFFLINE-VERIFIED]`
-  - [x] Isolated `ImGuiContext` + `ImGuiImplGl3("#version 130")` on `Display.update` `@OnEnter`/`@OnExit` with context/FBO save-restore + `Core.isImGui()` guard `[OFFLINE-VERIFIED]`
+  - [x] Isolated `ImGuiContext` + `ImGuiImplGl3("#version 130")` on `Display.update(boolean)` `@OnEnter` (`strictMatch = true`, non-recursive) with context/FBO save-restore + `Core.isImGui()` guard `[OFFLINE-VERIFIED]`
   - [x] Interactive 4-node DAG canvas (`F9`, pan/zoom-to-cursor, frustum culling, shapes, `Texture.getID()` icons, drawer + mock `CHECKMARK`, `Ctrl+Shift+D` diagnostics) `[OFFLINE-VERIFIED]`
-  - [x] Viewpoint `0.1.7.2` cursor unlock Lua anchor + mouse/keyboard capture gating + `Esc` close `[OFFLINE-VERIFIED]` *(runtime interaction `[UNVERIFIED]`)*
-  - [x] Offline `PatchEngine.applyPatches("io.github.xhthc.knoxquest", cl)` smoke test passing (`3/3` targets transformed, `0` errors) `[OFFLINE-VERIFIED]`
+  - [x] Viewpoint `0.1.7.2` cursor unlock Lua anchor + mouse/keyboard capture gating + `Esc` close `[OFFLINE-VERIFIED]` *(runtime interaction & MP client-only Java fallback `[UNVERIFIED]`)*
+  - [x] Offline `PatchEngine.applyPatches("io.github.xhthc.knoxquest", cl)` smoke test passing (`3/3` targets transformed + ASM exact-overload verification, `0` errors) `[OFFLINE-VERIFIED]`
   - [ ] Live GPU smoke test on Intel Arc B580 (with Viewpoint + ArcFrame) and GTX 1060 6GB `[UNVERIFIED]`
 
 - [ ] **Phase 2: Pure Lua Authoritative Server & Task/Reward Engine**
@@ -84,4 +86,5 @@
 | Date (UTC) | Commit / Version | JAR Filename | SHA-256 | Notes |
 | --- | --- | --- | --- | --- |
 | — | Phase 0.5 (`0.1.0-alpha`) | `KnoxQuest_Client.jar` | *(not built yet)* | Rename + peer-coder parity |
-| 2026-12-25 | Phase 1 (`0.1.0-alpha`) | `KnoxQuest_Client.jar` | `7658106182483998a22f19d80e8e93a49d61af83f41b341cbbd4bdceb97834c2` | `50,871` bytes; `--release 21`; deterministic; `3/3` ZB 2.3.4 weave `[OFFLINE-VERIFIED]` |
+| 2026-12-25 | Phase 1 (`0.1.0-alpha`) | `KnoxQuest_Client.jar` | `7658106182483998a22f19d80e8e93a49d61af83f41b341cbbd4bdceb97834c2` | `50,871` bytes; `--release 21`; deterministic; `3/3` ZB 2.3.4 weave `[OFFLINE-VERIFIED]` *(superseded: `Patch_DisplayUpdate` missed `(Z)V`)* |
+| 2026-12-25 | Phase 1 fix1 (`0.1.0-alpha`) | `KnoxQuest_Client.jar` | `63302eb70cbb134d7e82200c8e4e01d1d41a26663a427b3f54be7fbf136d6cbc` | `50,844` bytes; `--release 21`; deterministic; explicit `Display.update(Z)V` + ASM weave assertions `[OFFLINE-VERIFIED]` |
