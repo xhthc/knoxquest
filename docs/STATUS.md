@@ -1,6 +1,6 @@
 # KnoxQuest Project Status
 
-**Current Phase:** Phase 5.1 Lua bridge and quest book hotfix [OFFLINE-VERIFIED].
+**Current Phase:** Phase 5.1 Lua bridge and quest book hotfix installed on PC #1 [OFFLINE-VERIFIED].
 **Next Milestone:** SP acceptance, then a dedicated MP test with two clients [UNVERIFIED].
 
 > **Evidence Tags:** `[LIVE-VERIFIED]` (in-game PZ 42.23.0 + logs), `[TESTER-CLAIM]` (tester report awaiting log repro), `[OFFLINE-VERIFIED]` (`javap`/unit tests/offline `PatchEngine.applyPatches`), `[UNVERIFIED]` (untested runtime behavior).
@@ -13,6 +13,7 @@
 - [OFFLINE-VERIFIED] Phase 5.1 starts at `22e61f4`. The real `Exposer.afterExposeAll()` regression test rejected the Phase 5 JAR and retained the global and three callable methods with the empty alias. See [ADR-006](DECISIONS.md). Kahlua tested one warning on a missing bridge, recovery, SP sync and editor access.
 - [OFFLINE-VERIFIED] Two Java 21 builds matched byte for byte. All 61 core groups, four ASM targets, eight Python tests, pack validation and vanilla resource checks passed. `Display.update()V` stays untouched. EN and RU each have 388 UI keys and 536 pack keys. All 11 Lua files and the harness are ASCII with no bare `next` or `OnPlayerUpdate`.
 - [OFFLINE-VERIFIED] Native Arc B580 captures in `build/phase51/1920x1080/` use the packaged JAR, installed fonts and simulated replies. SP and MP banner pixels matched with the quest window open and closed in both languages. All 12 titles fit with room for a gift. PT Sans Narrow heading digits went from 14 to 10 px. The four labels on the two vertical links matched frames without edges, including an 8 px vertical margin, in `auto` and `always`. The synced checkmark queued `submit_task:v_first_page:step_1` and the pencil opened the editor.
+- [OFFLINE-VERIFIED] Installed `2213c19` on PC #1. All five process checks found the game stopped. The previous JAR and approved entry matched Phase 5. `Zomboid/backups/knoxquest-phase51-20261227-041840/` contains all 61 original files and approvals. Only `mods[256].jar_hash` changed in approvals. All 46 release files match the source, and the 15 fonts and licenses and client preferences retained their original bytes. Installed validation, the real Exposer and four ASM checks passed. Core and Kahlua tests passed on a copy of the installed data. All 16 native captures matched the pre-install PNGs byte for byte.
 - [UNVERIFIED] Retest sync in an existing SP save, submit the first checkmark, claim once, open the editor and reload the save. Then test a dedicated server with two clients and a server without KnoxQuest.
 
 ## Phase 5 history
