@@ -23,14 +23,33 @@ public final class QuestModel {
     }
     public static int withAlpha(int color, int alpha) { return (color & 0xffffff) | (alpha << 24); }
 
+    private static double linear(int channel) {
+        double c=(channel&255)/255.;
+        return c<=.04045 ? c/12.92 : Math.pow((c+.055)/1.055,2.4);
+    }
+    private static double luminance(int c) { return .05+.2126*linear(c)+.7152*linear(c>>8)+.0722*linear(c>>16); }
+    public static int readable(int color,int surface) {
+        double bg=luminance(surface);
+        int target=bg>.229 ? 0 : 255, result=color;
+        for (int step=1;step<=16;step++) {
+            double ratio=luminance(result)/bg;
+            if (ratio>=4.5 || ratio<=1/4.5) break;
+            result=0xff000000;
+            for (int shift=0;shift<24;shift+=8)
+                result|=(((color>>shift&255)*(16-step)+target*step)/16)<<shift;
+        }
+        return result;
+    }
+
     public record FontFiles(String heading, String body, String bold) {}
     public record ThemeData(Map<String,Integer> palette, Map<String,FontFiles> fonts, float baseSizePx, float titleSizePx,
             float labelSizePx, String defaultShape, float baseNodeSizePx, float borderThicknessPx, float edgeThicknessPx,
-            String edgeStyle, boolean reducedMotionDefault, float hoverScale, Map<String,Map<String,Integer>> presets) {
+            String edgeStyle, boolean reducedMotionDefault, float hoverScale, Map<String,Map<String,Integer>> presets,
+            Map<String,Integer> tagColors) {
         public int color(String key) { return palette.getOrDefault(key, 0xff808080); }
     }
     public record Pack(String id, String nameKey, String author, String version, int priority, List<String> requiresMods) {}
-    public record Group(String id, String packId, String titleKey, int order, String icon, int accent,
+    public record Group(String id, String packId, String titleKey, int order, String icon, int accent, int titleColor,
                         boolean defaultCollapsed, List<String> requiresMods) {}
     public record Zone(String id, String labelKey, float x, float y, float w, float h, int tint,
                        String unlockQuestId, boolean hideUntilUnlocked) {
@@ -46,8 +65,9 @@ public final class QuestModel {
                         float size, String shape, String icon, boolean optional, String tier, List<String> dependencies,
                         String dependencyMode, int minRequiredDependencies, boolean hideUntilDepsComplete,
                         boolean hideDependencyLines, boolean hideLockIcon, boolean autoClaim, boolean repeatable,
-                        int cooldownSeconds, String schedule, List<String> requiresMods, List<TaskSpec> tasks, List<RewardSpec> rewards) {
-        public float scale() { return size * (tier.equals("key") ? 1.24f : tier.equals("milestone") ? 1.14f : 1); }
+                        int cooldownSeconds, String schedule, List<String> requiresMods, List<TaskSpec> tasks, List<RewardSpec> rewards,
+                        float iconScale, boolean hideDependentLines, List<String> tags) {
+        public float scale() { return size; }
         public int needed() {
             if (minRequiredDependencies > 0) return minRequiredDependencies;
             return dependencyMode.equals("one") ? Math.min(1, dependencies.size()) : dependencies.size();
@@ -67,9 +87,11 @@ public final class QuestModel {
     }
     public record Node(Quest quest, float x, float y, boolean link) {}
     public record Edge(Node from, Node to) {}
+    public record CanvasLabel(String id,String textKey,float x,float y,int color,float scale,boolean lockPosition,String clickQuestId) {}
     public record Chapter(String id, String groupId, String titleKey, String icon, int order, String defaultShape,
                           float defaultSize, int bgTint, boolean hideUntilUnlocked, List<String> requiresMods,
-                          List<Zone> zones, List<Node> nodes, List<Edge> edges) {}
+                          List<Zone> zones, List<Node> nodes, List<Edge> edges, int titleColor,
+                          List<CanvasLabel> canvasLabels, String autofocusQuestId) {}
     public record Book(Path root, ThemeData theme, List<Pack> packs, List<Group> groups, List<Chapter> chapters,
                        Map<String,Quest> quests, Map<String,RewardTable> tables, Map<String,List<String>> unlocks,
                        Map<String,String> en, Map<String,String> ru, int depth, List<EmergencyItem> emergency) {

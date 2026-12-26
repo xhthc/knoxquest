@@ -8,7 +8,8 @@
   "properties": {
     "schema_version": { "type": "integer", "const": 1 },
     "name": { "type": "string", "minLength": 1 },
-    "edgeStyle": { "enum": ["bezier", "orthogonal", "straight"] },
+    "edgeStyle": { "enum": ["bezier", "orthogonal", "straight", "chevron"] },
+    "tagColors": {"type":"object", "propertyNames":{"$ref":"pack.schema.json#/$defs/text"}, "additionalProperties":{"$ref":"pack.schema.json#/$defs/rgb"}},
     "presets": {
       "type":"object", "required":["knox_native","ftb_tactile","field_manual","tactical_slate"], "additionalProperties":false,
       "properties":{
@@ -39,6 +40,7 @@
         "edge_unlocked",
         "edge_completed"
       ],
+      "properties": {"dependencyRequiresColor":{"$ref":"pack.schema.json#/$defs/rgb"}, "dependencyRequiredForColor":{"$ref":"pack.schema.json#/$defs/rgb"}},
       "additionalProperties": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$" }
     },
     "typography": {
@@ -80,7 +82,7 @@
     }
   },
   "$defs":{
-    "overrides":{"type":"object","additionalProperties":{"$ref":"pack.schema.json#/$defs/color"}},
+    "overrides":{"type":"object","properties":{"dependencyRequiresColor":{"$ref":"pack.schema.json#/$defs/rgb"},"dependencyRequiredForColor":{"$ref":"pack.schema.json#/$defs/rgb"}},"additionalProperties":{"$ref":"pack.schema.json#/$defs/color"}},
     "ttf":{"type":"string","pattern":"^[A-Za-z0-9_-]+\\.ttf$"},
     "fonts":{"type":"object","required":["heading_file","font_file","bold_file"],"additionalProperties":false,
       "properties":{"heading_file":{"$ref":"#/$defs/ttf"},"font_file":{"$ref":"#/$defs/ttf"},"bold_file":{"$ref":"#/$defs/ttf"}}}

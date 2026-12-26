@@ -1,5 +1,6 @@
 {
   "id": "homestead",
+  "titleColor": "#BFD39B",
   "groupId": "camp",
   "titleKey": "IGUI_KnoxQuest_Example_Ch_homestead",
   "icon": "Base.AnimalFeedBag",

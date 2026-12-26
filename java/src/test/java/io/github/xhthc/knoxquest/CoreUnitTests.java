@@ -53,6 +53,9 @@ public final class CoreUnitTests {
         eq("claim_reward:ex_welcome:r1",store.poll()); eq(null,store.poll());
         store.receive("reward_claimed","c:ex_welcome:r1=1"); store.drain(); eq(CLAIMED,store.getSnapshot().state("ex_welcome"));
         store.receive("snapshot","d:ex_welcome=1;t:ex_tools:t0=1;d:ex_tools=1"); store.drain();
+        eq(3,store.getSnapshot().claimable());
+        store.claimReward("ex_welcome","r1"); eq("claim_reward:ex_welcome:r1",store.poll()); eq(null,store.poll());
+        store.claimReward("ex_tools","r_choice_tool"); eq(null,store.poll()); passed++;
         store.claim("ex_tools"); eq(null,store.poll()); store.choose("ex_tools","r_choice_tool",0); store.claim("ex_tools");
         eq("claim_reward:ex_tools:r_choice_tool:1",store.poll());
         store.claimAll(); store.disconnect(); store.drain(); eq(null,store.poll());
@@ -96,6 +99,11 @@ public final class CoreUnitTests {
         try {
             eq("knox_native",ClientPrefs.load(file).themePreset);
             eq("orthogonal",ClientPrefs.load(file).edgeStyle);
+            eq("hover",ClientPrefs.load(file).showLabelsMode);
+            Files.writeString(file,"{\"edgeStyle\":\"chevron\",\"showLabelsMode\":\"auto\",\"canvasPattern\":\"tile\",\"canvasOpacity\":0.86}");
+            var canvas=ClientPrefs.load(file);
+            eq("auto",canvas.showLabelsMode); eq("chevron",canvas.edgeStyle); canvas.save(file);
+            eq("tile",ClientPrefs.load(file).canvasPattern); eq(.86f,ClientPrefs.load(file).canvasOpacity); passed++;
             for (String legacy:List.of("ftb_classic","knox_atlas","blueprint")) {
                 Files.writeString(file,"{\"themePreset\":\""+legacy+"\",\"edgeStyle\":\"bezier\",\"lang\":\"RU\",\"sidebarPinned\":false}");
                 var migrated=ClientPrefs.load(file);
@@ -160,12 +168,24 @@ public final class CoreUnitTests {
     private static void showcase() {
         var store=new SnapshotStore(); var s=store.reloadFromDisk(ROOT,Set.of()); eq(List.of(),s.errors());
         var book=s.book(); var theme=book.theme();
+        var first=book.chapters().getFirst();
+        eq("ex_welcome",first.autofocusQuestId()); eq(2f,book.quests().get(first.autofocusQuestId()).scale());
+        eq(true,first.canvasLabels().size()>=2); eq(.68f,book.quests().get("ex_tools").iconScale());
+        eq(true,first.edges().stream().anyMatch(e -> e.to().quest().hideDependencyLines())); passed++;
         eq(List.of("knox_native","ftb_tactile","field_manual","tactical_slate"),ClientPrefs.THEMES);
         eq(theme.palette(),theme.presets().get("knox_native")); eq("orthogonal",theme.edgeStyle());
         eq(4,theme.presets().values().stream().map(p -> p.get("canvas_bg")).distinct().toList().size()); passed++;
         for (var p:theme.presets().values()) {
             eq(p.get("accent_primary"),p.get("state_claimable"));
-            for (String key:List.of("edge_locked","edge_unlocked","edge_completed")) {
+            for (String surface:List.of("panel_elevated","canvas_bg","panel_bg")) {
+                int bg=p.get(surface);
+                for (int color:List.of(bg,0xff808080,0xff001111,0xffeeeeff,first.titleColor(),book.groups().getFirst().titleColor())) {
+                    int adapted=QuestModel.readable(color,bg);
+                    double ratio=luminance(adapted)/luminance(bg);
+                    eq(true,Math.max(ratio,1/ratio)>=4.5);
+                }
+            }
+            for (String key:List.of("edge_locked","edge_unlocked","edge_completed","dependencyRequiresColor","dependencyRequiredForColor")) {
                 double ratio=luminance(p.get(key))/luminance(p.get("canvas_bg"));
                 eq(true,Math.max(ratio,1/ratio)>=3);
             }
@@ -231,6 +251,9 @@ public final class CoreUnitTests {
         eq("example_pack", s.book().packs().getFirst().id());
         eq(true, s.book().ru().containsKey("IGUI_KnoxQuest_Example_Q_Welcome_Title"));
         eq(Set.of("ex_welcome","ex_water","ex_first_shelter"),s.book().chain("ex_water"));
+        store.search(Filter.ALL,"ex_first_shelter"); eq("ex_first_shelter",store.getSnapshot().results().getFirst());
+        store.search(Filter.ALL,"#combat"); eq(List.of("guard"),store.getSnapshot().results());
+        store.search(Filter.ALL,"taps run dry"); eq("ex_water",store.getSnapshot().results().getFirst()); passed++;
         store.search(Filter.ALL,"scrwdr"); eq(List.of("ex_tools","storehouse"), store.getSnapshot().results());
         store.search(Filter.ALL,"kit"); eq("triage",store.getSnapshot().results().getFirst());
         store.search(Filter.READY,""); eq(List.of(), store.getSnapshot().results());

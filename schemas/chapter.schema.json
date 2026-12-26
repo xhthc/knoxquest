@@ -2,7 +2,9 @@
   "$schema":"https://json-schema.org/draft/2020-12/schema",
   "$defs":{
     "shape":{"enum":["circle","square","rsquare","diamond","pentagon","hexagon","octagon","heart","gear","none"]},
-    "size":{"type":"number","minimum":0.5,"maximum":3},
+    "size":{"type":"number","minimum":0.75,"maximum":2.5},
+    "defaultSize":{"type":"number","minimum":0.5,"maximum":3},
+    "iconScale":{"type":"number","minimum":0.3,"maximum":1.0},
     "task":{
       "type":"object", "required":["id","type"],
       "properties":{
@@ -29,6 +31,10 @@
         "titleKey":{"$ref":"pack.schema.json#/$defs/text"}, "subtitleKey":{"$ref":"pack.schema.json#/$defs/text"},
         "descKey":{"$ref":"pack.schema.json#/$defs/text"}, "icon":{"$ref":"pack.schema.json#/$defs/text"},
         "x":{"type":"number"}, "y":{"type":"number"}, "size":{"$ref":"#/$defs/size"}, "shape":{"$ref":"#/$defs/shape"},
+        "nodePreset":{"$ref":"pack.schema.json#/$defs/id"}, "iconScale":{"$ref":"#/$defs/iconScale"},
+        "hideDependentLines":{"type":"boolean"}, "sequentialTasks":{"type":"boolean"},
+        "maxCompletableDependents":{"type":"integer","minimum":1}, "hideExcludedDependents":{"type":"boolean"},
+        "tags":{"type":"array","uniqueItems":true,"items":{"$ref":"pack.schema.json#/$defs/text"}},
         "optional":{"type":"boolean"}, "tier":{"enum":["standard","milestone","key"]},
         "dependencies":{"type":"array","uniqueItems":true,"items":{"$ref":"pack.schema.json#/$defs/id"}},
         "dependencyMode":{"enum":["all","one"]}, "minRequiredDependencies":{"type":"integer","minimum":0},
@@ -44,7 +50,14 @@
   "properties":{
     "id":{"$ref":"pack.schema.json#/$defs/id"}, "groupId":{"$ref":"pack.schema.json#/$defs/id"},
     "titleKey":{"$ref":"pack.schema.json#/$defs/text"}, "icon":{"$ref":"pack.schema.json#/$defs/text"}, "order":{"type":"integer"},
-    "defaultShape":{"$ref":"#/$defs/shape"}, "defaultSize":{"$ref":"#/$defs/size"}, "bgTint":{"$ref":"pack.schema.json#/$defs/color"},
+    "titleColor":{"$ref":"pack.schema.json#/$defs/rgb"}, "nodePresets":{"$ref":"pack.schema.json#/$defs/nodePresets"},
+    "autofocusQuestId":{"$ref":"pack.schema.json#/$defs/id"}, "sequentialTasks":{"type":"boolean"},
+    "canvasLabels":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","textKey","x","y"],"properties":{
+      "id":{"$ref":"pack.schema.json#/$defs/id"}, "textKey":{"$ref":"pack.schema.json#/$defs/text"},
+      "x":{"type":"number"}, "y":{"type":"number"}, "color":{"$ref":"pack.schema.json#/$defs/rgb"},
+      "scale":{"type":"number","minimum":0.5,"maximum":3}, "lockPosition":{"type":"boolean"}, "clickQuestId":{"$ref":"pack.schema.json#/$defs/id"}
+    }}},
+    "defaultShape":{"$ref":"#/$defs/shape"}, "defaultSize":{"$ref":"#/$defs/defaultSize"}, "bgTint":{"$ref":"pack.schema.json#/$defs/color"},
     "hideUntilUnlocked":{"type":"boolean"}, "requiresMods":{"$ref":"pack.schema.json#/$defs/mods"},
     "zones":{"type":"array","items":{
       "type":"object", "additionalProperties":false, "required":["id","labelKey","x","y","w","h","tintHex"],

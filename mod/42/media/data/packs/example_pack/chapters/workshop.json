@@ -1,5 +1,6 @@
 {
   "id": "workshop",
+  "titleColor": "#B6D7AA",
   "groupId": "camp",
   "titleKey": "IGUI_KnoxQuest_Example_Ch_workshop",
   "icon": "Base.Saw",

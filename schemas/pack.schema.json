@@ -4,6 +4,10 @@
     "id": {"type":"string", "pattern":"^[a-z0-9_]+$"},
     "text": {"type":"string", "pattern":"\\S"},
     "color": {"type":"string", "pattern":"^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$"},
+    "rgb": {"type":"string", "pattern":"^#[0-9A-Fa-f]{6}$"},
+    "nodePresets": {"type":"object", "propertyNames":{"$ref":"#/$defs/id"}, "additionalProperties":{"type":"object", "additionalProperties":false, "properties":{
+      "shape":{"$ref":"chapter.schema.json#/$defs/shape"}, "size":{"$ref":"chapter.schema.json#/$defs/size"}, "iconScale":{"$ref":"chapter.schema.json#/$defs/iconScale"}
+    }}},
     "mods": {"type":"array", "uniqueItems":true, "items":{"$ref":"#/$defs/text"}},
     "count": {"type":"integer", "minimum":1, "maximum":2147483647}
   },
@@ -12,6 +16,6 @@
   "properties":{
     "id":{"$ref":"#/$defs/id"}, "nameKey":{"$ref":"#/$defs/text"},
     "author":{"$ref":"#/$defs/text"}, "version":{"$ref":"#/$defs/text"},
-    "priority":{"type":"integer"}, "requiresMods":{"$ref":"#/$defs/mods"}
+    "priority":{"type":"integer"}, "requiresMods":{"$ref":"#/$defs/mods"}, "nodePresets":{"$ref":"#/$defs/nodePresets"}
   }
 }

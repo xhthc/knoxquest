@@ -100,14 +100,21 @@ public final class LiveProgressStore extends SnapshotStore {
     @Override public void reset() { if (admin()) send("reset_progress"); }
     @Override public void map(int x,int y) { send("map:"+x+":"+y); }
     @Override public void claimAll() { send("claim_all"); }
+    @Override public void claimReward(String id,String reward) {
+        var s=getSnapshot();
+        if (!active() || s.state(id)!=QuestState.COMPLETE_UNCLAIMED) return;
+        var q=s.book().quests().get(id);
+        for (var r:s.rewards(q)) if (r.id().equals(reward) && !s.claimed(q,r)) {
+            if (r.type()==RewardType.CHOICE && s.choice(q,r)<0) return;
+            String option=r.type()==RewardType.CHOICE ? ":"+(s.choice(q,r)+1) : "";
+            send("claim_reward:"+id+":"+r.id()+option);
+        }
+    }
     @Override public void claim(String id) {
         var s=getSnapshot();
         if (!active() || s.state(id)!=QuestState.COMPLETE_UNCLAIMED) return;
         var q=s.book().quests().get(id);
         for (var r:s.rewards(q)) if (!s.claimed(q,r) && r.type()==RewardType.CHOICE && s.choice(q,r)<0) return;
-        for (var r:s.rewards(q)) if (!s.claimed(q,r)) {
-            String option=r.type()==RewardType.CHOICE ? ":"+(s.choice(q,r)+1) : "";
-            send("claim_reward:"+id+":"+r.id()+option);
-        }
+        for (var r:s.rewards(q)) if (!s.claimed(q,r)) claimReward(id,r.id());
     }
 }

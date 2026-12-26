@@ -59,6 +59,7 @@ public class SnapshotStore implements ProgressStore {
 
     private void clear(Quest q) {
         claimed.remove(q.id());
+        claimedRewards.removeIf(k -> k.startsWith(q.id()+":"));
         for (var t : q.tasks()) progress.remove(q.id()+":"+t.id());
         choices.keySet().removeIf(k -> k.startsWith(q.id()+":"));
         toasts.removeIf(t -> t.questId().equals(q.id()));
@@ -97,9 +98,18 @@ public class SnapshotStore implements ProgressStore {
         claimed.add(id);
         publish(false);
     }
+    public void claimReward(String id,String reward) {
+        var s=getSnapshot();
+        if (s.state(id)!=COMPLETE_UNCLAIMED) return;
+        var q=book.quests().get(id);
+        for (var r:s.rewards(q)) if (r.id().equals(reward) && (r.type()!=RewardType.CHOICE || s.choice(q,r)>=0)) {
+            claimedRewards.add(id+":"+reward); publish(false); return;
+        }
+    }
     public void claimAll() {
         var s = getSnapshot();
-        for (var q : book.quests().values()) if (s.state(q.id()) == COMPLETE_UNCLAIMED && !q.choice(progress)) claimed.add(q.id());
+        for (var q:book.quests().values()) if (s.state(q.id())==COMPLETE_UNCLAIMED)
+            for (var r:s.rewards(q)) if (r.type()!=RewardType.CHOICE) claimedRewards.add(q.id()+":"+r.id());
         publish(false);
     }
     public void pin(String id) {
@@ -147,19 +157,10 @@ public class SnapshotStore implements ProgressStore {
                     if (!t.optional() && n < t.target()) complete = false;
                 }
                 if (previewOnly() ? complete && started : serverDone.contains(id)) {
-                    if (previewOnly()) {
-                        if (q.autoClaim() && !q.choice(progress)) claimed.add(id);
-                        state = claimed.contains(id) ? CLAIMED : COMPLETE_UNCLAIMED;
-                        if (state == COMPLETE_UNCLAIMED && !q.choice(progress)) claimable++;
-                    } else {
-                        state=CLAIMED;
-                        boolean collect=false;
-                        for (var r:q.earned(progress)) if (!claimedRewards.contains(id+":"+r.id())) {
-                            state=COMPLETE_UNCLAIMED;
-                            collect |= r.type()!=RewardType.CHOICE;
-                        }
-                        if (collect) claimable++;
-                    }
+                    if (previewOnly() && q.autoClaim() && !q.choice(progress)) claimed.add(id);
+                    state=CLAIMED;
+                    if (!claimed.contains(id)) for (var r:q.earned(progress)) if (!claimedRewards.contains(id+":"+r.id()))
+                        state=COMPLETE_UNCLAIMED;
                     if (notify && (!getSnapshot().state(id).done() || getSnapshot().state(id)==CLAIMED && state==COMPLETE_UNCLAIMED)) {
                         if (toasts.size() >= 4) toasts.removeFirst();
                         toasts.add(new Toast(id,System.nanoTime(),state == COMPLETE_UNCLAIMED));
@@ -195,17 +196,21 @@ public class SnapshotStore implements ProgressStore {
                         && !states.getOrDefault(z.unlockQuestId(),LOCKED).done()) { hidden=true; break; }
                 if (hidden) continue;
                 visible.add(q.id());
+                if (state==COMPLETE_UNCLAIMED) for (var r:q.earned(progress)) if (!claimedRewards.contains(q.id()+":"+r.id())) claimable++;
                 boolean hit = switch (filter) {
                     case ALL -> true;
                     case READY -> state == COMPLETE_UNCLAIMED;
-                    case ACTIVE -> state == IN_PROGRESS;
+                    case ACTIVE -> state == AVAILABLE || state == IN_PROGRESS;
                     case OPTIONAL -> q.optional();
                     case REPEATABLE -> q.repeatable();
                 };
                 if (!hit) continue;
-                if (needle.isEmpty() || book.tr(q.titleKey(),false).toLowerCase(Locale.ROOT).contains(needle)
+                if (needle.startsWith("#")) {
+                    if (q.tags().stream().anyMatch(t -> t.equalsIgnoreCase(needle.substring(1)))) results.add(q.id());
+                } else if (needle.isEmpty() || q.id().equals(needle) || book.tr(q.titleKey(),false).toLowerCase(Locale.ROOT).contains(needle)
                         || book.tr(q.titleKey(),true).toLowerCase(Locale.ROOT).contains(needle)) results.add(q.id());
-                else if (matches(c,q)) fuzzyHits.add(q.id());
+                else if (book.tr(q.descKey(),false).toLowerCase(Locale.ROOT).contains(needle)
+                        || book.tr(q.descKey(),true).toLowerCase(Locale.ROOT).contains(needle) || matches(c,q)) fuzzyHits.add(q.id());
             }
         }
         results.addAll(fuzzyHits);
@@ -218,8 +223,10 @@ public class SnapshotStore implements ProgressStore {
     }
 
     private boolean matches(Chapter c, Quest q) {
-        if (key(c.titleKey()) || key(q.titleKey()) || key(q.subtitleKey()) || fuzzy(q.icon())) return true;
-        for (var t : q.tasks()) if (key(t.labelKey()) || key("IGUI_KnoxQuest_"+t.type()) || fuzzy(t.icon()) || fuzzy(t.type().name())) return true;
+        if (key(c.titleKey()) || key(q.titleKey()) || key(q.subtitleKey()) || fuzzy(q.icon()) || fuzzy(q.id())
+                || q.tags().stream().anyMatch(this::fuzzy)) return true;
+        for (var t : q.tasks()) if (key(t.labelKey()) || key("IGUI_KnoxQuest_"+t.type()) || fuzzy(t.icon()) || fuzzy(t.type().name())
+                || fuzzy(t.params().getOrDefault("item","").toString()) || fuzzy(t.params().getOrDefault("items","").toString())) return true;
         for (var r : q.rewards()) {
             if (key(r.labelKey()) || fuzzy(r.icon())) return true;
             if (!r.tableId().isEmpty()) for (var e : book.tables().get(r.tableId()).entries()) if (fuzzy(e.icon()) || key(e.labelKey())) return true;

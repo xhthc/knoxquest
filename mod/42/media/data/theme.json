@@ -2,13 +2,15 @@
   "schema_version": 1,
   "name": "KnoxQuest",
   "edgeStyle": "orthogonal",
+  "tagColors": {"combat":"#F59374", "supplies":"#86CFE7"},
   "palette": {
     "canvas_bg":"#0E1012", "panel_bg":"#15171A", "panel_elevated":"#292C30", "slot_bg":"#0A0C0E",
     "border_subtle":"#3A3D42", "border_strong":"#808387",
     "text_primary":"#F1F0EB", "text_secondary":"#D0CFCA", "text_muted":"#AFB2B6",
     "accent_primary":"#E5B875", "warning":"#E5B875", "state_claimable":"#E5B875",
     "state_completed":"#A1C7A1", "state_available":"#F1F0EB", "state_in_progress":"#D0CFCA", "state_locked":"#AFB2B6",
-    "edge_locked":"#787D82", "edge_unlocked":"#C3C5C6", "edge_completed":"#A1C7A1"
+    "edge_locked":"#787D82", "edge_unlocked":"#C3C5C6", "edge_completed":"#A1C7A1",
+    "dependencyRequiresColor":"#F1BC76", "dependencyRequiredForColor":"#81C9EA"
   },
   "presets": {
     "knox_native": {},
@@ -26,7 +28,8 @@
       "text_primary":"#30271F", "text_secondary":"#493F33", "text_muted":"#5F5243",
       "accent_primary":"#893811", "warning":"#893811", "state_claimable":"#893811",
       "state_completed":"#305B3B", "state_available":"#30271F", "state_in_progress":"#493F33", "state_locked":"#5F5243",
-      "edge_locked":"#74654F", "edge_unlocked":"#493F33", "edge_completed":"#305B3B"
+      "edge_locked":"#74654F", "edge_unlocked":"#493F33", "edge_completed":"#305B3B",
+      "dependencyRequiresColor":"#893811", "dependencyRequiredForColor":"#1C5674"
     },
     "tactical_slate": {
       "canvas_bg":"#18232E", "panel_bg":"#202E3A", "panel_elevated":"#2D3F4E", "slot_bg":"#0F1922",

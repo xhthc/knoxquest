@@ -200,6 +200,8 @@ def enforce(val, rule, source, path):
         if missing := required - val.keys():
             raise ValueError(f'{path}: missing {sorted(missing)}')
         for key, item in val.items():
+            if 'propertyNames' in rule:
+                enforce(key, rule['propertyNames'], source, f'{path}.<key>')
             sub = rule.get('properties', {}).get(key, rule.get('additionalProperties', True))
             if sub is False:
                 raise ValueError(f'{path}: unknown property {key}')
@@ -297,6 +299,13 @@ def validate_pack(pack_dir, errors, registry=None, translations=None):
         for cid, ch in chapters.items():
             if ch['groupId'] not in groups:
                 raise ValueError(f'{cid}: unknown group')
+            local_quests = unique(ch['quests'])
+            if 'autofocusQuestId' in ch and ch['autofocusQuestId'] not in local_quests:
+                raise ValueError(f'{cid}: invalid autofocus quest')
+            unique(ch.get('canvasLabels', []))
+            for label in ch.get('canvasLabels', []):
+                if 'clickQuestId' in label and label['clickQuestId'] not in quests:
+                    raise ValueError(f'{cid}: invalid canvas label quest')
             unique(ch.get('zones', []))
             for z in ch.get('zones', []):
                 if ('unlockQuestId' in z or z.get('hideUntilUnlocked')) and z.get('unlockQuestId') not in quests:
@@ -305,6 +314,8 @@ def validate_pack(pack_dir, errors, registry=None, translations=None):
             if len(set(links)) != len(links) or set(links) - (quests.keys() - unique(ch['quests']).keys()):
                 raise ValueError(f'{cid}: invalid cross-chapter link')
             for q in ch['quests']:
+                if 'nodePreset' in q and q['nodePreset'] not in (manifest.get('nodePresets', {}) | ch.get('nodePresets', {})):
+                    raise ValueError(f"{q['id']}: unknown node preset")
                 for locale, strings in (translations or {}).items():
                     desc = strings.get(q['descKey'], '')
                     links = re.findall(r'\[\[quest:([a-z0-9_]+)\|[^\]\r\n]+\]\]', desc)

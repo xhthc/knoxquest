@@ -6,7 +6,7 @@
     "properties":{
       "id":{"$ref":"pack.schema.json#/$defs/id"}, "titleKey":{"$ref":"pack.schema.json#/$defs/text"},
       "order":{"type":"integer"}, "icon":{"$ref":"pack.schema.json#/$defs/text"},
-      "accentHex":{"$ref":"pack.schema.json#/$defs/color"}, "defaultCollapsed":{"type":"boolean"},
+      "accentHex":{"$ref":"pack.schema.json#/$defs/color"}, "titleColor":{"$ref":"pack.schema.json#/$defs/rgb"}, "defaultCollapsed":{"type":"boolean"},
       "requiresMods":{"$ref":"pack.schema.json#/$defs/mods"}
     }
   }}}

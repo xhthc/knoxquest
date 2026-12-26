@@ -1,5 +1,11 @@
 {
   "id": "getting_started",
+  "titleColor": "#F2D294",
+  "autofocusQuestId": "ex_welcome",
+  "canvasLabels": [
+    {"id":"start", "textKey":"IGUI_KnoxQuest_Example_Ch_GettingStarted", "x":0, "y":-2.25, "color":"#F2D294", "scale":1.3, "lockPosition":true},
+    {"id":"exit_plan", "textKey":"IGUI_KnoxQuest_Example_Q_ex_route_Title", "x":2.6, "y":1.05, "color":"#A3D1AA", "scale":1, "lockPosition":true, "clickQuestId":"ex_route"}
+  ],
   "groupId": "basics",
   "titleKey": "IGUI_KnoxQuest_Example_Ch_GettingStarted",
   "icon": "Base.Journal",
@@ -12,19 +18,19 @@
     {
       "id": "entry",
       "labelKey": "IGUI_KnoxQuest_Example_getting_started_entry",
-      "x": -0.95,
-      "y": -2.0,
-      "w": 4.0,
-      "h": 4.05,
+      "x": -3.5,
+      "y": -1.35,
+      "w": 2.15,
+      "h": 2.2,
       "tintHex": "#E5A93C"
     },
     {
       "id": "exit",
       "labelKey": "IGUI_KnoxQuest_Example_getting_started_exit",
-      "x": 3.28,
-      "y": -2.0,
-      "w": 3.92,
-      "h": 4.05,
+      "x": 1.45,
+      "y": -1.35,
+      "w": 2.15,
+      "h": 3.8,
       "tintHex": "#96AEC6"
     }
   ],
@@ -35,7 +41,7 @@
       "titleKey": "IGUI_KnoxQuest_Example_Q_Welcome_Title",
       "descKey": "IGUI_KnoxQuest_Example_Q_Welcome_Desc",
       "icon": "Base.Journal",
-      "shape": "hexagon",
+      "nodePreset": "hub",
       "x": 0,
       "y": 0,
       "dependencies": [],
@@ -69,9 +75,10 @@
       "titleKey": "IGUI_KnoxQuest_Example_Q_Water_Title",
       "descKey": "IGUI_KnoxQuest_Example_Q_Water_Desc",
       "icon": "Base.WaterBottle",
-      "shape": "circle",
-      "x": 2.08,
-      "y": -0.9,
+      "nodePreset": "info",
+      "tags": ["supplies"],
+      "x": -2.6,
+      "y": -0.4,
       "dependencies": [
         "ex_welcome"
       ],
@@ -106,9 +113,9 @@
       "titleKey": "IGUI_KnoxQuest_Example_Q_Tools_Title",
       "descKey": "IGUI_KnoxQuest_Example_Q_Tools_Desc",
       "icon": "Base.Hammer",
-      "shape": "rsquare",
-      "x": 2.08,
-      "y": 0.88,
+      "nodePreset": "normal",
+      "x": 2.6,
+      "y": -0.4,
       "dependencies": [
         "ex_welcome"
       ],
@@ -135,9 +142,9 @@
       "titleKey": "IGUI_KnoxQuest_Example_Q_Shelter_Title",
       "descKey": "IGUI_KnoxQuest_Example_Q_Shelter_Desc",
       "icon": "Base.NailsBox",
-      "shape": "diamond",
-      "x": 4.24,
-      "y": 0,
+      "nodePreset": "goal",
+      "x": 0,
+      "y": 1.88,
       "dependencies": [
         "ex_water",
         "ex_tools"
@@ -167,8 +174,9 @@
       "descKey": "IGUI_KnoxQuest_Example_Q_ex_route_Desc",
       "icon": "Base.Rope",
       "shape": "pentagon",
-      "x": 6.26,
-      "y": 0,
+      "hideDependencyLines": true,
+      "x": 2.6,
+      "y": 1.88,
       "dependencies": [
         "ex_first_shelter"
       ],

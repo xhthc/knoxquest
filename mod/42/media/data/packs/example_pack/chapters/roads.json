@@ -1,5 +1,6 @@
 {
   "id": "roads",
+  "titleColor": "#ABC9EA",
   "groupId": "county",
   "titleKey": "IGUI_KnoxQuest_Example_Ch_roads",
   "icon": "Base.MuldraughMap",

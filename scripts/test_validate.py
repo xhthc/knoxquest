@@ -8,6 +8,75 @@ import validate_all as v
 
 
 class ValidationTests(unittest.TestCase):
+    def test_phase46_pack_contract(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pack = Path(tmp) / 'example_pack'
+            shutil.copytree(v.ROOT / 'mod/42/media/data/packs/example_pack', pack)
+            path = pack / 'chapters/getting_started.json'
+            ch = json.loads(path.read_text(encoding='utf-8'))
+            manifest_path = pack / 'pack.json'
+            manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+            manifest.setdefault('nodePresets', {})['base'] = {'shape': 'circle', 'size': 0.75, 'iconScale': 1.0}
+            manifest_path.write_text(json.dumps(manifest), encoding='utf-8')
+            q = ch['quests'][0]
+            ch.setdefault('nodePresets', {})['local'] = {'size': 2.5}
+            ch.update(titleColor='#abcdef',
+                      autofocusQuestId=q['id'], sequentialTasks=True,
+                      canvasLabels=[dict(id='label', textKey='label_key', x=0, y=1, color='#abcdef',
+                                         scale=3, lockPosition=True, clickQuestId=q['id'])])
+            q.update(nodePreset='base', iconScale=0.3, size=0.75, hideDependentLines=True,
+                     sequentialTasks=True, maxCompletableDependents=1, hideExcludedDependents=True, tags=['a', 'b'])
+            path.write_text(json.dumps(ch), encoding='utf-8')
+            errors = []
+            v.validate_pack(pack, errors)
+            self.assertFalse(errors, errors)
+            other = json.loads((pack / 'chapters/roads.json').read_text(encoding='utf-8'))['quests'][0]['id']
+            for target, key, bad in [(ch, 'autofocusQuestId', 'missing'), (ch, 'autofocusQuestId', other), (ch, 'titleColor', '#12345678'),
+                                     (ch, 'nodePresets', {'BAD': {}}),
+                                     (ch, 'nodePresets', {'local': {'size': 0.74}}),
+                                     (ch, 'nodePresets', {'local': {'iconScale': 1.01}}),
+                                     (ch, 'canvasLabels', [dict(id='x', textKey='k', x=0, y=0, clickQuestId='missing')]),
+                                     (ch, 'canvasLabels', [dict(id='x', textKey='k', x=0, y=0, scale=0.49)]),
+                                     (ch, 'canvasLabels', [dict(id='x', textKey='k', x=0, y=0)] * 2),
+                                     (q, 'nodePreset', 'missing'), (q, 'size', 2.51), (q, 'iconScale', 0.29),
+                                     (q, 'maxCompletableDependents', 0), (q, 'tags', ['a', 'a']),
+                                     (q, 'sequentialTasks', 1)]:
+                original = target[key]
+                target[key] = bad
+                path.write_text(json.dumps(ch), encoding='utf-8')
+                errors = []
+                v.validate_pack(pack, errors)
+                self.assertTrue(errors, (key, bad))
+                target[key] = original
+            ch['canvasLabels'][0]['clickQuestId'] = other
+            q['nodePreset'] = 'local'
+            path.write_text(json.dumps(ch), encoding='utf-8')
+            errors = []
+            v.validate_pack(pack, errors)
+            self.assertFalse(errors, errors)
+
+    def test_phase46_theme_and_group(self):
+        theme = json.loads((v.ROOT / 'mod/42/media/data/theme.json').read_text(encoding='utf-8'))
+        theme.update(edgeStyle='chevron', tagColors={'survival': '#123abc'})
+        theme['palette']['dependencyRequiresColor'] = '#123456'
+        theme['presets']['knox_native']['dependencyRequiredForColor'] = '#abcdef'
+        v.enforce(theme, v.schema('theme.schema.json'), 'theme.schema.json', 'theme')
+        for value in ['#12345678', 'red']:
+            theme['tagColors']['survival'] = value
+            with self.assertRaises(ValueError):
+                v.enforce(theme, v.schema('theme.schema.json'), 'theme.schema.json', 'theme')
+        theme['tagColors'] = {'survival': '#123456'}
+        for section in [theme['palette'], theme['presets']['knox_native']]:
+            section['dependencyRequiresColor'] = '#12345678'
+            with self.assertRaises(ValueError):
+                v.enforce(theme, v.schema('theme.schema.json'), 'theme.schema.json', 'theme')
+            section['dependencyRequiresColor'] = '#123456'
+        groups = {'groups': [dict(id='g', titleKey='k', order=0, icon='i', titleColor='#abcdef')]}
+        v.enforce(groups, v.schema('chapter_group.schema.json'), 'chapter_group.schema.json', 'groups')
+        groups['groups'][0]['titleColor'] = '#abcdef99'
+        with self.assertRaises(ValueError):
+            v.enforce(groups, v.schema('chapter_group.schema.json'), 'chapter_group.schema.json', 'groups')
+
     def test_kahlua(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(v, 'rel', return_value='lint.lua'):
             file = Path(tmp) / 'lint.lua'

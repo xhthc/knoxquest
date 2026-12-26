@@ -1,5 +1,6 @@
 {
   "id": "first_aid",
+  "titleColor": "#EBA59A",
   "groupId": "basics",
   "titleKey": "IGUI_KnoxQuest_Example_Ch_first_aid",
   "icon": "Base.FirstAidKit",
@@ -31,6 +32,9 @@
   "quests": [
     {
       "id": "triage",
+      "iconScale": 0.53,
+      "sequentialTasks": true,
+      "maxCompletableDependents": 1,
       "chapterId": "first_aid",
       "titleKey": "IGUI_KnoxQuest_Example_Q_triage_Title",
       "descKey": "IGUI_KnoxQuest_Example_Q_triage_Desc",
@@ -101,6 +105,7 @@
     },
     {
       "id": "guard",
+      "tags": ["combat"],
       "chapterId": "first_aid",
       "titleKey": "IGUI_KnoxQuest_Example_Q_guard_Title",
       "descKey": "IGUI_KnoxQuest_Example_Q_guard_Desc",

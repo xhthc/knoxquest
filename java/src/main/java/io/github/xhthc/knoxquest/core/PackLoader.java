@@ -10,6 +10,7 @@ public final class PackLoader {
     private final Set<String> mods;
     private final Map<String,Path> roots;
     private final Map<String,Path> directories=new HashMap<>();
+    private final Map<String,Map<String,Object>> nodePresets=new HashMap<>();
     private final Map<String,String> localKeys=new HashMap<>();
     private final Map<String,String> titles=new HashMap<>();
     private final List<Pack> packs = new ArrayList<>();
@@ -52,6 +53,7 @@ public final class PackLoader {
                     integer(m,"priority",0), strings(m,"requiresMods"));
             if (!mods.containsAll(pack.requiresMods())) continue;
             require(directories.putIfAbsent(id,path)==null,"Duplicate pack: "+id);
+            nodePresets.put(id,map(m.getOrDefault("nodePresets",Map.of())));
             packs.add(pack);
         }
     }
@@ -120,7 +122,7 @@ public final class PackLoader {
         for (var m : objects(read(dir.resolve("chapter_groups.json")), "groups")) {
             String id = unique(groupIds, m);
             localGroups.put(id, new Group(id, pack.id(), key(text(m,"titleKey")), integer(m,"order",0), text(m,"icon"),
-                    color(m,"accentHex",theme.color("text_secondary")), flag(m,"defaultCollapsed"), strings(m,"requiresMods")));
+                    color(m,"accentHex",theme.color("text_secondary")), rgb(m,"titleColor"), flag(m,"defaultCollapsed"), strings(m,"requiresMods")));
         }
         Set<String> tableIds = new HashSet<>();
         if (Files.isDirectory(dir.resolve("reward_tables"))) for (var m : files(dir.resolve("reward_tables"))) {
@@ -142,9 +144,14 @@ public final class PackLoader {
             if (mods.containsAll(group.requiresMods()) && mods.containsAll(strings(m,"requiresMods"))) enabled.add(cid);
             String shape = shape(m,"defaultShape",theme.defaultShape());
             float size = size(m,"defaultSize",1);
+            var presets=new HashMap<>(nodePresets.get(pack.id()));
+            presets.putAll(map(m.getOrDefault("nodePresets",Map.of())));
             for (var item : objects(m,"quests")) {
                 unique(questIds, item);
-                Quest q = quest(item, cid, shape, size, tableIds);
+                String name=str(item,"nodePreset","");
+                require(name.isEmpty() || presets.containsKey(name),"Unknown node preset: "+name);
+                var preset=map(presets.getOrDefault(name,Map.of()));
+                Quest q = quest(item, cid, shape(preset,"shape",shape), size, preset, tableIds);
                 local.put(q.id(), q);
                 positions.put(q.id(), node(item, q, false));
             }
@@ -182,7 +189,7 @@ public final class PackLoader {
             var index = new HashMap<String,Node>();
             for (var n : placed) index.put(n.quest().id(), n);
             var edges = new ArrayList<Edge>();
-            for (var n : placed) if (!n.quest().hideDependencyLines()) {
+            for (var n : placed) {
                 for (String dep : n.quest().dependencies()) if (index.containsKey(dep)) edges.add(new Edge(index.get(dep), n));
             }
             var zones = new ArrayList<Zone>();
@@ -195,9 +202,22 @@ public final class PackLoader {
                 require(unlock.isEmpty() ? !hide : local.containsKey(unlock),"Invalid zone unlock: "+id);
                 zones.add(new Zone(id, key(text(z,"labelKey")), coord(z,"x"), coord(z,"y"), w,h,color(z,"tintHex",0),unlock,hide));
             }
+            String focus=str(m,"autofocusQuestId","");
+            require(focus.isEmpty() || local.containsKey(focus) && local.get(focus).chapterId().equals(cid),"Invalid autofocus: "+focus);
+            var labels=new ArrayList<CanvasLabel>();
+            var labelIds=new HashSet<String>();
+            for (var l:objects(m,"canvasLabels")) {
+                String target=str(l,"clickQuestId","");
+                require(target.isEmpty() || local.containsKey(target),"Invalid canvas target: "+target);
+                float scale=number(l,"scale",1);
+                require(scale>=.5f && scale<=3,"Invalid canvas label scale");
+                labels.add(new CanvasLabel(unique(labelIds,l),key(text(l,"textKey")),coord(l,"x"),coord(l,"y"),
+                        rgb(l,"color"),scale,flag(l,"lockPosition"),target));
+            }
             active.add(new Chapter(cid, text(m,"groupId"), key(text(m,"titleKey")), text(m,"icon"), integer(m,"order",0),
                     shape(m,"defaultShape",theme.defaultShape()), size(m,"defaultSize",1), color(m,"bgTint",0),
-                    flag(m,"hideUntilUnlocked"), strings(m,"requiresMods"), List.copyOf(zones), placed, List.copyOf(edges)));
+                    flag(m,"hideUntilUnlocked"), strings(m,"requiresMods"), List.copyOf(zones), placed, List.copyOf(edges),
+                    rgb(m,"titleColor"),List.copyOf(labels),focus));
         }
         active.sort(Comparator.comparingInt(Chapter::order).thenComparing(Chapter::id));
         localGroups.values().stream().sorted(Comparator.comparingInt(Group::order).thenComparing(Group::id)).forEach(g -> {
@@ -211,7 +231,7 @@ public final class PackLoader {
         return new Node(q, coord(m,"x"), coord(m,"y"), link);
     }
 
-    private Quest quest(Map<String,Object> m, String cid, String shape, float size, Set<String> tables) {
+    private Quest quest(Map<String,Object> m, String cid, String shape, float size, Map<String,Object> preset, Set<String> tables) {
         String id = id(m), tier = str(m,"tier","standard"), mode = str(m,"dependencyMode","all");
         var deps = strings(m,"dependencies");
         int min = integer(m,"minRequiredDependencies",0);
@@ -237,11 +257,14 @@ public final class PackLoader {
         int cooldown=integer(m,"cooldownSeconds",0);
         String schedule=str(m,"schedule","none");
         require(cooldown>=0 && Set.of("none","daily","weekly").contains(schedule),"Invalid repeat settings: "+id);
-        return new Quest(id, cid, key(text(m,"titleKey")), key(str(m,"subtitleKey","")), key(text(m,"descKey")), size(m,"size",size),
+        float iconScale=number(m,"iconScale",number(preset,"iconScale",.68f));
+        require(iconScale>=.3f && iconScale<=1,"Invalid iconScale: "+id);
+        if (!m.containsKey("size") && !preset.containsKey("size")) size*=tier.equals("key")?1.24f:tier.equals("milestone")?1.14f:1;
+        return new Quest(id, cid, key(text(m,"titleKey")), key(str(m,"subtitleKey","")), key(text(m,"descKey")), size(m,"size",size(preset,"size",size)),
                 shape(m,"shape",shape), text(m,"icon"), flag(m,"optional"), tier, deps, mode, min,
                 flag(m,"hideUntilDepsComplete"), flag(m,"hideDependencyLines"), flag(m,"hideLockIcon"),
                 flag(m,"autoClaim"), flag(m,"repeatable") || cooldown>0 || !schedule.equals("none"), cooldown,schedule,
-                strings(m,"requiresMods"), List.copyOf(tasks), List.copyOf(rewards));
+                strings(m,"requiresMods"), List.copyOf(tasks), List.copyOf(rewards),iconScale,flag(m,"hideDependentLines"),strings(m,"tags"));
     }
 
     private RewardSpec reward(Map<String,Object> m, boolean entry, Set<String> tables) {
@@ -282,13 +305,16 @@ public final class PackLoader {
         var n = map(m.getOrDefault("nodes",Map.of()));
         var a = map(m.getOrDefault("motion",Map.of()));
         String edge = str(m,"edgeStyle","orthogonal");
-        require(Set.of("bezier","orthogonal","straight").contains(edge), "Invalid edgeStyle");
+        require(ClientPrefs.EDGES.contains(edge), "Invalid edgeStyle");
+        var tags=map(m.getOrDefault("tagColors",Map.of()));
+        var tagColors=new HashMap<String,Integer>();
+        for (String tag:tags.keySet()) tagColors.put(tag,rgb(tags,tag));
         float diameter = number(n,"base_size_px",64);
         require(diameter >= 24 && diameter <= 96, "Invalid node diameter");
         return new ThemeData(presets.get(ClientPrefs.THEMES.getFirst()),Map.copyOf(fonts),
                 Math.clamp(number(t,"base_size_px",17),12f,22f), Math.clamp(number(t,"title_size_px",24),16f,28f), Math.clamp(number(t,"label_size_px",15),12f,18f),
                 shape(n,"default_shape","rsquare"), diameter, number(n,"border_thickness_px",2), number(n,"edge_thickness_px",2),
-                edge, flag(a,"reduced_motion_default"), number(a,"hover_scale",1.06f),Map.copyOf(presets));
+                edge, flag(a,"reduced_motion_default"), number(a,"hover_scale",1.06f),Map.copyOf(presets),Map.copyOf(tagColors));
     }
 
     private static Map<String,String> translations(Path p) throws IOException {
@@ -339,10 +365,17 @@ public final class PackLoader {
     }
     private static float coord(Map<String,Object> m, String k) { return number(m,k,Float.NaN); }
     private static float size(Map<String,Object> m, String k, float fallback) {
-        float n = number(m,k,fallback); require(n >= .5 && n <= 3, "Invalid " + k); return n;
+        if (!m.containsKey(k)) return fallback;
+        float n = number(m,k,fallback);
+        require(k.equals("defaultSize") ? n>=.5 && n<=3 : n>=.75 && n<=2.5, "Invalid " + k);
+        return n;
     }
     private static String shape(Map<String,Object> m, String k, String fallback) {
         String s = str(m,k,fallback); require(SHAPES.contains(s), "Invalid shape: " + s); return s;
+    }
+    private static int rgb(Map<String,Object> m,String k) {
+        require(!m.containsKey(k) || text(m,k).length()==7,"Invalid RGB: "+k);
+        return color(m,k,0);
     }
     private static int color(Map<String,Object> m, String k, int fallback) {
         if (!m.containsKey(k)) return fallback;
