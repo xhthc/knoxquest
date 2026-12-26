@@ -2,7 +2,7 @@
   "$schema":"https://json-schema.org/draft/2020-12/schema",
   "$defs":{
     "reward":{
-      "type":"object", "required":["type"],
+      "type":"object", "required":["type"], "dependentRequired":{"fluidAmount":["fluid"],"fluid":["item"]},
       "properties":{
         "id":{"$ref":"pack.schema.json#/$defs/id"},
         "type":{"enum":["ITEM","XP","CHOICE","RANDOM","ALL_TABLE","LOOT_CRATE","TITLE","RECIPE","TRAIT","MAP_REVEAL","STAGE"]},
@@ -11,6 +11,7 @@
         "amount":{"$ref":"pack.schema.json#/$defs/count"}, "perk":{"$ref":"pack.schema.json#/$defs/text"},
         "labelKey":{"$ref":"pack.schema.json#/$defs/text"}, "icon":{"$ref":"pack.schema.json#/$defs/text"},
         "item":{"$ref":"pack.schema.json#/$defs/text"}, "recipe":{"$ref":"pack.schema.json#/$defs/text"},
+        "fluid":{"$ref":"pack.schema.json#/$defs/text"}, "fluidAmount":{"type":"number","exclusiveMinimum":0},
         "title":{"$ref":"pack.schema.json#/$defs/text"}, "stage":{"$ref":"pack.schema.json#/$defs/text"},
         "trait":{"$ref":"pack.schema.json#/$defs/text"}, "x":{"type":"number"}, "y":{"type":"number"},
         "w":{"$ref":"pack.schema.json#/$defs/count"}, "h":{"$ref":"pack.schema.json#/$defs/count"}

@@ -68,6 +68,8 @@ Optional `<pack_id>/lang/EN.json` and `lang/RU.json` are dictionaries such as `{
 
 `ITEM` grants `count` instances. Vanilla overflow drops at the player. `XP` uses base `amount` with multipliers disabled and game caps intact. `CHOICE` uses a one-based wire index. `RANDOM` and `LOOT_CRATE` roll `rolls` times with replacement; `ALL_TABLE` grants each entry once. A crate defaults to `KnoxQuest.LootCrate`; optional `item` selects a different physical type. Right-click it in the recipient's inventory. The server checks its persisted ID, item type, table and owner before opening.
 
+For a filled container use `{"id":"drink","type":"ITEM","item":"Base.WaterBottle","fluid":"Water","fluidAmount":0.5}`. The server replaces the new item's randomized contents before delivery. `fluidAmount` is litres per item and defaults to full capacity. An unknown fluid, incompatible container or overfill fails preflight.
+
 Use `recipe` for `RECIPE`, a resource ID in `trait` for `TRAIT`, `title` for `TITLE`, `stage` for `STAGE`, and center `x`,`y` plus positive `w`,`h` for `MAP_REVEAL`. Overhead titles stay off. Keep `teamReward` false. Team distribution and scheduled resets remain outside this version. Stable reward IDs are permanent claim keys. Invalid grants fail preflight. If a PZ call throws during a grant, reserved claims stay blocked for manual review.
 
 [UNVERIFIED] Test SP first. Dedicated servers need the same mod data and Lua in their active `Mods` list. Only UI clients require ZombieBuddy. Validate network delivery, saves and reloads in a disposable MP world before rollout.

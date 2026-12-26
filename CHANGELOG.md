@@ -5,6 +5,7 @@ All notable changes to **KnoxQuest** are documented in this file.
 ## [Unreleased] - Phase 3 / 2026-12-27
 
 - [OFFLINE-VERIFIED] Added pure Lua progression and rewards in SP and MP. The server tracks each username, checks submissions and choices, reserves claims before payouts and validates physical loot crates. The client switches from read-only preview after a server handshake. Dedicated servers no longer require ZombieBuddy.
+- [OFFLINE-VERIFIED] `ITEM` rewards can specify `fluid` and `fluidAmount` to fill each new container before delivery.
 - [OFFLINE-VERIFIED] Added trackers for the 20 task types, explicit inventory checks and two-second travel sampling. Client and server discover companion packs. Pack-local EN/RU dictionaries can reuse keys across packs. See `docs/PACK_FORMAT.md` for the index, field names and installation rules.
 - [OFFLINE-VERIFIED] Added map navigation, measured tooltip widths, a subdued HUD toggle and a missing-server notice. Removed empty dependency tabs. The vanilla workshop now uses `SawLogs`, `MakeWoodenBoxTrap` and `Wood_Crate_Lvl1`.
 - [UNVERIFIED] SP and dedicated MP playtests are pending. Scheduled resets, team distribution and overhead title rendering remain off. A failed engine mutation can leave a reserved claim requiring manual review.

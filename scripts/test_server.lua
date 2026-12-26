@@ -363,6 +363,35 @@ S.handle(p,'request_sync',{packs='Inactive:extra;Story:../escape;Story:extra;'})
 assert(#D.order==23 and D.quests.eq and D.packs[1].id=='extra')
 command('submit_task','eq','t')
 assert(tracker.done.eq)
+local create=instanceItem
+local filled=false
+Fluid={Get=function(name) if name=='Water' then return name end end}
+function instanceItem(name)
+    local item=create(name)
+    if name=='Base.WaterBottle' then
+        local f={amount=1,kind='CarbonatedWater'}
+        function f:getCapacity() return 1 end
+        function f:Empty() self.amount=0; self.kind=nil end
+        function f:canAddFluid() return not self.kind end
+        function f:addFluid(kind,amount) self.kind=kind; self.amount=amount end
+        function f:getAmount() return self.amount end
+        function f:isPureFluid(kind) return self.kind==kind end
+        item.fluid=f
+    end
+    return item
+end
+function syncItemFields(owner,item)
+    assert(owner==p and item.fluid.kind=='Water' and item.fluid.amount==0.5)
+    filled=true
+end
+local water={type='ITEM',id='water',item='Base.WaterBottle',fluid='Water',fluidAmount=2}
+D.quests.eq.rewards={water}
+local beforeFill=#p:getInventory().items
+command('claim_reward','eq',nil,'water')
+assert(not tracker.claims['eq:water'] and #p:getInventory().items==beforeFill)
+water.fluidAmount=0.5
+command('claim_reward','eq',nil,'water')
+assert(filled and tracker.claims['eq:water'] and #p:getInventory().items==beforeFill+1)
 local total=0
 D.quests.eq.rewards={{type='ITEM',id='reserved',item='Base.Pencil'}}
 Actions.addOrDropItem=function() total=total+1; error('Injected failure after grant') end

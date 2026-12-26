@@ -253,6 +253,8 @@ def validate_pack(pack_dir, errors, registry=None, translations=None):
     def rewards(rows):
         for r in rows:
             kind = r['type']
+            if 'fluid' in r and kind != 'ITEM':
+                raise ValueError('Only ITEM rewards can specify a fluid')
             if kind in ('CHOICE','RANDOM','LOOT_CRATE','ALL_TABLE'):
                 if r.get('tableId') not in tables:
                     raise ValueError(f'{kind}: unknown reward table')

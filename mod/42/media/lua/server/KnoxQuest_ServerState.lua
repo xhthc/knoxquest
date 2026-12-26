@@ -79,10 +79,22 @@ local function plan(p, batch, r, choice)
         local name=r.item or (kind=='LOOT_CRATE' and 'KnoxQuest.LootCrate')
         local count=r.count or 1
         if not text(name) or not positive(count) or not p:getCurrentSquare() then return false end
+        local fluid=r.fluid and Fluid.Get(r.fluid)
+        if (r.fluid or r.fluidAmount) and (not fluid or kind~='ITEM') then return false end
         grant.items={}
         for i=1,count do
             local item=instanceItem(name)
             if not item or item:getFullType()~=name then return false end
+            if fluid then
+                local container=item:getFluidContainer()
+                if not container then return false end
+                local amount=r.fluidAmount or container:getCapacity()
+                if type(amount)~='number' or amount<=0 or amount>container:getCapacity() then return false end
+                container:Empty()
+                if not container:canAddFluid(fluid) then return false end
+                container:addFluid(fluid,amount)
+                if not container:isPureFluid(fluid) or math.abs(container:getAmount()-amount)>0.00001 then return false end
+            end
             if tab then item:getModData().KnoxQuestTable=r.tableId end
             grant.items[i]=item
         end
@@ -117,6 +129,7 @@ local function apply(p,c,batch)
                     c.state.crates[tostring(item:getID())]={id=r.tableId,item=item:getFullType()}
                 end
                 Actions.addOrDropItem(p,item)
+                if r.fluid and item:getContainer()==p:getInventory() then syncItemFields(p,item) end
             end
         elseif g.perk then
             addXpNoMultiplier(p,g.perk,r.amount)
