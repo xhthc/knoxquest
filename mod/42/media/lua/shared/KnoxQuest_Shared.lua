@@ -3,11 +3,14 @@ local K = KnoxQuestShared
 
 -- Kahlua strings are Java strings. Parse data without executing pack code.
 local escapes = {['"']='"', ['\\']='\\', ['/']='/', b='\b', f='\f', n='\n', r='\r', t='\t'}
-local null = {}
+local null,array = {},{}
+function K.newArray() return setmetatable({},array) end
+function K.isArray(v) return type(v)=='table' and getmetatable(v)==array end
+function K.isObject(v) return type(v)=='table' and v~=null and not K.isArray(v) end
 function K.json(text)
     local pos = 1
     local function peek()
-        local _,last = string.find(text, "^%s*", pos)
+        local _,last = string.find(text, "^[ \t\r\n]*", pos)
         pos = (last or pos-1)+1
         return string.sub(text,pos,pos)
     end
@@ -27,8 +30,17 @@ function K.json(text)
             if ch=='u' then
                 local hex = string.sub(text,pos,pos+3)
                 assert(string.match(hex,'^%x%x%x%x$'), 'Invalid Unicode escape')
-                parts[#parts+1] = string.char(tonumber(hex,16))
+                local code=tonumber(hex,16)
                 pos = pos+4
+                if code>=55296 and code<=56319 then
+                    local low=string.match(text,'^\\u([dD][c-fC-F]%x%x)',pos)
+                    assert(low,'Invalid surrogate pair')
+                    parts[#parts+1]=string.char(code,tonumber(low,16))
+                    pos=pos+6
+                else
+                    assert(code<56320 or code>57343,'Invalid surrogate')
+                    parts[#parts+1]=string.char(code)
+                end
             else parts[#parts+1] = assert(escapes[ch], 'Invalid escape') end
         end
     end
@@ -37,7 +49,7 @@ function K.json(text)
         local ch = peek()
         if ch=='"' then return quoted() end
         if ch=='{' or ch=='[' then
-            local out,close = {}, ch=='{' and '}' or ']'
+            local out,close = ch=='[' and K.newArray() or {}, ch=='{' and '}' or ']'
             pos = pos+1
             if peek()~=close then
                 while true do
@@ -61,13 +73,61 @@ function K.json(text)
         if word=='true' then return true end
         if word=='false' then return false end
         if word=='null' then return null end
+        local decimal=string.match(word,'^([^eE]+)[eE][%+%-]?[0-9]+$') or word
+        assert((string.match(decimal,'^%-?[0-9]+$') or string.match(decimal,'^%-?[0-9]+%.[0-9]+$'))
+            and not string.match(decimal,'^%-?0[0-9]'),'Invalid number')
         local n = tonumber(word)
-        assert(n and n==n and math.abs(n)<1e308 and not string.match(word,'^%-?0%d'), 'Invalid number')
+        assert(n and n==n and math.abs(n)<1e308, 'Invalid number')
         return n
     end
     local value = parse(0)
     assert(peek()=='', 'Trailing JSON')
     return value
+end
+
+-- Both ModData and command strings use a signed short byte count. Kahlua indexes UTF-16.
+local chunkSize,maxPack=6000,524288
+function K.packChunks(text)
+    if #text==0 or #text>maxPack then return end
+    local chunks,at={},1
+    while at<=#text do
+        local last=math.min(at+chunkSize-1,#text)
+        local code=string.byte(text,last)
+        if code>=55296 and code<=56319 then last=last-1 end
+        if last<at then return end
+        chunks[#chunks+1]=string.sub(text,at,last)
+        at=last+1
+    end
+    return chunks
+end
+
+function K.packId(id)
+    return type(id)=='string' and #id<=64 and string.match(id,'^[a-z0-9_]+$')~=nil
+end
+
+function K.transferId(id)
+    return type(id)=='string' and #id<=64 and string.match(id,'^[%w_%-]+$')~=nil
+end
+
+-- ClientCommand is RELIABLE, not RELIABLE_ORDERED. Never retain the packet table itself.
+function K.packPart(current,cmd,a)
+    local i,n,rev=a.part,a.total,a.baseRevision
+    if not K.packId(a.packId) or type(a.data)~='string' or #a.data<1 or #a.data>chunkSize
+        or type(rev)~='number' or not (rev>=0 and rev<=2147483647 and rev==math.floor(rev))
+        or type(i)~='number' or type(n)~='number' or not (i>=1 and i<=n and n<=math.ceil(maxPack/(chunkSize-1))
+            and i==math.floor(i) and n==math.floor(n))
+        or not K.transferId(a.transfer) then return end
+    local now=getTimestampMs()
+    if not current or i==1 and current.transfer~=a.transfer then
+        current={cmd=cmd,id=a.packId,revision=rev,transfer=a.transfer,total=n,chunks={},received=0,length=0,start=now}
+    end
+    if current.cmd~=cmd or current.id~=a.packId or current.revision~=rev or current.transfer~=a.transfer
+        or n~=current.total or current.chunks[i] or now<current.start or now-current.start>30000 then return end
+    current.length=current.length+#a.data
+    if current.length>maxPack then return end
+    current.chunks[i]=a.data
+    current.received=current.received+1
+    return current,current.received==n
 end
 
 function K.enabled(def, mods)

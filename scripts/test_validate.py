@@ -8,6 +8,34 @@ import validate_all as v
 
 
 class ValidationTests(unittest.TestCase):
+    def test_vanilla_guide(self):
+        packs = v.ROOT / 'mod/42/media/data/packs'
+        self.assertEqual({'packs': ['vanilla_b42']}, json.loads((packs / 'index.json').read_bytes()))
+        folder = packs / 'vanilla_b42'
+        self.assertFalse((packs / 'example_pack').exists())
+        keys = set()
+
+        def references(obj):
+            if isinstance(obj, dict):
+                for key, value in obj.items():
+                    if key.endswith('Key'):
+                        keys.add(value)
+                    references(value)
+            elif isinstance(obj, list):
+                for child in obj:
+                    references(child)
+
+        for path in folder.rglob('*.json'):
+            doc = json.loads(path.read_text(encoding='utf-8'))
+            if path.parent.name != 'lang':
+                references(doc)
+            if path.parent.name in ('chapters', 'reward_tables'):
+                self.assertEqual(path.stem, doc['id'])
+        for lang in ('EN', 'RU'):
+            strings = json.loads((folder / f'lang/{lang}.json').read_text(encoding='utf-8'))
+            self.assertEqual(keys, strings.keys())
+            self.assertTrue(all(value.strip() for value in strings.values()))
+
     def test_phase46_pack_contract(self):
         with tempfile.TemporaryDirectory() as tmp:
             pack = Path(tmp) / 'example_pack'

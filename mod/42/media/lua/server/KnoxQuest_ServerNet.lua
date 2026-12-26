@@ -1,5 +1,5 @@
 if isClient() then return end
-require "KnoxQuest_ServerTeams"
+require "KnoxQuest_ServerEditor"
 local S,D,K = KnoxQuestServer,KnoxQuestData,KnoxQuestShared
 
 function S.send(p,cmd,args)
@@ -39,10 +39,15 @@ function S.syncGroup(p,c,changed)
     else sync(p) end
 end
 
+local sequence=0
 function S.snapshot(p,c)
-    local data=''
+    sequence=sequence+1
+    local serial,part,data=sequence,1,''
     local function add(key,value)
-        if #data>6000 then S.send(p,'sync_part',{data=data}); data='' end
+        if #data>6000 then
+            S.send(p,'sync_part',{data=data,sequence=serial,part=part,revision=S.editor.revision})
+            data,part='',part+1
+        end
         if type(value)=='string' then value=string.gsub(string.gsub(value,'%%','%%25'),';','%%3B') end
         data=data..key..'='..tostring(value)..';'
     end
@@ -72,14 +77,34 @@ function S.snapshot(p,c)
     end
     for id,team in pairs(c.root.teams) do if team.invites[c.name] then add('i:'..id,team.name) end end
     local index=S.index(c)
-    S.send(p,'snapshot',{data=data,serverActive=true,admin=S.admin(p),trackLoot=index.LOOT~=nil or index.compost==true})
+    local count=0
+    for _,pack in ipairs(D.packs) do if S.editor.published[pack.id] then count=count+1 end end
+    S.send(p,'snapshot',{data=data,sequence=serial,part=part,serverActive=true,admin=S.admin(p),canEdit=S.canEdit(p,c),revision=S.editor.revision,
+        publicationCount=count,trackLoot=index.LOOT~=nil or index.compost==true})
+end
+
+local function editorResult(p,cmd,a,message)
+    if cmd=='editor_save_draft' and K.transferId(a.transfer) then
+        S.send(p,'editor_save_error',{data=a.transfer..':'..message})
+    elseif cmd=='editor_reload' and not isServer() and type(a.value)=='string' then
+        S.send(p,'editor_reload_failed',{data=a.value..':'..message})
+    elseif string.sub(cmd,1,7)=='editor_' then S.send(p,'editor_result',{data=message}) end
 end
 
 local function dispatch(p,cmd,a,c)
     local steps={}
+    if string.sub(cmd,1,7)=='editor_' then
+        local result=S.editorCommand(p,c,cmd,a)
+        if result=='denied' then S.activity(c,'denied',string.sub(cmd,1,48)) end
+        if result then editorResult(p,cmd,a,result) end
+        return
+    end
+    -- Sync installs the catalog. All queued gameplay must name the catalog it was issued against.
+    if cmd~='request_sync' and (a.revision==nil and 0 or a.revision)~=S.editor.revision then return end
     if cmd=='request_sync' or cmd=='reset_progress' then
         local now=getTimestampMs()
         if cmd=='request_sync' then
+            c.upload=nil
             if type(a.suppressAllAutoclaim)=='boolean' then c.state.suppressAllAutoclaim=a.suppressAllAutoclaim
             elseif c.state.suppressAllAutoclaim==nil then c.state.suppressAllAutoclaim=false end
             local deferred=c.deferred
@@ -100,6 +125,7 @@ local function dispatch(p,cmd,a,c)
         end
         if S.refresh then S.refresh(p,c,steps) end
         S.snapshot(p,c)
+        if cmd=='request_sync' then S.publications(p) end
     elseif cmd=='suppress_autoclaim' then
         if type(a.enabled)=='boolean' then c.state.suppressAllAutoclaim=a.enabled end
         return
@@ -129,7 +155,7 @@ local function dispatch(p,cmd,a,c)
                 end
             end
         elseif cmd=='claim_reward' and type(a.rewardId)=='string' then S.claim(p,c,{q},a.rewardId,a.choiceIndex)
-        elseif cmd=='dev_complete' and S.admin(p) then
+        elseif cmd=='dev_complete' and S.admin(p) and not c.team then
             for _,t in ipairs(q.tasks) do S.advance(p,c,q,t,K.target(t)) end
         end
     end
@@ -138,12 +164,18 @@ end
 
 function S.handle(p,cmd,args)
     if type(args)~='table' or type(cmd)~='string' then return end
-    local c=S.context(p)
-    if not c or c.busy then return end
+    local ready,c=pcall(S.context,p)
+    if not ready or not c or c.busy then
+        if not ready then print('[KnoxQuest] Sync unavailable: '..tostring(c)) end
+        return editorResult(p,cmd,args,'unavailable')
+    end
     c.busy=true
     local ok,err=pcall(dispatch,p,cmd,args,c)
     c.busy=false
-    if not ok then print('[KnoxQuest] Intent failed: '..tostring(err)) end
+    if not ok then
+        editorResult(p,cmd,args,'editor error')
+        print('[KnoxQuest] Intent failed: '..tostring(err))
+    end
 end
 
 local limits={}
@@ -154,7 +186,13 @@ Events.OnClientCommand.Add(function(module,cmd,p,args)
     local limit=limits[name]
     if not limit or now<limit.start or now-limit.start>=1000 then limit={start=now,count=0}; limits[name]=limit end
     limit.count=limit.count+1
-    if limit.count>64 then return end
+    if limit.count>64 then
+        if not limit.notified and cmd=='editor_save_draft' and type(args)=='table' and K.transferId(args.transfer) then
+            limit.notified=true
+            editorResult(p,cmd,args,'rate limit')
+        end
+        return
+    end
     if cmd=='request_sync' or cmd=='check_inventory' or cmd=='claim_all' then
         if limit[cmd] and now-limit[cmd]<150 then return end
         limit[cmd]=now

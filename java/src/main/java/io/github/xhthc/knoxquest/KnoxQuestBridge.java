@@ -31,6 +31,7 @@ public final class KnoxQuestBridge {
     }
 
     public static boolean pauseInSingleplayer() { return KnoxQuestOverlay.pauseBook; }
+    public static String installedRevision() { return Long.toString(KnoxQuestOverlay.STORE.packRevision()); }
     public static boolean suppressAllAutoclaim() {
         try {
             return ClientPrefs.load(java.nio.file.Path.of(zombie.ZomboidFileSystem.instance.getCacheDir(),"KnoxQuest","prefs.json")).suppressAllAutoclaim;
@@ -42,6 +43,7 @@ public final class KnoxQuestBridge {
             try {
                 var player=IsoPlayer.getInstance();
                 if (player!=null && !player.isDead()) editorRead(intent,player);
+                else receive("editor_result","Local player data unavailable");
             } catch (RuntimeException | LinkageError unavailable) { receive("editor_result","Local player data unavailable"); }
             return null;
         }

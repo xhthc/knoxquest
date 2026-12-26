@@ -83,7 +83,7 @@ public final class KnoxQuestOverlay {
     private static GLFWMouseButtonCallback mouseCallback, prevMouseCallback;
     private record Press(int button,float x,float y) {}
     private static final java.util.concurrent.ArrayBlockingQueue<Press> presses=new java.util.concurrent.ArrayBlockingQueue<>(32);
-    static void discardClicks() { presses.removeIf(p -> p.button()==0); }
+    static void discardClicks() { presses.removeIf(p -> p.button()<=1); }
     private static final ConcurrentLinkedQueue<Integer> TYPED_CHARS = new ConcurrentLinkedQueue<>();
     private static final Object SCROLL_LOCK = new Object();
     private static double pendingScrollY;
@@ -94,6 +94,7 @@ public final class KnoxQuestOverlay {
     private static boolean prevReloadChord;
     private static boolean prevDiagChord;
     private static boolean prevSearch, prevBack, prevEnter, prevHome;
+    private static int editChord;
 
     // UI state (RenderThread only)
     private static boolean langInitialized;
@@ -183,11 +184,11 @@ public final class KnoxQuestOverlay {
                 return;
             }
 
-            pollHotkeys(window);
             if (STORE.pending()) {
                 if (STORE.needsBook()) reloadData();
                 STORE.drain();
             }
+            pollHotkeys(window);
             if (!open) {
                 presses.clear();
                 TYPED_CHARS.clear();
@@ -244,6 +245,7 @@ public final class KnoxQuestOverlay {
         prevF9 = f9;
 
         if (!open) {
+            editChord=0;
             prevEsc = false;
             prevReloadChord = false;
             prevDiagChord = false;
@@ -262,7 +264,7 @@ public final class KnoxQuestOverlay {
                 || GLFW.glfwGetKey(window, GLFW.GLFW_KEY_RIGHT_SHIFT) == GLFW.GLFW_PRESS;
 
         boolean reloadChord = ctrl && !shift && GLFW.glfwGetKey(window, GLFW.GLFW_KEY_R) == GLFW.GLFW_PRESS;
-        if (reloadChord && !prevReloadChord) {
+        if (reloadChord && !prevReloadChord && ATLAS.editor==null) {
             reloadData();
         }
         prevReloadChord = reloadChord;
@@ -276,7 +278,7 @@ public final class KnoxQuestOverlay {
         boolean back = down(window, GLFW.GLFW_KEY_BACKSPACE);
         boolean enter = down(window, GLFW.GLFW_KEY_ENTER);
         boolean home = down(window, GLFW.GLFW_KEY_HOME);
-        if (search && !prevSearch) ATLAS.find();
+        if (search && !prevSearch && ATLAS.editor==null) ATLAS.find();
         if (back && !prevBack) ATLAS.backspace();
         if (enter && !prevEnter) ATLAS.enter();
         if (home && !prevHome && ATLAS.canPan()) ATLAS.fit = true;
@@ -399,7 +401,7 @@ public final class KnoxQuestOverlay {
         if (mouseCallback==null) {
             mouseCallback=GLFWMouseButtonCallback.create((win,button,action,mods) -> {
                 try {
-                    if (isOpen() && action==GLFW.GLFW_PRESS && (button==0 || button==3 || button==4)) {
+                    if (isOpen() && action==GLFW.GLFW_PRESS && (button==0 || button==1 || button==3 || button==4)) {
                         double[] x=new double[1],y=new double[1];
                         GLFW.glfwGetCursorPos(win,x,y);
                         presses.offer(new Press(button,(float)x[0],(float)y[0]));
@@ -498,6 +500,7 @@ public final class KnoxQuestOverlay {
         var press=presses.poll();
         if (press!=null) {
             if (press.button()==0) ATLAS.press(press.x()/scale,press.y()/scale);
+            else if (press.button()==1) ATLAS.context(press.x()/scale,press.y()/scale);
             else ATLAS.history(press.button()==4);
         }
         io.setMouseDown(0, GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS);
@@ -517,6 +520,14 @@ public final class KnoxQuestOverlay {
                 || GLFW.glfwGetKey(window, GLFW.GLFW_KEY_RIGHT_SHIFT) == GLFW.GLFW_PRESS);
         io.setKeyAlt(GLFW.glfwGetKey(window, GLFW.GLFW_KEY_LEFT_ALT) == GLFW.GLFW_PRESS
                 || GLFW.glfwGetKey(window, GLFW.GLFW_KEY_RIGHT_ALT) == GLFW.GLFW_PRESS);
+        ATLAS.rightAlt=down(window,GLFW.GLFW_KEY_RIGHT_ALT);
+        int chord=0;
+        if (ATLAS.editor!=null && (io.getKeyCtrl() || io.getKeyAlt())) {
+            String keys=io.getKeyCtrl()?"ZYSCV":"CR";
+            for (int i=0;i<keys.length();i++) if (down(window,keys.charAt(i))) chord=keys.charAt(i);
+            if (chord!=0 && chord!=editChord) ATLAS.editor.key((char)chord,io.getKeyCtrl(),io.getKeyShift(),io.getKeyAlt());
+        }
+        editChord=chord;
 
         Integer cp;
         while ((cp = TYPED_CHARS.poll()) != null) {

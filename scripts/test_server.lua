@@ -13,7 +13,12 @@ Events = setmetatable({}, { __index = function(t, k)
     t[k] = event
     return event
 end })
-ModData = {getOrCreate = function(key) assert(key == "KnoxQuest_State"); return saved end}
+local private={}
+ModData = {getOrCreate = function(key)
+    if key=='KnoxQuest_State' then return saved end
+    private[key]=private[key] or {}
+    return private[key]
+end}
 function sendServerCommand(p, cmd, event, args)
     assert(cmd == "KnoxQuest")
     packets[event] = args
@@ -23,6 +28,11 @@ local function list(t)
     function t:size() return #self end
     function t:get(i) return self[i+1] end
     return t
+end
+function ModData.getTableNames()
+    local names=list({'KnoxQuest_State'})
+    for key in pairs(private) do names[#names+1]=key end
+    return names
 end
 function getActivatedMods() return list({"KnoxQuest"}) end
 function getModFileReader(mod, path)
@@ -81,8 +91,9 @@ local function player(name)
 end
 local function load(name) loadModule("media/lua/"..name..".lua")() end
 load("shared/KnoxQuest_Shared")
+load('shared/KnoxQuest_Schema')
 load("shared/KnoxQuest_Data")
-KnoxQuestData.load()
+KnoxQuestData.load(nil,{},true)
 assert(#KnoxQuestData.order==22 and KnoxQuestData.quests.triage.tasks[3].optional)
 local K=KnoxQuestShared
 assert(K.json('{"k":["a\\nb",false,-2.5]}').k[1]=='a\nb')
@@ -91,6 +102,7 @@ assert(K.weighted(KnoxQuestData.tables.starter_crate.entries,0.75).item=='Base.B
 assert(not K.unlocked(KnoxQuestData.quests.joinery,{bench=true}))
 load("server/KnoxQuest_ServerState")
 load('server/KnoxQuest_ServerTeams')
+load('server/KnoxQuest_ServerEditor')
 load("server/KnoxQuest_ServerNet")
 local p=player("tester")
 local function command(cmd,q,t,r,c)
@@ -98,6 +110,7 @@ local function command(cmd,q,t,r,c)
 end
 command("request_sync")
 assert(packets.snapshot.serverActive and saved.tester and not saved.other)
+assert(packets.snapshot.canEdit==false and packets.snapshot.revision==0,'missing editor authorization on sync')
 local state,inv=saved.tester,p:getInventory()
 command("dev_complete","ex_tools")
 command("submit_task","triage","t0")
@@ -179,6 +192,7 @@ local clientTick=Events.OnTick.fire
 p=player('local')
 Events.OnTick.fire()
 assert(replies.admin_snapshot and replies.reward_claimed=='c:ex_welcome:r0=1' and #p:getInventory().items==2)
+assert(replies.editor_access=='true:0:0','SP editor unavailable')
 assert(saved['local'].suppressAllAutoclaim==true,'missing sync preference')
 do
     local speed,reads,writes,open=3,0,0,false
@@ -503,9 +517,10 @@ local function teams()
     local crateB=b:getInventory().items[n]
     send(a,'open_crate',{itemId=crateB.id}); assert(count(b)==n and saved.B.crates[tostring(crateB.id)])
     D.tables.title_box={entries={{type='TITLE',weight=1,title='Book'}}}
+    D.tableOwners.title_box='example_pack'
     local box=c:getInventory():AddItem(instanceItem('KnoxQuest.LootCrate'))
     box.data.KnoxQuestTable='title_box'
-    saved.C.crates[tostring(box.id)]={id='title_box',item=box.name}
+    saved.C.crates[tostring(box.id)]={id='title_box',item=box.name,pack='example_pack',mod='KnoxQuest'}
     send(c,'open_crate',{itemId=box.id})
     assert(saved.C.titles.Book and string.find(c.messages.snapshot,'u:0=Book;',1,true),'crate unlock did not reach profile')
     claim(a,'eq','team'); claim(b,'eq','team'); send(a,'claim_all'); send(b,'claim_all')
@@ -712,7 +727,7 @@ local function filters()
         {id='tools',type='ITEM',item='Base.Saw',items={'Base.Saw','Base.Pencil'},count=2},
         {id='meal',type='EAT',item='Base.Apple',items={'Base.Apple','Base.Pear'}},
         {id='wood',type='BUILD',targets={'shelf','crate'}},
-        {id='drive',type='DRIVE',action='ARRIVE',x=15,y=0,radius=1},
+        {id='drive',type='DRIVE',action='ARRIVE',x=15,y=0,z=1,radius=1},
         {id='night',type='KILL',window='20-4'}, {id='low',type='KILL',target='CRAWLER'},
         {id='plow',type='FARM',action='PLOW'}, {id='fert',type='FARM',action='FERTILIZE'},
         {id='cure',type='FARM',action='CURE'}}}
@@ -734,6 +749,8 @@ local function filters()
     Events.OnZombieDead.fire(z2); farm.valid=true
     ISFertilizeAction.complete(farm); ISCurePlantAction.complete(farm); ISPlowAction.complete(farm)
     p.x=15; time=time+2100; Events.OnTick.fire()
+    assert(not has('drive'),'wrong elevation counted for driver arrival')
+    q.tasks[4].z=0; p.x=14; time=time+2100; Events.OnTick.fire()
     ISBuildIsoEntity.create({character=p,craftRecipe=crateScript,objectInfo={getScript=function() return crateScript end}})
     ISEatFoodAction.complete({character=p,item=instanceItem('Base.Pear'),percentage=1})
     p:getInventory():AddItem(instanceItem('Base.Pencil')); command('check_inventory','filters')
@@ -964,4 +981,511 @@ local function progression()
     assert(#failures==0,table.concat(failures,', '))
 end
 progression()
-return true
+
+local function savedKey(message,transfer)
+    local key,ack=string.match(assert(message,'missing save confirmation'),'^([^:]+:[0-9]+:[^:]+):([^:]+)$')
+    assert(ack==transfer,'uncorrelated save confirmation')
+    return key
+end
+
+local function expiryPublication()
+    mp,saved,private=true,{},{}
+    S.loadCatalog()
+    local role=admin.getRole
+    local admin=player('admin'); admin.getRole=role
+    local sender,ally=player('cycle'),player('ally')
+    function getOnlinePlayers() return list({admin,sender,ally}) end
+    local function publish(task,rev)
+        local text=[=[{"pack":{"id":"example_pack","priority":0,"nameKey":"book","author":"tester","version":"1"},
+            "groups":[{"id":"g","titleKey":"group","order":0,"icon":"Base.Pen"}],"tables":[],"emergency":[],"EN":{},"RU":{},
+            "chapters":[{"id":"ch","groupId":"g","titleKey":"chapter","icon":"Base.Pen","order":1,"quests":[
+            {"id":"first","titleKey":"one","descKey":"d","icon":"Base.Pen","cooldownSeconds":2,"tasks":[]=]..task..[=[]}]}]}]=]
+        local transfer=getRandomUUID()
+        S.handle(admin,'editor_save_draft',{packId='example_pack',baseRevision=rev,transfer=transfer,part=1,total=1,data=text})
+        S.handle(admin,'editor_publish',{value=savedKey(admin.messages.editor_saved,transfer)})
+        assert(saved.packRevision==rev+1)
+    end
+    local consume='{"id":"give","type":"ITEM","consume":true,"item":"Base.Pen"}'
+    publish(consume,0)
+    sender:getInventory():AddItem(instanceItem('Base.Pen'))
+    sender.messages.progress_delta=nil
+    S.handle(sender,'check_inventory',{})
+    assert(not sender.messages.progress_delta,'stale inventory command')
+    S.handle(sender,'check_inventory',{revision=1})
+    assert(sender.messages.progress_delta=='h:first:give=1','installed inventory command rejected')
+    for _,rev in ipairs({0,2,'1',false}) do
+        S.handle(sender,'submit_task',{revision=rev,questId='first',taskId='give'})
+    end
+    S.handle(sender,'submit_task',{questId='first',taskId='give'})
+    assert(not saved.cycle.done.first and #sender:getInventory().items==1,'stale command consumed inventory')
+    S.handle(sender,'submit_task',{revision=1,questId='first',taskId='give'})
+    assert(saved.cycle.done.first and #sender:getInventory().items==0)
+    saved.cycle.progress['first_other:give']=1
+    publish('{"id":"other","type":"CHECKMARK"}',1)
+    time=time+2000; S.handle(sender,'request_sync',{})
+    assert(not saved.cycle.progress['first:give'] and saved.cycle.progress['first_other:give'],'expiry retained removed submission')
+    publish(consume,2)
+    S.handle(ally,'team_create',{name='join',revision=3}); S.handle(ally,'team_invite',{target='cycle',revision=3})
+    local team=saved.ally.teamId
+    assert(saved.teams[team].invites.cycle,'missing invite')
+    S.handle(sender,'team_accept',{teamId=team,revision=2}); assert(not saved.cycle.teamId,'stale team reconciliation')
+    S.handle(sender,'team_accept',{teamId=team,revision=3})
+    assert(saved.cycle.teamId==team and not saved.teams[team].completedQuests.first,'team reconciled an expired submission')
+    local tags=private
+    private={}
+    assert(not pcall(S.loadCatalog) and not S.editor and ModData.getTableNames():size()==1,'missing private store silently reset')
+    private=tags; saved.packRevision=2
+    assert(not pcall(S.loadCatalog) and not S.editor and saved.packRevision==2,'mismatched revision accepted')
+    saved.packRevision=nil
+    assert(not pcall(S.loadCatalog) and not S.editor,'lost public revision accepted')
+    saved,private={packRevision=0},{}
+    assert(not pcall(S.loadCatalog) and not S.editor,'lost private store with revision zero')
+    saved={packRevision={progress={},done={}},questmasters={progress={},done={}},teams={}}
+    S.loadCatalog(); S.context(admin)
+    assert(saved['$user:packRevision'].done and saved['$user:questmasters'].done,'legacy usernames no longer migrate')
+end
+expiryPublication()
+
+local function editor()
+    mp,saved,private=true,{},{}
+    Events.OnInitGlobalModData.fire()
+    local author,viewer=player('author'),player('viewer')
+    function getOnlinePlayers() return list({admin,author,viewer}) end
+    local function send(who,cmd,a)
+        a=a or {}; a.admin=true; a.canEdit=true; a.username='admin'
+        if a.revision==nil then a.revision=saved.packRevision or 0 end
+        who.messages.editor_result,who.messages.editor_save_error=nil,nil
+        S.handle(who,cmd,a)
+        if cmd=='editor_save_draft' then
+            assert(not who.messages.editor_result,'uncorrelated save failure')
+            if who.messages.editor_save_error then
+                local transfer,message=string.match(who.messages.editor_save_error,'^([^:]+):(.+)$')
+                assert(transfer==a.transfer and message,'wrong save error transfer')
+                return message
+            end
+        end
+        return who.messages.editor_result
+    end
+    local function action(who,cmd,value) return send(who,'editor_'..cmd,{value=value or ''}) end
+    local id='example_pack'
+    local json=[=[{"pack":{"id":"example_pack","priority":0,"nameKey":"book","author":"tester","version":"1"},
+        "groups":[{"id":"g","titleKey":"group","order":0,"icon":"Base.Pen"}],"tables":[],"emergency":[],"EN":{},"RU":{},
+        "chapters":[{"id":"ch","groupId":"g","titleKey":"chapter","icon":"Base.Pen","order":1,"quests":[
+        {"id":"first","titleKey":"one","descKey":"d","icon":"Base.Pen","tasks":[{"id":"t","type":"CHECKMARK"}],
+         "rewards":[{"id":"r","type":"ITEM","item":"Base.Pen"},{"id":"share","type":"ITEM","teamReward":true,"item":"Base.Pen"}]},
+        {"id":"second","titleKey":"two","descKey":"d","icon":"Base.Pen","dependencies":["first"],"tasks":[{"id":"a","type":"KILL"}]}]}]}]=]
+    local function upload(who,text,cmd,rev)
+        who.messages.editor_saved=nil
+        return send(who,cmd or 'editor_save_draft',{packId=id,baseRevision=rev or 0,transfer='test',part=1,total=1,data=text})
+    end
+    for _,who in ipairs({admin,author,viewer}) do send(who,'request_sync') end
+    assert(upload(author,json)=='denied' and not author.messages.editor_saved)
+    action(admin,'activity_log'); assert(string.find(admin.messages.editor_log,'author denied editor_save_draft'),'denial missing from activity log')
+    assert(action(author,'grant_role','author')=='denied')
+    action(admin,'grant_role','author'); assert(packets.snapshot.canEdit and not packets.snapshot.admin)
+    assert(saved.questmasters.author and not saved.drafts,'role or draft isolation')
+    for _,name in ipairs({'questmasters','packRevision','progress'}) do
+        local user=player(name); send(user,'request_sync')
+        assert(not packets.snapshot.canEdit and saved[S.userKey(name)].done,'reserved user key')
+    end
+    assert(action(author,'grant_role','viewer')=='denied' and upload(viewer,json)=='denied')
+    local old=D.order
+    assert(upload(author,json,'editor_validate')=='valid' and D.order==old)
+    action(admin,'activity_log'); assert(string.find(admin.messages.editor_log,'author editor_validate example_pack'))
+    local early=string.gsub(json,'"type":"CHECKMARK"','"type":"ANIMAL"')
+    assert(upload(author,early,'editor_validate')=='valid','unfiltered animal task')
+    local linked=string.gsub(json,'"RU":{}','"RU":{"d":"[[quest:first|jump]]"}')
+    assert(upload(author,linked,'editor_validate')=='valid','valid description link')
+    action(author,'load_draft',id); assert(not author.messages.editor_draft)
+    local function part(who,i,transfer,body,total)
+        return send(who,'editor_save_draft',{packId=id,transfer=transfer,baseRevision=0,part=i,total=total or 2,data=body})
+    end
+    assert(not part(author,2,'a',json) and not author.messages.editor_saved)
+    assert(not part(author,1,'a',' ') and author.messages.editor_saved,'out-of-order upload')
+    author.messages.editor_saved=nil
+    assert(part(author,1,'a',json,89)=='invalid transfer')
+    assert(part(author,1,'a',string.rep('x',6001))=='invalid transfer')
+    assert(part(author,1,'a',json,1.5)=='invalid transfer')
+    part(author,1,'a',' '); assert(part(author,1,'a',' ')=='invalid transfer','duplicate first chunk')
+    part(author,1,'a',' '); part(player('author'),2,'a',json); assert(not author.messages.editor_saved,'mixed sessions')
+    part(author,1,'a',' '); part(admin,2,'a',json); assert(not admin.messages.editor_saved,'mixed senders')
+    send(admin,'request_sync')
+    assert(part(author,2,'b',json)=='invalid transfer','mixed uploads')
+    part(author,1,'a',' '); time=time+31000; assert(part(author,2,'a',json)=='invalid transfer','expired transfer')
+    part(author,1,'a',' '); action(admin,'revoke_role','author'); action(admin,'grant_role','author')
+    part(author,2,'a',json); assert(not author.messages.editor_saved,'revoked transfer resumed')
+    send(author,'request_sync')
+    part(author,1,'partial',' '); saved.questmasters.author=nil
+    assert(part(author,2,'partial',json)=='denied' and not author.messages.editor_saved,'authorization was cached')
+    saved.questmasters.author=true
+    local original=S.editorCommand
+    S.editorCommand=function() error('mock dispatch failure') end
+    assert(upload(author,json)=='editor error' and not author.messages.editor_saved)
+    S.editorCommand=original
+    local context=S.context(author); context.busy=true
+    assert(upload(author,json)=='unavailable'); context.busy=false
+    author.messages.editor_save_error=nil
+    S.handle(author,'editor_save_draft',{packId=id,transfer={},baseRevision=0,part=1,total=1,data=json})
+    assert(not author.messages.editor_save_error and not author.messages.editor_saved,'malformed correlation echoed')
+    time=time+1000
+    for i=1,65 do Events.OnClientCommand.fire('KnoxQuest','none',author,{}) end
+    Events.OnClientCommand.fire('KnoxQuest','editor_save_draft',author,{transfer='busy'})
+    assert(author.messages.editor_save_error=='busy:rate limit','throttled save stranded pending UI')
+    time=time+1000
+    local function invalid(pattern,sub)
+        local bad,n=string.gsub(json,pattern,sub,1)
+        assert(n==1,pattern)
+        assert(upload(author,bad) and not author.messages.editor_saved and D.order==old,'accepted '..sub)
+    end
+    invalid('"priority":0','"priority":+1')
+    invalid('"priority":0','"priority":0,"priority":0')
+    invalid('"priority":0','"priority":1.')
+    invalid('"priority":0','"priority":1e999')
+    invalid('"id":"example_pack"','"id":"other"')
+    invalid('"EN":{}','"EN":[]')
+    invalid('"tables":%[%]','"tables":{}')
+    invalid('"emergency":%[%]','"emergency":[{"id":"bad","item":"Base.Pen","labelKey":"bad","cooldownSeconds":0}]')
+    invalid('"tables":%[%]','"tables":[{"id":"loop","titleKey":"a","entries":[{"type":"RANDOM","tableId":"loop","weight":1}]}]')
+    invalid('"type":"CHECKMARK"','"type":"UNSUPPORTED"')
+    invalid('"type":"CHECKMARK"','"type":"ITEM"')
+    invalid('"type":"CHECKMARK"','"type":"ANIMAL","action":"MISSING"')
+    invalid('"type":"CHECKMARK"','"type":"HEAL","action":"UNKNOWN"')
+    invalid('"type":"CHECKMARK"','"type":"FARM","action":"UNKNOWN"')
+    invalid('"type":"CHECKMARK"','"type":"DRIVE","action":"UNKNOWN"')
+    invalid('"type":"CHECKMARK"','"type":"STAGE","target":"missing"')
+    invalid('"type":"CHECKMARK"','"type":"CHECKMARK","optional":1')
+    invalid('"type":"CHECKMARK"','"type":"CHECKMARK","bonusRewards":[{"type":"ITEM","id":"b","item":"Base.Pen"}]')
+    invalid('"type":"CHECKMARK"','"type":"CHECKMARK","count":null')
+    invalid('"type":"CHECKMARK"','"type":"CHECKMARK","consume":true')
+    invalid('"id":"r"','"id":"share"')
+    invalid('"id":"r"','"id":"'..string.rep('x',65)..'"')
+    invalid('"item":"Base.Pen"','"count":2147483647,"item":"Base.Pen"')
+    invalid('"type":"ITEM"','"type":"CHOICE","tableId":"bad"')
+    invalid('"id":"first"','"id":"first","dependencies":["second"]')
+    invalid('"id":"first"','"id":"first","x":0')
+    invalid('"id":"first"','"id":"first","typo":true')
+    invalid('"groupId":"g"','"groupId":"other"')
+    invalid('"groupId":"g"','"groupId":"g","autofocusQuestId":"other"')
+    invalid('"dependencies":%["first"%]','"dependencies":["bad"]')
+    invalid('"RU":{}','"RU":{"d":"[[quest:bad|jump]]"}')
+    invalid('"RU":{}','"RU":{"d":""}')
+    assert(not upload(author,json) and D.order==old)
+    local stale=savedKey(author.messages.editor_saved,'test')
+    assert(not upload(author,json))
+    local key=savedKey(author.messages.editor_saved,'test'); assert(key~=stale)
+    local draft=S.editor.drafts[id].author
+    local owner=draft.mod; draft.mod='OtherMod'
+    assert(action(author,'publish',key) and D.order==old,'draft crossed mod ownership')
+    draft.mod=owner
+    local chunks=draft.chunks; draft.chunks=nil
+    assert(action(author,'publish',key) and D.order==old,'missing chunks published as a disk reload')
+    draft.chunks=chunks
+    draft.chunks[1]='{}'; assert(action(author,'publish',key) and D.order==old,'publish failed to revalidate')
+    draft.chunks[1]=json
+    action(admin,'load_draft',id); assert(not admin.messages.editor_draft,'draft escaped author')
+    upload(admin,json); local competing=savedKey(admin.messages.editor_saved,'test')
+    action(admin,'publish',key); action(author,'publish',stale)
+    assert(D.order==old and not viewer.messages.pack_published,'foreign or replaced draft published')
+    action(admin,'revoke_role','author'); assert(not packets.snapshot.canEdit)
+    assert(action(author,'publish',key)=='denied' and not D.quests.first)
+    action(admin,'grant_role','author')
+    saved,private=copySave(saved),copySave(private); Events.OnInitGlobalModData.fire()
+    action(author,'load_draft',id); assert(author.messages.editor_draft==json)
+    action(author,'publish',key)
+    assert(D.quests.first and #D.order==2 and viewer.messages.pack_published==json and packets.snapshot.revision==1)
+    assert(saved.packRevision==1 and packets.snapshot.publicationCount==1 and not saved.drafts)
+    local live=D.order
+    action(author,'publish',key); action(admin,'publish',competing); action(author,'reload',id)
+    assert(D.order==live and not author.messages.editor_reloaded,'stale publish or MP reload')
+    assert(upload(author,json) and not author.messages.editor_saved,'stale save')
+    saved,private=copySave(saved),copySave(private); Events.OnInitGlobalModData.fire()
+    viewer=player('viewer'); send(viewer,'request_sync')
+    assert(viewer.messages.pack_published==json and packets.snapshot.revision==1 and not packets.snapshot.canEdit)
+    S.handle(admin,'dev_complete',{questId='first'}); S.handle(author,'editor_complete',{value='first'})
+    assert(not saved.admin.done.first and not saved.author.done.first,'stale completion')
+    action(viewer,'complete','first'); action(author,'complete','second'); assert(not saved.viewer.done.first and not saved.author.done.second)
+    action(author,'complete','first')
+    S.handle(author,'editor_reset',{value='first',revision=0})
+    S.handle(author,'claim_reward',{questId='first',rewardId='r',revision=0}); S.handle(author,'claim_all',{})
+    assert(saved.author.done.first and #author:getInventory().items==0,'stale reset or claim')
+    send(author,'claim_all')
+    local function count() return #author:getInventory().items end
+    assert(saved.author.done.first and count()==2 and not saved.admin.done.first)
+    saved.author.progress['first:oldtask']=1; saved.author.progress['first_other:oldtask']=1
+    action(author,'reset','first'); assert(not saved.author.done.first and not saved.author.progress['first:t'])
+    assert(not saved.author.progress['first:oldtask'] and saved.author.progress['first_other:oldtask'],'reset retained removed task')
+    action(author,'complete','first'); send(author,'claim_all'); assert(count()==2,'editor reset erased claim')
+    local q=D.quests.second
+    q.cooldownSeconds=10; q.rewards={{id='xp',type='XP',perk='Woodwork',amount=1}}
+    action(author,'complete','second'); send(author,'claim_all')
+    action(author,'reset','second'); action(author,'complete','second'); send(author,'claim_all')
+    assert(author.xp==1 and saved.author.expires.second==time+10000,'repeat reservation reopened before deadline')
+    time=time+10000; action(author,'complete','second'); send(author,'claim_all'); assert(author.xp==2)
+    time=time+10000; q.rewards=nil; q.cooldownSeconds=nil
+    send(author,'team_create',{name='test'}); local team=saved.teams[saved.author.teamId]
+    action(author,'reset','first'); action(author,'complete','second'); send(author,'claim_all')
+    assert(team.completedQuests.first and not team.completedQuests.second and count()==2)
+    action(admin,'inspect_player','author'); assert(string.find(admin.messages.editor_log,'first'))
+    action(author,'inspect_player','author'); assert(string.find(author.messages.editor_log,'first'),'editor inspect unavailable')
+    action(admin,'activity_log'); assert(string.find(admin.messages.editor_log,'author editor_inspect_player author'))
+    action(viewer,'inspect_player','author'); action(viewer,'activity_log'); assert(not viewer.messages.editor_log)
+    send(author,'team_leave'); send(author,'claim_all'); assert(count()==2,'replay after team split')
+    action(admin,'activity_log'); assert(string.find(admin.messages.editor_log,'editor_publish') and string.find(admin.messages.editor_log,'author'))
+    for i=1,80 do action(author,'reset','first'); action(author,'complete','first') end
+    action(admin,'activity_log'); assert(#admin.messages.editor_log<=6000 and not string.find(admin.messages.editor_log,'editor_publish'))
+    assert(string.match(admin.messages.editor_log,'^[^\n]+editor_complete first\n'),'newest activity must come first')
+
+    -- Reset and a new team must not turn a split into two rights to the same shared payout.
+    send(admin,'team_create',{name='origin'}); action(admin,'complete','first')
+    send(admin,'submit_task',{questId='first',taskId='t'})
+    send(admin,'team_invite',{target='viewer'}); send(viewer,'team_accept',{teamId=saved.admin.teamId})
+    send(viewer,'team_leave'); action(admin,'grant_role','viewer')
+    assert(saved.viewer.retainedBy.first and saved.viewer.done.first)
+    action(viewer,'reset','first'); send(viewer,'team_create',{name='copy'}); send(viewer,'team_leave')
+    action(viewer,'complete','first'); send(viewer,'claim_reward',{questId='first',rewardId='share'})
+    assert(#viewer:getInventory().items==0,'editor reset cloned shared redemption rights')
+    action(admin,'revoke_role','viewer'); send(admin,'team_leave')
+    S.handle(admin,'reset_progress',{revision=0}); assert(saved.admin.done.first,'stale full reset')
+    local deliveries,deliver=0,Actions.addOrDropItem
+    Actions.addOrDropItem=function() deliveries=deliveries+1; error('Uncertain payout') end
+    send(admin,'claim_all'); action(admin,'reset','first'); action(admin,'complete','first'); send(admin,'claim_all')
+    assert(deliveries==1 and saved.admin.pending['first:r'] and saved.admin.claimedTeamRewards['first:share'])
+    send(admin,'reset_progress'); action(admin,'complete','first'); send(admin,'claim_all')
+    assert(deliveries==1 and saved.admin.pending['first:r'] and saved.admin.claimedTeamRewards['first:share'],
+        'legacy reset reopened uncertain grants')
+    Actions.addOrDropItem=deliver
+
+    -- Simulate separate client/server VMs at their command boundary, keeping the real rate limiter.
+    p=author
+    local original=sendServerCommand
+    local sent,maxBurst,burst=0,0,0
+    local client=false
+    function isClient() return client end
+    function sendServerCommand(to,module,cmd,args)
+        original(to,module,cmd,args)
+        if to==p then KnoxQuestReceive(module,cmd,args) end
+    end
+    function sendClientCommand(from,module,cmd,args)
+        if cmd=='editor_save_draft' then
+            sent,burst=sent+1,burst+1; maxBurst=math.max(maxBurst,burst)
+            assert(#args.data<=6000 and args.part==sent)
+        end
+        client=false; Events.OnClientCommand.fire(module,cmd,from,args); client=true
+    end
+    local function tick() client=true; clientTick(); client=false; time=time+25 end
+    local transfer=getRandomUUID()
+    local prefix='editor_save_draft:'..id..':1:'..transfer..':'
+    local unicode=string.char(55357,56832)..string.char(1046)
+    local text=string.gsub(json,'"RU":{}','"RU":{"a":"'..unicode..'"}')
+    text=string.rep(' ',6000-string.find(text,unicode,1,true))..text
+    assert(string.byte(text,6000)==55357 and #K.packChunks(text)[1]==5999,'split a surrogate pair')
+    text=text..string.rep(' ',524288-#text)
+    incoming={prefix..text,'editor_load_draft:'..id}; replies={}; time=time+1000
+    for i=1,200 do if i%40==1 then burst=0 end; tick() end
+    assert(sent>64 and maxBurst<64 and replies.editor_saved and replies.editor_access=='true:1:1','large upload stalled')
+    local savedDraft=savedKey(replies.editor_saved,transfer)
+    assert(replies.editor_draft==savedDraft..':'..text,'Unicode chunk mismatch')
+    saved,private=copySave(saved),copySave(private); Events.OnInitGlobalModData.fire()
+    incoming={'editor_publish:'..savedDraft}; tick()
+    assert(replies.pack_published==id..':2:'..text and replies.editor_access=='true:2:1')
+    send(author,'claim_all'); assert(count()==2 and saved.author.claims['first:r'],'publication reset claim history')
+    Events.OnDisconnect.fire(); replies={}; time=time+1000
+    local queue={}
+    function sendServerCommand(to,module,cmd,args)
+        if to==p then queue[#queue+1]={cmd=cmd,args=args} end
+    end
+    tick()
+    for i=#queue,1,-1 do KnoxQuestReceive('KnoxQuest',queue[i].cmd,queue[i].args) end
+    assert(replies.pack_published==id..':2:'..text and replies.editor_access=='true:2:1','reconnect missing publication')
+    do
+        queue={}
+        local context=S.context(author)
+        for i=1,850 do context.progress['bulk:'..i]=i end
+        S.snapshot(author,context)
+        local middle=#queue
+        context.progress['bulk:501']=12345
+        S.snapshot(author,context)
+        for i=1,850 do context.progress['bulk:'..i]=nil end
+        assert(middle>2 and #queue==2*middle,'expected two multipart snapshots')
+        local expected=''
+        for i=middle+1,#queue do expected=expected..queue[i].args.data end
+        replies.snapshot=nil
+        local function deliver(i) KnoxQuestReceive('KnoxQuest',queue[i].cmd,queue[i].args) end
+        deliver(#queue); deliver(1); deliver(#queue)
+        assert(not replies.snapshot,'applied incomplete progress')
+        for i=#queue-1,middle+1,-1 do deliver(i) end
+        assert(replies.snapshot==expected,'reordered progress fragments')
+        queue[middle].args.admin=true
+        for i=1,middle do deliver(i) end
+        assert(not replies.admin_snapshot and replies.snapshot==expected,'old snapshot replaced access or progress')
+        local relay,requests=sendClientCommand,0
+        function sendClientCommand(from,module,cmd,args) assert(cmd=='request_sync'); requests=requests+1 end
+        function KnoxQuestBridge.installedRevision() return '1' end
+        for i=1,6 do time=time+31000; tick() end
+        assert(requests==3,'incomplete publication needs bounded retry')
+        function KnoxQuestBridge.installedRevision() return '2' end
+        time=time+31000; tick(); assert(requests==3,'retried an installed publication')
+        sendClientCommand=relay; KnoxQuestBridge.installedRevision=nil
+    end
+    incoming={prefix..text..' '}; tick(); assert(not replies.editor_saved and sent<100 and string.find(replies.editor_save_error,transfer..':',1,true)==1)
+    sendServerCommand=original
+    local validateCmd=sendClientCommand
+    function sendClientCommand(from,module,cmd,args)
+        assert(cmd=='editor_validate' and args.baseRevision==2 and args.data==json,'validate framing changed')
+        validateCmd(from,module,cmd,args)
+    end
+    incoming={'editor_validate:'..id..':2:'..json}; tick(); assert(author.messages.editor_result=='valid')
+    sendClientCommand=validateCmd
+    local wire={}
+    local relay=sendClientCommand
+    function sendClientCommand(from,module,cmd,args) wire[cmd]=args.revision end
+    function KnoxQuestBridge.installedRevision() return '2' end
+    incoming={'submit_task:first:t','rev:1:claim_reward:first:r','rev:2:claim_all','rev:1:editor_complete:first',
+        'rev:2:editor_reset:first','rev:1:claim_emergency_item:example_pack:pencil','check_inventory:first','rev:2:team_accept:t1'}
+    tick()
+    assert(wire.submit_task==0 and wire.claim_reward==1 and wire.claim_all==2 and wire.editor_complete==1 and wire.editor_reset==2
+        and wire.claim_emergency_item==1 and wire.check_inventory==0 and wire.team_accept==2,'queued intent acquired a different revision')
+    client=true; KnoxQuestIntent(p,'open_crate',{itemId=1}); assert(wire.open_crate==2)
+    local bridge=KnoxQuestBridge; KnoxQuestBridge=nil; KnoxQuestIntent(p,'loot',{itemId=1}); assert(wire.loot==0)
+    KnoxQuestBridge=bridge; KnoxQuestBridge.installedRevision=nil; client=false; sendClientCommand=relay
+    sendServerCommand=original
+    D.include('Story:extra;')
+    assert(D.quests.first and D.quests.again,'late discovery lost published catalog')
+    local other=string.gsub(json,'example_pack','extra')
+    local function saveExtra(doc)
+        return send(author,'editor_save_draft',{packId='extra',transfer='edit',part=1,total=1,data=doc,baseRevision=2})
+    end
+    assert(saveExtra(other) and D.quests.again,'cross-pack collision')
+    other=string.gsub(other,'"g"','"g2"'); other=string.gsub(other,'"ch"','"ch2"')
+    other=string.gsub(other,'first','first2'); other=string.gsub(other,'second','second2')
+    assert(not saveExtra(other)); action(author,'publish',savedKey(author.messages.editor_saved,'edit'))
+    saved,private=copySave(saved),copySave(private); Events.OnInitGlobalModData.fire()
+    assert(D.quests.first and D.quests.first2,'missing companion override after restart')
+    local published={}
+    function sendServerCommand(to,module,cmd,args)
+        if cmd=='pack_published' then published[args.packId]=args.baseRevision end
+    end
+    send(viewer,'request_sync'); sendServerCommand=original
+    assert(published[id]==3 and published.extra==3,'reconnect dropped earlier publication')
+    send(viewer,'request_sync'); assert(packets.snapshot.publicationCount==2)
+    local active=getActivatedMods
+    function getActivatedMods() return list({'KnoxQuest'}) end
+    S.loadCatalog(); send(viewer,'request_sync')
+    assert(not D.quests.first2 and packets.snapshot.publicationCount==1,'inactive publication counted')
+    getActivatedMods=active; S.loadCatalog()
+    local pub=S.editor.published.extra
+    pub.mod='OtherMod'
+    assert(not pcall(D.prepare,{Story={extra=true}},S.editor.published),'published pack crossed mod ownership')
+    pub.mod='Story'
+    local function receive(pack,index)
+        KnoxQuestReceive('KnoxQuest','pack_published',{packId=pack,transfer=pack,baseRevision=3,part=index,total=2,data=pack..index})
+    end
+    receive(id,1); receive('extra',2); receive(id,2)
+    assert(replies.pack_published==id..':3:'..id..'1'..id..'2','interleaved pack missing')
+    receive('extra',1); assert(replies.pack_published=='extra:3:extra1extra2','out-of-order companion missing')
+    mp=false; p=player('solo')
+    local long=string.rep('x',65)
+    incoming={'editor_reload:'..long}; clientTick()
+    assert(replies.editor_reload_failed==long..':unknown pack','invalid pack ID did not roll back')
+    incoming={'editor_reload:missing'}; clientTick()
+    assert(replies.editor_reload_failed=='missing:unknown pack','missing rollback for rejected reload')
+    local originalCommand=S.editorCommand
+    S.editorCommand=function() error('mock reload failure') end
+    incoming={'editor_reload:'..id}; clientTick(); S.editorCommand=originalCommand
+    assert(replies.editor_reload_failed==id..':editor error','missing rollback for handler failure')
+    replies.editor_reload_failed=nil
+    local path='media/data/packs/example_pack/chapters/getting_started.json'
+    local originalChapter=files[path]; files[path]='{}'
+    incoming={'editor_reload:'..id}; clientTick()
+    assert(not replies.editor_reloaded and D.quests.first and not D.quests.ex_welcome and string.find(replies.editor_reload_failed,id..':',1,true)==1,'failed reload replaced live registry')
+    files[path]=originalChapter
+    local items='media/data/packs/example_pack/emergency_items.json'
+    local originalItems=files[items]
+    files[items]='{"items":[]}'
+    incoming={'editor_reload:'..id}; clientTick()
+    assert(not replies.editor_reloaded and D.quests.first,'invalid emergency wrapper accepted')
+    files[items]=originalItems
+    incoming={'editor_reload:'..id}; clientTick()
+    assert(replies.editor_reloaded==id..':4' and replies.editor_access=='true:4:1' and D.quests.ex_welcome and not D.quests.first)
+    assert(D.quests.first2 and not saved.solo.done.first,'disk reload dropped another pack or inherited progress')
+    incoming={'editor_grant_role:viewer'}; clientTick(); assert(saved.questmasters.viewer==true)
+    incoming={'editor_revoke_role:viewer'}; clientTick(); assert(not saved.questmasters.viewer)
+    S.editor.revision=-1
+    assert(not pcall(S.loadCatalog) and not S.editor,'accepted corrupt revision')
+end
+editor()
+
+-- Run production data through the strict disk loader without the legacy fixture or test companion.
+local function vanilla()
+    function getActivatedMods() return list({'KnoxQuest'}) end
+    files=shipped
+    local root='media/data/packs/'
+    assert(files[root..'vanilla_b42/pack.json'],'missing survival guide')
+    D.load(nil,{},true)
+    assert(D.ids.vanilla_b42 and #D.order==97 and #D.packs==1,'wrong survival guide')
+    local total=0
+    for path,body in pairs(files) do
+        local pack=string.match(path,'^'..root..'([^/]+)/chapters/[^/]+%.json$')
+        if pack and D.ids[pack] then
+            for _,q in ipairs(K.json(body).quests) do
+                assert(D.quests[q.id],'missing vanilla quest: '..q.id)
+                total=total+1
+            end
+        end
+    end
+    assert(total==#D.order)
+    local folder=root..'vanilla_b42/'
+    local function rows(path)
+        local names,source=listFilesInModDirectory('KnoxQuest',folder..path),{}
+        table.sort(names)
+        for _,name in ipairs(names) do source[#source+1]=files[folder..path..'/'..name] end
+        return '['..table.concat(source,',')..']'
+    end
+    local function unwrap(file)
+        return assert(string.match(files[folder..file],'(%[.*%])'))
+    end
+    local doc='{"pack":'..files[folder..'pack.json']..',"groups":'..unwrap('chapter_groups.json')
+        ..',"chapters":'..rows('chapters')..',"tables":'..rows('reward_tables')..',"emergency":'..unwrap('emergency_items.json')
+        ..',"EN":'..files[folder..'lang/EN.json']..',"RU":'..files[folder..'lang/RU.json']..'}'
+    saved,private,mp={},{},true
+    Events.OnInitGlobalModData.fire()
+    local role=admin.getRole
+    local admin=player('admin')
+    admin.getRole=role
+    function getOnlinePlayers() return list({admin}) end
+    local chunks=assert(K.packChunks(doc))
+    for i,chunk in ipairs(chunks) do
+        S.handle(admin,'editor_save_draft',{packId='vanilla_b42',baseRevision=0,transfer='vanilla',part=i,total=#chunks,data=chunk})
+    end
+    assert(admin.messages.editor_saved,admin.messages.editor_result or 'no vanilla token')
+    S.handle(admin,'editor_publish',{value=savedKey(admin.messages.editor_saved,'vanilla')})
+    assert(#D.order==total and packets.snapshot.revision==1 and packets.pack_published.total==#chunks)
+    local function firstPage()
+        S.handle(admin,'submit_task',{questId='v_first_page',taskId='step_1',revision=1})
+        S.handle(admin,'claim_all',{revision=1})
+    end
+    firstPage()
+    local bag=admin:getInventory().items
+    assert(#bag==2 and bag[1].data.KnoxQuestTable=='starter_crate')
+    local key=bag[1].id
+    local record=saved.admin.crates[tostring(key)]
+    saved.admin.crates[tostring(key)]={id='starter_crate',item=bag[1].name}
+    S.handle(admin,'open_crate',{itemId=key,revision=1})
+    assert(#bag==2 and bag[1].id==key,'legacy demo crate redeemed against a different table')
+    saved.admin.crates[tostring(key)]=record
+    local owner=record.pack; record.pack='example_pack'
+    S.handle(admin,'open_crate',{itemId=key,revision=1})
+    assert(#bag==2 and bag[1].id==key,'foreign pack crate redeemed')
+    record.pack=owner
+    S.handle(admin,'open_crate',{itemId=key}); assert(#bag==2 and bag[1].id==key,'stale crate command')
+    for pass=1,2 do S.handle(admin,'open_crate',{itemId=key,revision=1}) end
+    local count=#bag
+    assert(count==3,'vanilla crate replay')
+    S.handle(admin,'claim_emergency_item',{packId='vanilla_b42',itemId='dressing',revision=0})
+    assert(#bag==count,'stale emergency payout')
+    saved,private=copySave(saved),copySave(private); Events.OnInitGlobalModData.fire()
+    S.handle(admin,'editor_reset',{value='v_first_page',revision=1}); firstPage()
+    assert(#bag==count and #D.order==total,'replay after vanilla publish and save')
+    return 'shipped packs='..#D.packs..', quests='..total
+end
+return true,vanilla()

@@ -36,22 +36,27 @@ function S.expire(root,group,progress,done)
     local now=S.now(root)
     if now<group.nextReset then return end
     group.nextReset=nil
-    local expired={}
+    local expired,changed={},false
     for id,due in pairs(group.expires) do
-        if due<=now and D.quests[id] then expired[#expired+1]=id
-        elseif due>now then group.nextReset=math.min(group.nextReset or due,due) end
+        if due<=now then expired[id],changed=true,true
+        else group.nextReset=math.min(group.nextReset or due,due) end
     end
-    for _,id in ipairs(expired) do
-        for _,t in ipairs(D.quests[id].tasks) do progress[id..':'..t.id]=nil end
+    if not changed then return end
+    -- Definitions can change mid-cycle. Expire removed tasks and quests too.
+    for key in pairs(progress) do
+        if expired[string.match(key,'^([^:]+):')] then progress[key]=nil end
+    end
+    for id in pairs(expired) do
         group.retainedBy[id]=nil
         done[id],group.expires[id],group.finished[id]=nil,nil,nil
     end
-    if #expired>0 then group.version=(group.version or 0)+1; return true end
+    group.version=(group.version or 0)+1
+    return true
 end
 
 -- Keep the phase 3 username layout without colliding with the team registry or metadata.
 function S.userKey(name)
-    if name=='teams' or string.sub(name,1,1)=='$' then return '$user:'..name end
+    if name=='teams' or name=='questmasters' or name=='packRevision' or string.sub(name,1,1)=='$' then return '$user:'..name end
     return name
 end
 
@@ -87,7 +92,7 @@ function S.context(p, reset)
     if not p or p:isDead() then return end
     local name=p:getUsername()
     if not name or name=='' then return end
-    if not D.order then D.load() end
+    if not S.editor then S.loadCatalog() end
     local root=ModData.getOrCreate('KnoxQuest_State')
     -- In SP updateUsername derives the name from the current character, including after death.
     if not isServer() then
@@ -98,12 +103,25 @@ function S.context(p, reset)
     if not root.teams or root.teams.progress then
         local moved={}
         for old,record in pairs(root) do
-            if type(record)=='table' and S.userKey(old)~=old then moved[old]=record end
+            if type(record)=='table' and S.userKey(old)~=old and (old~='questmasters' or type(record.progress)=='table' or record.teamId) then moved[old]=record end
         end
         for old in pairs(moved) do root[old]=nil end
         for old,record in pairs(moved) do root[S.userKey(old)]=record end
         root.teams={}
     end
+    if not root['$editorKeys'] then
+        for _,name in ipairs({'questmasters','packRevision'}) do
+            local old=root[name]
+            if type(old)=='table' and (type(old.progress)=='table' or type(old.teamId)=='string') then
+                assert(not root[S.userKey(name)],'Conflicting player history')
+                root[S.userKey(name)],root[name]=old,nil
+            end
+        end
+        root.questmasters=root.questmasters or {}
+        root.packRevision=S.editor.revision
+        root['$editorKeys']=true
+    end
+    assert(root.packRevision==S.editor.revision and type(root.questmasters)=='table','Inconsistent editor state')
     local key=S.userKey(name)
     local c=sessions[name]
     if not c or c.state~=root[key] or reset then
@@ -112,15 +130,18 @@ function S.context(p, reset)
                 (not root[key] or root[key].teamId~=id or reset) then return end
         end
     end
-    if reset or not root[key] then
-        root[key]={progress={},done={},claims={},pending={},stages={},titles={},crates={},seen={},
-            suppressAllAutoclaim=root[key] and root[key].suppressAllAutoclaim,
-            emergency=root[key] and root[key].emergency or {}}
+    if not root[key] then
+        root[key]={progress={},done={},claims={},pending={},stages={},titles={},crates={},seen={},emergency={}}
     end
     local user=root[key]
     local team=user.teamId and root.teams[user.teamId]
     if user.teamId and (not team or not team.members[name] or not team.playerClaims[name] or not team.claimedTeamRewards) then return end
     if not team and (user.expires or user.finished or user.retainedBy) and not user.claimedTeamRewards then return end
+    if reset then
+        -- The legacy admin reset may clear progress, never replay evidence or reservations.
+        user.progress,user.done,user.stages,user.titles,user.crates,user.activeTitle={},{},{},{},{},nil
+        c=nil
+    end
     if not c or c.state~=user or c.team~=team then
         user.emergency=user.emergency or {}
         local group=team or user
@@ -134,6 +155,7 @@ function S.context(p, reset)
             claims=team and team.playerClaims[name] or user.claims}
         sessions[name]=c
     end
+    if c.upload and c.upload.actor~=p then c.upload=nil end
     S.restoreTimers(c)
     if not c.busy and S.expire(root,c.group,c.progress,c.done) then S.syncGroup(p,c) end
     if c.version~=c.group.version then c.active=nil; c.refresh=true end
@@ -207,6 +229,7 @@ local function roll(tab) return K.weighted(tab.entries,ZombRand(1000000)/1000000
 
 -- Build a complete grant plan before changing inventory, flags or claim keys.
 local function plan(p, batch, r, choice)
+    if #batch>=4096 then return false end
     local kind,tab=r.type,D.tables[r.tableId]
     if kind=='CHOICE' then
         return tab and positive(choice) and choice<=#tab.entries and plan(p,batch,tab.entries[choice])
@@ -215,7 +238,7 @@ local function plan(p, batch, r, choice)
     if kind=='RANDOM' or kind=='ALL_TABLE' then
         if not tab then return false end
         local count=kind=='RANDOM' and (tab.rolls or 1) or #tab.entries
-        if not positive(count) then return false end
+        if not positive(count) or count>4096 then return false end
         for i=1,count do
             if not plan(p,batch,kind=='RANDOM' and roll(tab) or tab.entries[i]) then return false end
         end
@@ -223,10 +246,16 @@ local function plan(p, batch, r, choice)
     end
     local grant={reward=r}
     if kind=='ITEM' or kind=='LOOT_CRATE' then
-        if kind=='LOOT_CRATE' and not tab then return false end
+        if kind=='LOOT_CRATE' then
+            grant.pack=D.tableOwners[r.tableId]
+            if not tab or not grant.pack then return false end
+            grant.mod=D.roots[grant.pack].mod
+        end
         local name=r.item or (kind=='LOOT_CRATE' and 'KnoxQuest.LootCrate')
         local count=r.count or 1
         if not text(name) or not positive(count) or not p:getCurrentSquare() then return false end
+        batch.itemCount=(batch.itemCount or 0)+count
+        if batch.itemCount>4096 then return false end
         local fluid=r.fluid and Fluid.Get(r.fluid)
         if (r.fluid or r.fluidAmount) and (not fluid or kind~='ITEM') then return false end
         grant.items={}
@@ -274,7 +303,7 @@ local function apply(p,c,batch)
         if g.items then
             for _,item in ipairs(g.items) do
                 if r.type=='LOOT_CRATE' then
-                    c.state.crates[tostring(item:getID())]={id=r.tableId,item=item:getFullType()}
+                    c.state.crates[tostring(item:getID())]={id=r.tableId,item=item:getFullType(),pack=g.pack,mod=g.mod}
                 end
                 Actions.addOrDropItem(p,item)
                 if r.fluid and item:getContainer()==p:getInventory() then syncItemFields(p,item) end
@@ -310,6 +339,7 @@ function S.emergency(p,c,packId,id)
         c.state.emergency[key]=due
         S.delta(p,'progress_delta','e:'..key,item.cooldownSeconds)
         apply(p,c,batch)
+        S.activity(c,'emergency',key)
     else S.delta(p,'progress_delta','e:'..key,math.ceil((due-now)/1000)) end
 end
 
@@ -324,7 +354,8 @@ function S.openCrate(p,c,id)
     if type(id)~='number' then return end
     local key=tostring(id)
     local record=c.state.crates[key]
-    if not record then return end
+    -- A table ID alone cannot distinguish an old crate from a new pack reusing the ID.
+    if not record or not record.pack or D.tableOwners[record.id]~=record.pack or D.roots[record.pack].mod~=record.mod then return end
     local item=p:getInventory():getItemById(id)
     if not item or item:getFullType()~=record.item or item:getModData().KnoxQuestTable~=record.id then return end
     local batch={}
@@ -332,6 +363,7 @@ function S.openCrate(p,c,id)
     c.state.crates[key]=nil
     remove(p,item)
     apply(p,c,batch)
+    S.activity(c,'crate',record.id)
     if c.profileChanged then c.profileChanged=nil; S.snapshot(p,c) end
 end
 
@@ -381,6 +413,7 @@ function S.claim(p,c,quests,rewardId,choice)
         if entry.team then c.group.claimedTeamRewards[key]=due or true
         else c.claims[key]=due or true; c.state.pending[key]=nil end
         if entry.team then S.peers(c,'reward_claimed',{data='c:'..key..'=1'}) end
+        S.activity(c,'claim',key)
         if due then S.delta(p,'progress_delta','r:'..entry.q.id,math.ceil((due-now)/1000),c) end
         if #data>6000 then S.send(p,'reward_claimed',{data=data}); data='' end
         data=data..(data=='' and '' or ';')..'c:'..key..'=1'
@@ -409,6 +442,7 @@ function S.finish(p,c,q)
     if not c.done[q.id] then
         if not S.ready(q,c.progress) then return end
         c.done[q.id]=true
+        S.activity(c,'complete',q.id)
         c.refresh=true
         S.delta(p,'quest_completed','d:'..q.id,1,c)
         if S.duration(q) then

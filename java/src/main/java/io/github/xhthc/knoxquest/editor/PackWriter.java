@@ -23,7 +23,31 @@ public final class PackWriter {
         }
         return target;
     }
-    public static void save(Path packs,String packId,Map<String,Object> data) throws IOException {
+    public static void export(Path cache,String packId,Map<String,Object> data) throws IOException {
+        Path root=cache.toRealPath();
+        Path target=checked(root,root.resolve("KnoxQuest/exports"));
+        Files.createDirectories(target);
+        save(checked(root,target),packId,data);
+    }
+    /** Retain the completed move list until the SP server accepts the new files. */
+    public static final class Revision {
+        private final Path root;
+        private final Map<Path,Path> backups=new HashMap<>();
+        private final List<Path> replaced=new ArrayList<>();
+        private Revision(Path root) { this.root=root; }
+        public void rollback() throws IOException {
+            IOException error=null;
+            for (Path dest:replaced.reversed()) try {
+                if (backups.containsKey(dest)) Files.move(checked(root,backups.get(dest)),checked(root,dest),ATOMIC_MOVE,REPLACE_EXISTING);
+                else Files.delete(checked(root,dest));
+            } catch (IOException failure) {
+                if (error==null) error=failure; else error.addSuppressed(failure);
+            }
+            if (error!=null) throw error;
+            replaced.clear();
+        }
+    }
+    public static Revision save(Path packs,String packId,Map<String,Object> data) throws IOException {
         if (!id(packId).equals(((Map<?,?>)data.get("pack")).get("id"))) throw new IllegalArgumentException("Wrong pack");
         var files=new LinkedHashMap<String,Object>();
         files.put("pack.json",data.get("pack"));
@@ -38,18 +62,19 @@ public final class PackWriter {
         Path root=packs.toAbsolutePath().normalize();
         if (!root.equals(root.toRealPath()) || Files.isSymbolicLink(root)) throw new IOException("Redirected packs root");
         Path dir=checked(root,root.resolve(packId));
+        var targets=new LinkedHashMap<Path,Object>();
+        for (var entry:files.entrySet()) targets.put(checked(root,dir.resolve(entry.getKey())),entry.getValue());
         for (String part:List.of("chapters","reward_tables")) {
             Path folder=checked(root,dir.resolve(part));
             if (Files.isDirectory(folder)) try (var found=Files.newDirectoryStream(folder,"*.json")) {
-                for (Path p:found) files.putIfAbsent(part+"/"+p.getFileName(),null);
+                for (Path p:found) targets.putIfAbsent(checked(root,p),null);
             }
         }
         var staged=new LinkedHashMap<Path,Path>();
-        var backups=new HashMap<Path,Path>();
-        var replaced=new ArrayList<Path>();
+        var revision=new Revision(root);
         try {
-            for (var entry:files.entrySet()) {
-                Path dest=checked(root,dir.resolve(entry.getKey()));
+            for (var entry:targets.entrySet()) {
+                Path dest=checked(root,entry.getKey());
                 if (Files.exists(dest) && !Files.isRegularFile(dest,NOFOLLOW_LINKS)) throw new IOException("Not a file: "+dest.getFileName());
                 if (entry.getValue()==null) { if (Files.exists(dest)) staged.put(dest,null); continue; }
                 Files.createDirectories(dest.getParent());
@@ -62,20 +87,22 @@ public final class PackWriter {
             }
             for (Path dest:staged.keySet()) if (Files.exists(checked(root,dest))) {
                 Path backup=checked(root,dest.resolveSibling(dest.getFileName()+".bak"));
-                Files.copy(dest,backup,REPLACE_EXISTING,NOFOLLOW_LINKS);
-                backups.put(dest,backup);
+                Path temp=Files.createTempFile(dest.getParent(),".kq-backup-",".tmp");
+                try {
+                    Files.copy(dest,temp,REPLACE_EXISTING,NOFOLLOW_LINKS);
+                    Files.move(checked(root,temp),backup,ATOMIC_MOVE,REPLACE_EXISTING);
+                } finally { Files.deleteIfExists(checked(root,temp)); }
+                revision.backups.put(dest,backup);
             }
             for (var entry:staged.entrySet()) {
                 Path dest=checked(root,entry.getKey());
                 if (entry.getValue()==null) Files.delete(dest);
                 else Files.move(checked(root,entry.getValue()),dest,ATOMIC_MOVE,REPLACE_EXISTING);
-                replaced.add(dest);
+                revision.replaced.add(dest);
             }
-        } catch (IOException failure) {
-            for (Path dest:replaced.reversed()) try {
-                if (backups.containsKey(dest)) Files.move(checked(root,backups.get(dest)),checked(root,dest),ATOMIC_MOVE,REPLACE_EXISTING);
-                else Files.delete(checked(root,dest));
-            } catch (IOException rollback) { failure.addSuppressed(rollback); }
+            return revision;
+        } catch (IOException | RuntimeException failure) {
+            try { revision.rollback(); } catch (IOException rollback) { failure.addSuppressed(rollback); }
             throw failure;
         } finally {
             for (Path temp:staged.values()) if (temp!=null) Files.deleteIfExists(checked(root,temp));

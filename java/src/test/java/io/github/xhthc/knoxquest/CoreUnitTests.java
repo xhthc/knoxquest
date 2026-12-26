@@ -78,6 +78,10 @@ public final class CoreUnitTests {
         var root=ROOT.resolve("media/data/packs");
         var data=PackLoader.document(root.resolve("example_pack"));
         var original=MiniJsonWriter.write(data);
+        var saving=new EditSession(data);
+        var edited=saving.draft(); edited.put("test",1); saving.apply(edited);
+        var ack=saving.beginSave(); saving.undo(); ack.run(); eq(true,saving.dirty());
+        saving.redo(); eq(false,saving.dirty()); passed++;
         var e=new EditSession(data);
         for (int i=1;i<=101;i++) { var d=e.draft(); d.put("test",i); e.apply(d); }
         for (int i=0;i<100;i++) eq(true,e.undo());
@@ -85,6 +89,9 @@ public final class CoreUnitTests {
         for (int i=0;i<100;i++) eq(true,e.redo());
         eq(false,e.redo()); eq(101,e.draft().get("test")); e.undo(); e.apply(copy(data)); eq(false,e.redo()); passed++;
         var d=e.draft(); var ch=find(d,"chapters","getting_started");
+        String retired=fresh(d,"quest");
+        eq(true,retired.startsWith("example_pack_")); eq(false,retired.equals(fresh(d,"quest")));
+        PackWriter.id(fresh(d,"a".repeat(64))); passed++;
         e.copyQuest(ch,"ex_water");
         String id=e.paste(d,ch,1,1,false,false);
         eq(List.of("ex_welcome"),find(ch,"quests",id).get("dependencies"));
@@ -114,7 +121,10 @@ public final class CoreUnitTests {
             catch (IllegalArgumentException expected) { }
         }
         passed++;
+        var roads=root.resolve("example_pack/chapters/roads.json");
+        Files.move(roads,roads.resolveSibling("Roads.json"));
         PackWriter.save(root,"example_pack",data);
+        eq(true,Files.isRegularFile(roads));
         eq(22,new PackLoader(Set.of()).load(ROOT).quests().size());
         eq(true,Files.exists(root.resolve("example_pack/pack.json.bak"))); passed++;
         var link=root.resolve("example_pack/lang");
@@ -128,24 +138,95 @@ public final class CoreUnitTests {
             }
             try { PackWriter.save(root,"example_pack",data); throw new AssertionError("Redirected directory accepted"); }
             catch (java.io.IOException expected) { eq("outside sentinel",Files.readString(outside.resolve("EN.json.bak"))); }
+            Path redirect=ROOT.resolve("KnoxQuest"); Files.move(link,redirect);
+            try { PackWriter.export(ROOT,"example_pack",data); throw new AssertionError("Redirected export"); }
+            catch (java.io.IOException expected) { eq(false,Files.exists(outside.resolve("exports"))); }
+            finally { Files.delete(redirect); }
         } finally { Files.deleteIfExists(link); Files.move(outside,link); }
         passed++;
         var store=new LiveProgressStore(); var book=store.reloadFromDisk(ROOT,Set.of()).book();
         store.receive("snapshot","f:user=Alex;"); store.drain(); eq(false,store.canEdit());
-        store.receive("editor_access","true:0"); store.drain(); eq(true,store.canEdit()); eq(false,store.admin());
+        store.receive("editor_access","true:0:0"); store.drain(); eq(true,store.canEdit()); eq(false,store.admin());
         d=store.document("example_pack"); find(find(d,"chapters","getting_started"),"quests","ex_welcome").put("size",1.25);
         eq(1.25f,store.validate("example_pack",d).quests().get("ex_welcome").size());
         eq(true,book==store.getSnapshot().book()); eq(2f,book.quests().get("ex_welcome").size());
+        String disk=Files.readString(roads);
+        store.saveLocal(root,"example_pack",d); eq("editor_reload:example_pack",store.poll());
+        store.receive("editor_reload_failed","example_pack:bad schema"); store.drain();
+        eq(disk,Files.readString(roads)); eq(true,book==store.getSnapshot().book());
+        eq(2f,new PackLoader(Set.of()).load(ROOT).quests().get("ex_welcome").size()); passed++;
+        if (System.getProperty("os.name").startsWith("Windows")) {
+            // Force a real replacement failure after the manifest has already moved.
+            Path manifest=root.resolve("example_pack/pack.json");
+            String bytes=Files.readString(manifest)+"\n"; Files.writeString(manifest,bytes);
+            try (var locked=Files.newByteChannel(roads,StandardOpenOption.READ,com.sun.nio.file.ExtendedOpenOption.NOSHARE_DELETE)) {
+                try { PackWriter.save(root,"example_pack",d); throw new AssertionError("Replaced locked file"); }
+                catch (java.io.IOException expected) { eq(true,expected.toString().contains("roads.json")); }
+            }
+            eq(bytes,Files.readString(manifest)); eq(disk,Files.readString(roads));
+        }
+        store.claimAll(); store.receive("editor_access","true:1:1"); store.drain();
+        eq("claim_all",store.poll()); store.claimAll(); eq(null,store.poll()); eq(0L,store.packRevision());
         store.receive("pack_published","example_pack:1:"+MiniJsonWriter.write(d)); store.drain();
+        store.claimAll(); eq("rev:1:claim_all",store.poll());
         eq(1.25f,store.getSnapshot().book().quests().get("ex_welcome").size());
-        eq(1L,store.packRevision()); store.receive("editor_access","false:1"); store.drain(); eq(false,store.canEdit());
+        eq(1L,store.packRevision());
+        store.receive("editor_reloaded","example_pack"); store.drain();
+        eq(1.25f,store.getSnapshot().book().quests().get("ex_welcome").size());
+        store.receive("pack_published","example_pack:2:"+MiniJsonWriter.write(d)); store.drain();
+        eq(1L,store.packRevision()); store.receive("editor_access","true:2:1"); store.drain(); eq(2L,store.packRevision());
+        store.receive("pack_published","example_pack:1:"+original); store.drain();
+        eq(1.25f,store.getSnapshot().book().quests().get("ex_welcome").size());
+        store.receive("editor_access","false:2:1"); store.drain(); eq(false,store.canEdit());
         store.disconnect(); store.drain(); eq(2f,store.getSnapshot().book().quests().get("ex_welcome").size()); passed++;
+        store.receive("snapshot","f:user=Alex;"); store.receive("editor_access","true:3:2"); store.drain();
+        store.receive("pack_published","example_pack:3:"+MiniJsonWriter.write(d)); store.drain();
+        eq(false,store.ready()); eq(0L,store.packRevision()); store.claimAll(); eq(null,store.poll());
+        eq(2f,store.getSnapshot().book().quests().get("ex_welcome").size());
+        store.receive("editor_access","true:4:1"); store.receive("pack_published","example_pack:4:"+original); store.drain();
+        eq(true,store.ready()); eq(4L,store.packRevision());
+        store.receive("editor_access","false:3:2"); store.drain(); eq(true,store.canEdit());
+        store.saveLocal(root,"example_pack",d); eq("editor_reload:example_pack",store.poll());
+        store.receive("editor_access","true:5:0"); store.drain();
+        var installed=store.getSnapshot().book(); eq(1.25f,installed.quests().get("ex_welcome").size());
+        store.receive("editor_reloaded","example_pack:5"); store.drain(); eq(true,installed==store.getSnapshot().book());
+        store.saveLocal(root,"example_pack",data); eq("editor_reload:example_pack",store.poll());
+        Path theme=ROOT.resolve("media/data/theme.json"), hidden=theme.resolveSibling("theme.hidden");
+        Files.move(theme,hidden);
+        try {
+            store.receive("editor_access","true:6:0"); store.receive("editor_reloaded","example_pack:6"); store.drain();
+            eq(false,store.ready()); eq(true,installed==store.getSnapshot().book());
+        } finally { Files.move(hidden,theme); }
+        store.receive("editor_access","true:6:0"); store.drain(); eq(true,store.ready());
+        eq(2f,store.getSnapshot().book().quests().get("ex_welcome").size());
+        store.saveLocal(root,"example_pack",d); eq("editor_reload:example_pack",store.poll()); passed++;
+        store.receive("editor_access","true:7:0"); store.receive("editor_reloaded","example_pack:7");
+        store.disconnect(); store.drain();
+        eq(1.25f,new PackLoader(Set.of()).load(ROOT).quests().get("ex_welcome").size());
+        eq(1.25f,store.getSnapshot().book().quests().get("ex_welcome").size());
+        store.receive("snapshot","f:user=Other;"); store.receive("editor_access","true:0:0"); store.drain();
+        store.saveLocal(root,"example_pack",data); store.disconnect(); store.drain();
+        eq(1.25f,new PackLoader(Set.of()).load(ROOT).quests().get("ex_welcome").size()); passed++;
         for (String invalid:List.of("consume","action","window","amount")) {
             var invalidData=copy(data);
             var task=rows(find(find(invalidData,"chapters","getting_started"),"quests","ex_welcome"),"tasks").getFirst();
             if (invalid.equals("action")) task.put("type","FARM");
             task.put(invalid,switch (invalid) {case "consume" -> true; case "amount" -> 0; default -> "BAD";});
             try { store.validate("example_pack",invalidData); throw new AssertionError("Accepted invalid "+invalid); }
+            catch (IllegalArgumentException expected) { }
+        }
+        passed++;
+        for (String bad:List.of("table","count","rolls","window","markup","emergency")) {
+            d=copy(data); var quest=find(find(d,"chapters","getting_started"),"quests","ex_welcome");
+            switch (bad) {
+                case "table" -> rows(d,"tables").getFirst().put("id","../x");
+                case "count" -> rows(quest,"rewards").getFirst().put("count",1025);
+                case "rolls" -> rows(d,"tables").getFirst().put("rolls",129);
+                case "window" -> rows(quest,"tasks").getFirst().put("window","9-09");
+                case "markup" -> lang(d,"EN").put((String)quest.get("descKey"),"[[quest:broken");
+                case "emergency" -> rows(d,"emergency").getFirst().put("count",1025);
+            }
+            try { store.validate("example_pack",d); throw new AssertionError("Accepted invalid "+bad); }
             catch (IllegalArgumentException expected) { }
         }
         passed++;

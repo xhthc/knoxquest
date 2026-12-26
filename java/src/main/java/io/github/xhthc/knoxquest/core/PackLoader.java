@@ -150,7 +150,7 @@ public final class PackLoader {
         if (!objects(doc,"emergency").isEmpty()) {
             Set<String> ids=new HashSet<>();
             for (var m:objects(doc,"emergency")) emergency.add(new EmergencyItem(pack.id(),unique(ids,m),
-                    text(m,"item"),key(text(m,"labelKey")),positive(m,"count",1),positive(m,"cooldownSeconds",0)));
+                    text(m,"item"),key(text(m,"labelKey")),batch(m,"count",1024),positive(m,"cooldownSeconds",0)));
             require(!ids.isEmpty(),"Empty emergency_items.json");
         }
         var localGroups = new HashMap<String,Group>();
@@ -165,7 +165,7 @@ public final class PackLoader {
             require(!tables.containsKey(id), "Duplicate table: " + id);
             var entries = objects(m,"entries").stream().map(e -> reward(e, true, tableIds)).toList();
             require(!entries.isEmpty(), "Empty reward table " + id);
-            tables.put(id, new RewardTable(id, key(text(m,"titleKey")), positive(m,"rolls",1), entries));
+            tables.put(id, new RewardTable(id, key(text(m,"titleKey")), batch(m,"rolls",128), entries));
         }
         var raw = new LinkedHashMap<String,Map<String,Object>>();
         var local = new LinkedHashMap<String,Quest>();
@@ -197,6 +197,7 @@ public final class PackLoader {
         for (var q:local.values()) for (var locale:locales) {
             String desc=locale.getOrDefault(q.descKey(),"");
             if (desc.contains("[[quest:")) for (var span:Markup.parse(desc)) {
+                require(!span.text().contains("[[quest:"),"Malformed quest link: "+q.id());
                 if (span.quest()!=null) require(local.containsKey(span.quest()),"Unknown description link: "+span.quest());
             }
         }
@@ -279,7 +280,12 @@ public final class PackLoader {
         for (var t : objects(m,"tasks")) {
             TaskType type = TaskType.valueOf(text(t,"type"));
             require(!flag(t,"consume") || type==TaskType.ITEM || type==TaskType.FLUID,"Only ITEM and FLUID can be consumed");
-            if (t.containsKey("window")) require(text(t,"window").matches("([01]?[0-9]|2[0-3])-([01]?[0-9]|2[0-4])"),"Invalid time window");
+            if (t.containsKey("window")) {
+                String window=text(t,"window");
+                require(window.matches("([01]?[0-9]|2[0-3])-([01]?[0-9]|2[0-4])"),"Invalid time window");
+                String[] hours=window.split("-");
+                require(Integer.parseInt(hours[0])!=Integer.parseInt(hours[1]),"Empty time window");
+            }
             for (String list:List.of("items","targets")) if (t.containsKey(list)) require(!strings(t,list).isEmpty(),"Empty "+list);
             switch (type) {
                 case ITEM -> text(t,"item");
@@ -291,6 +297,7 @@ public final class PackLoader {
                 case FARM -> require(Set.of("SEED","WATER","PLOW","FERTILIZE","CURE","COMPOST").contains(str(t,"action","SEED")),"Invalid farm action");
                 case SURVIVE -> require(Set.of("days","hours").contains(str(t,"unit","hours")),"Invalid time unit");
                 case DRIVE -> require(str(t,"action","ARRIVE").equals("ARRIVE"),"Invalid drive action");
+                case BUILD -> require(Set.of("ENTITY","BARRICADE").contains(str(t,"action","ENTITY")),"Invalid build action");
                 default -> {}
             }
             if (type==TaskType.VISIT || "ARRIVE".equals(t.get("action")) || t.containsKey("x") || t.containsKey("y")) {
@@ -330,13 +337,19 @@ public final class PackLoader {
         if (m.containsKey("id")) id(m);
         String table = str(m,"tableId","");
         require(table.isEmpty() || !entry && tables.contains(table),"Invalid table: "+table);
+        require(table.isEmpty() || Set.of(RewardType.CHOICE,RewardType.RANDOM,RewardType.ALL_TABLE,RewardType.LOOT_CRATE).contains(type),"Unexpected table: "+table);
+        batch(m,"count",1024);
         if (m.containsKey("fluidAmount")) { text(m,"fluid"); require(number(m,"fluidAmount",0)>0,"Invalid fluid amount"); }
         if (m.containsKey("fluid")) { require(type==RewardType.ITEM,"Only ITEM can specify a fluid"); text(m,"fluid"); text(m,"item"); }
         switch (type) {
             case CHOICE, RANDOM, LOOT_CRATE, ALL_TABLE -> require(!entry && tables.contains(table), "Invalid table: " + table);
             case ITEM -> text(m,"item");
             case XP -> { text(m,"perk"); positive(m,"amount",0); }
-            case MAP_REVEAL -> { text(m,"labelKey"); coord(m,"x"); coord(m,"y"); positive(m,"w",0); positive(m,"h",0); }
+            case MAP_REVEAL -> {
+                text(m,"labelKey"); int w=positive(m,"w",0),h=positive(m,"h",0);
+                require(w<=4096 && h<=4096 && Math.abs((double)coord(m,"x"))+w<=Integer.MAX_VALUE
+                        && Math.abs((double)coord(m,"y"))+h<=Integer.MAX_VALUE,"Invalid map bounds");
+            }
             default -> { text(m,"labelKey"); text(m,type.name().toLowerCase(Locale.ROOT)); }
         }
         float weight = number(m,"weight",entry ? 0 : 1);
@@ -432,6 +445,9 @@ public final class PackLoader {
     }
     private static int positive(Map<String,Object> m, String k, int fallback) {
         int n = integer(m,k,fallback); require(n > 0, "Invalid " + k); return n;
+    }
+    private static int batch(Map<String,Object> m,String key,int limit) {
+        int n=positive(m,key,1); require(n<=limit,key+" exceeds "+limit); return n;
     }
     private static float number(Map<String,Object> m, String k, float fallback) {
         float n = ((Number)m.getOrDefault(k,fallback)).floatValue(); require(Float.isFinite(n), "Invalid " + k); return n;

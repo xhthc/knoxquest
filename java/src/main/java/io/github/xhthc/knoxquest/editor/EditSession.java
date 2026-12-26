@@ -11,7 +11,11 @@ public final class EditSession {
     public Map<String,Object> draft() { return copy(current); }
     public String json() { return MiniJsonWriter.write(current); }
     public boolean dirty() { return current!=saved; }
-    public void saved() { saved=current; }
+    /** A reply belongs to the submitted history state even after undo or subsequent edits. */
+    public Runnable beginSave() {
+        var submitted=current;
+        return () -> saved=submitted;
+    }
     public void apply(Map<String,Object> data) {
         if (data.equals(current)) return;
         history.push(current); current=copy(data);
@@ -47,14 +51,9 @@ public final class EditSession {
         return (Map<String,String>)data.get(key);
     }
     public static String fresh(Map<String,Object> data,String prefix) {
-        var used=new HashSet<String>();
-        for (String part:List.of("groups","chapters","tables")) for (var row:rows(data,part)) {
-            used.add((String)row.get("id"));
-            if (part.equals("chapters")) for (String field:List.of("quests","zones","canvasLabels"))
-                if (row.containsKey(field)) for (var child:rows(row,field)) used.add((String)child.get("id"));
-        }
-        String base=prefix.substring(0,Math.min(54,prefix.length()));
-        for (int i=1;;i++) if (!used.contains(base+"_"+i)) return base+"_"+i;
+        String pack=PackWriter.id(((Map<?,?>)data.get("pack")).get("id"));
+        return pack.substring(0,Math.min(17,pack.length()))+"_"+prefix.substring(0,Math.min(13,prefix.length()))
+                +"_"+UUID.randomUUID().toString().replace("-","");
     }
     public void copyQuest(Map<String,Object> chapter,String id) { clipboard=copy(find(chapter,"quests",id)); }
     public boolean copied() { return clipboard!=null; }
@@ -66,7 +65,7 @@ public final class EditSession {
             return original;
         }
         var q=copy(clipboard);
-        String id=fresh(data,original);
+        String id=fresh(data,"quest");
         q.put("id",id); q.put("chapterId",chapter.get("id")); q.put("x",x); q.put("y",y);
         if (detached) { q.remove("dependencies"); q.remove("minRequiredDependencies"); }
         for (String field:List.of("titleKey","subtitleKey","descKey")) if (q.get(field) instanceof String key) {

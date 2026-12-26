@@ -43,6 +43,10 @@ local function join(p,c,team)
     for id in pairs(user.done) do
         if not team.completedQuests[id] or not user.retainedBy[id] then team.retainedBy[id]=user.retainedBy[id] end
     end
+    -- An editor reset clears completion, not the original team's right to redeem.
+    for id,owner in pairs(user.retainedBy) do
+        if not team.completedQuests[id] then team.retainedBy[id]=owner end
+    end
     merge(team.completedQuests,user.done)
     for _,field in ipairs({'stages','seen','claimedTeamRewards','expires'}) do
         merge(team[field],user[field])

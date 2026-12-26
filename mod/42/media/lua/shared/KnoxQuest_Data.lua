@@ -1,4 +1,4 @@
-require "KnoxQuest_Shared"
+require "KnoxQuest_Schema"
 KnoxQuestData = {}
 local D, K = KnoxQuestData, KnoxQuestShared
 
@@ -18,7 +18,7 @@ end
 
 local function documents(mod, path)
     local list = listFilesInModDirectory(mod,path)
-    local seen,names,result = {},{},{}
+    local seen,names,result = {},{},K.newArray()
     for i=0,list:size()-1 do
         local file = list:get(i)
         if not seen[file] and string.match(file,'^[^/\\]+%.json$') then
@@ -31,8 +31,16 @@ local function documents(mod, path)
     return result
 end
 
+local function rows(mod,path,key,optional,strict)
+    local wrapper=read(mod,path,optional)
+    if wrapper==nil then return K.newArray() end
+    assert(K.isObject(wrapper) and K.isArray(wrapper[key]) and #wrapper[key]>0,'Missing '..key)
+    if strict then for field in pairs(wrapper) do assert(field==key,'Invalid '..key..' wrapper') end end
+    return wrapper[key]
+end
+
 local function register(ids,id,value)
-    assert(type(id)=='string' and string.match(id,'^[a-z0-9_]+$') and ids[id]==nil, 'Invalid or duplicate ID: '..tostring(id))
+    assert(K.packId(id) and ids[id]==nil, 'Invalid or duplicate ID: '..tostring(id))
     ids[id]=value
 end
 
@@ -67,25 +75,40 @@ local function checkQuest(q, tables)
     assert(not q.dependencyMode or q.dependencyMode=='all' or q.dependencyMode=='one')
 end
 
-function D.load(extra)
-    local mods, roots, packs, packIds = {}, {}, {}, {}
+-- Keep a candidate registry detached until the whole replacement has passed validation.
+function D.prepare(extra,published,strict)
+    local mods, roots, packs, packIds,overrides = {}, {}, {}, {}, {}
     local active=getActivatedMods()
     for i=0,active:size()-1 do mods[active:get(i)]=true end
     local function discover(mod, base)
         local index=read(mod,base..'index.json',true)
         -- B42 lists files only. A single named pack can omit the index.
         local ids=index and index.packs or {string.lower(mod)}
-        local required=#ids
+        local required,known=#ids,{}
+        for _,id in ipairs(ids) do known[id]=true end
         if extra and extra[mod] then
-            for id in pairs(extra[mod]) do ids[#ids+1]=id end
+            for id in pairs(extra[mod]) do if not known[id] then ids[#ids+1]=id; known[id]=true end end
+        end
+        for id,record in pairs(published) do
+            if record.mod==mod and not known[id] and K.packId(id) then ids[#ids+1]=id end
         end
         for i,id in ipairs(ids) do
-            if string.match(id,'^[a-z0-9_]+$') then
+            if K.packId(id) then
                 local path=base..id..'/'
                 local pack=read(mod,path..'pack.json',not index or i>required)
                 if pack and K.enabled(pack,mods) then
                     assert(pack.id==id, 'Pack folder mismatch')
                     register(packIds,id,true)
+                    local record=published[id]
+                    if record then
+                        assert(record.mod==mod,'Pack owner changed')
+                        local text=table.concat(record.chunks)
+                        assert(#text<=524288,'Pack too large')
+                        local doc=K.json(text)
+                        K.validatePack(doc,id)
+                        assert(K.enabled(doc.pack,mods),'Missing required mod')
+                        pack,overrides[id]=doc.pack,doc
+                    end
                     roots[id]={mod=mod,path=path}
                     packs[#packs+1]=pack
                 end
@@ -98,13 +121,26 @@ function D.load(extra)
         if a.priority==b.priority then return a.id<b.id end
         return a.priority>b.priority
     end)
-    local quests,tables,order,all,groupIds,chapterIds,emergency = {},{},{},{},{},{},{}
+    local quests,tables,order,all,groupIds,chapterIds,emergency,tableOwners = {},{},{},{},{},{},{},{}
     for _,pack in ipairs(packs) do
         local mod,path=roots[pack.id].mod,roots[pack.id].path
-        local replacements=read(mod,path..'emergency_items.json',true)
-        if replacements then
+        local doc=overrides[pack.id]
+        if not doc then
+            local check=strict==true or strict==pack.id
+            doc={pack=pack,groups=rows(mod,path..'chapter_groups.json','groups',false,check),
+                chapters=documents(mod,path..'chapters'),tables=documents(mod,path..'reward_tables'),
+                emergency=rows(mod,path..'emergency_items.json','items',true,check)}
+            if check then
+                for _,lang in ipairs({'EN','RU'}) do
+                    local translations=read(mod,path..'lang/'..lang..'.json',true)
+                    doc[lang]=translations==nil and {} or translations
+                end
+                K.validatePack(doc,pack.id)
+            end
+        end
+        if #doc.emergency>0 then
             local items={}
-            for _,item in ipairs(replacements.items) do
+            for _,item in ipairs(doc.emergency) do
                 register(items,item.id,item)
                 local delay=item.cooldownSeconds
                 assert(type(delay)=='number' and delay>0 and delay<=2147483647 and delay==math.floor(delay),'Invalid emergency cooldown')
@@ -115,17 +151,18 @@ function D.load(extra)
             emergency[pack.id]=items
         end
         local groups,localTables,localQuests,enabled,ids = {},{},{},{},{}
-        for _,g in ipairs(read(mod,path..'chapter_groups.json').groups) do
+        for _,g in ipairs(doc.groups) do
             register(groupIds,g.id,true)
             groups[g.id]=K.enabled(g,mods)
         end
-        for _,t in ipairs(documents(mod,path..'reward_tables')) do
+        for _,t in ipairs(doc.tables) do
             register(tables,t.id,t)
+            tableOwners[t.id]=pack.id
             localTables[t.id]=true
             assert(#t.entries>0)
             for _,e in ipairs(t.entries) do assert(e.weight>0 and not e.tableId) end
         end
-        for _,ch in ipairs(documents(mod,path..'chapters')) do
+        for _,ch in ipairs(doc.chapters) do
             register(chapterIds,ch.id,true)
             assert(groups[ch.groupId]~=nil, 'Unknown group')
             assert(ch.sequentialTasks==nil or type(ch.sequentialTasks)=='boolean','Invalid chapter sequence flag')
@@ -165,8 +202,16 @@ function D.load(extra)
         end
         assert(#queue==#ids,'Quest cycle')
     end
-    D.quests,D.tables,D.order,D.packs,D.emergency = quests,tables,order,packs,emergency
-    D.mods,D.ids,D.extra=mods,packIds,extra or {}
+    return {quests=quests,tables=tables,tableOwners=tableOwners,order=order,packs=packs,emergency=emergency,
+        mods=mods,ids=packIds,extra=extra or {},roots=roots,published=published}
+end
+
+function D.install(catalog)
+    for k,v in pairs(catalog) do D[k]=v end
+end
+
+function D.load(extra,published,strict)
+    D.install(D.prepare(extra,published or D.published or {},strict))
 end
 
 -- Client hints cannot supply paths or pack data. Only an active mod's server files qualify.
@@ -180,7 +225,7 @@ function D.include(hints)
     local count=0
     for field in string.gmatch(hints,'[^;]+') do
         local mod,id=string.match(field,'^([^:]+):([a-z0-9_]+)$')
-        if id and #id<=128 and D.mods[mod] and not D.ids[id] then
+        if K.packId(id) and D.mods[mod] and not D.ids[id] then
             count=count+1
             if count>32 then break end
             local base=mod=='KnoxQuest' and 'media/data/packs/' or 'media/data/knoxquest_packs/'

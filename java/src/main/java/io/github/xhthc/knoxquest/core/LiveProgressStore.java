@@ -1,6 +1,9 @@
 package io.github.xhthc.knoxquest.core;
 
 import java.util.*;
+import java.io.IOException;
+import java.nio.file.Path;
+import io.github.xhthc.knoxquest.editor.PackWriter;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import static io.github.xhthc.knoxquest.core.QuestModel.*;
 
@@ -9,7 +12,29 @@ public final class LiveProgressStore extends SnapshotStore {
     public record Reply(String type,String data) {}
     private final Deque<Reply> editor=new ArrayDeque<>();
     private boolean editAccess;
-    private long revision, generation;
+    private long announced, receiving, generation;
+    private volatile long revision;
+    private int expected;
+    private final Map<String,Map<String,Object>> incoming=new HashMap<>();
+    private PackWriter.Revision localSave;
+    private String localPack;
+    private long localVersion;
+    public boolean ready() { return revision==announced && receiving<=revision; }
+    public void saveLocal(Path root,String pack,Map<String,Object> data) throws IOException {
+        if (!canEdit() || !ready() || localSave!=null || !directory(pack).getParent().equals(root))
+            throw new IOException("Local pack unavailable");
+        validate(pack,data);
+        localSave=PackWriter.save(root,pack,data); localPack=pack; localVersion=revision+1;
+        action("editor_reload",pack);
+    }
+    private void rollback() {
+        if (localSave==null) return;
+        try { localSave.rollback(); localSave=null; }
+        catch (IOException failure) {
+            System.err.println("[KnoxQuest] Failed to roll back pack: "+failure);
+            notice(new Reply("editor_result","Restore pack backups before saving again"));
+        }
+    }
     public boolean canEdit() { return active() && editAccess; }
     public long packRevision() { return revision; }
     public long generation() { return generation; }
@@ -62,9 +87,13 @@ public final class LiveProgressStore extends SnapshotStore {
     public void drain() {
         boolean dirty=false, notify=false;
         if (rendered!=current) {
+            // Lua may have committed the SP save immediately before leaving the world.
+            boolean refresh=localSave!=null || !publishedPacks.isEmpty();
+            if (localSave!=null && rendered.replies.contains(new Reply("editor_reloaded",localPack+":"+localVersion))) localSave=null;
             rendered=current; clearState(); toasts.clear(); dirty=true;
-            editAccess=false; revision=0; generation++; editor.clear();
-            if (!publishedPacks.isEmpty()) { publishedPacks.clear(); reload(); }
+            editAccess=false; revision=announced=receiving=0; generation++; editor.clear();
+            incoming.clear(); rollback();
+            if (refresh) { publishedPacks.clear(); reload(); }
         }
         if (getSnapshot()==null) return;
         for (Reply reply;(reply=rendered.replies.poll())!=null;) {
@@ -117,33 +146,58 @@ public final class LiveProgressStore extends SnapshotStore {
     private void editorMessage(Reply reply) {
         switch (reply.type()) {
             case "editor_access" -> {
-                String[] fields=reply.data().split(":",2);
+                String[] fields=reply.data().split(":",3);
+                long version=Long.parseLong(fields[1]);
+                if (version<announced) return;
                 editAccess=false;
-                revision=Math.max(revision,Long.parseLong(fields[1]));
+                announced=version; expected=Integer.parseInt(fields[2]);
                 editAccess=fields[0].equals("true");
                 if (!editAccess) editor.clear();
+                if (version>receiving) { incoming.clear(); receiving=version; }
+                install();
             }
             case "pack_published" -> {
                 String[] fields=reply.data().split(":",3);
                 long version=Long.parseLong(fields[1]);
-                if (version<revision || fields[2].length()>524288) return;
-                var previous=publishedPacks.put(fields[0],MiniJson.parseObject(fields[2]));
-                if (!reload().errors().isEmpty()) {
-                    if (previous==null) publishedPacks.remove(fields[0]); else publishedPacks.put(fields[0],previous);
-                    throw new IllegalArgumentException("Rejected publication: "+fields[0]);
-                }
-                revision=version;
-                notice(new Reply("pack_published",fields[0]));
+                if (version<=revision || version<receiving || fields[2].length()>524288) return;
+                if (version>receiving) { incoming.clear(); receiving=version; }
+                incoming.put(fields[0],MiniJson.parseObject(fields[2]));
+                install();
+            }
+            case "editor_reload_failed" -> {
+                if (localSave!=null && reply.data().startsWith(localPack+":")) { rollback(); notice(reply); }
             }
             case "editor_reloaded" -> {
-                if (reload().errors().isEmpty()) notice(reply);
-                else notice(new Reply("editor_result",getSnapshot().errors().getFirst()));
+                if (localSave==null || !reply.data().equals(localPack+":"+localVersion)) return;
+                // Lua accepted the files. Only install() reloads them; a client read failure must not undo the save.
+                localSave=null;
+                announced=Math.max(announced,localVersion);
+                if (revision==localVersion) notice(reply);
+                else notice(new Reply("editor_client_reload_failed",localPack));
             }
             default -> { if (editAccess) notice(reply); }
         }
     }
 
-    private void send(String intent) { if (active()) rendered.intents.add(intent); }
+    private void install() {
+        if (announced<=revision || announced!=receiving || incoming.size()!=expected) return;
+        var previous=new HashMap<>(publishedPacks);
+        publishedPacks.clear(); publishedPacks.putAll(incoming);
+        if (!reload().errors().isEmpty()) {
+            publishedPacks.clear(); publishedPacks.putAll(previous);
+            throw new IllegalArgumentException("Rejected publication: "+announced);
+        }
+        incoming.clear(); revision=announced;
+        if (expected>0) notice(new Reply("pack_published",Long.toString(revision)));
+    }
+
+    private void send(String intent) {
+        if (!active()) return;
+        boolean gameplay=!intent.startsWith("local_") && (!intent.startsWith("editor_")
+                || intent.startsWith("editor_complete:") || intent.startsWith("editor_reset:"));
+        if (gameplay && !ready()) return;
+        rendered.intents.add(gameplay && revision!=0?"rev:"+revision+":"+intent:intent);
+    }
     @Override public void action(String command,String value) { send(command+":"+value); }
     @Override public void toggleCheck(String id,String task) {
         var s=getSnapshot();

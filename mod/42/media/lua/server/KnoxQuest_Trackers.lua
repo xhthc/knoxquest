@@ -123,7 +123,8 @@ local function travel(p)
                 event(p,'DRIVE',nil,v:getScriptName(),nil,distance,nil,steps)
                 for _,e in ipairs(index.DRIVE) do
                     local t=e.t
-                    if t.action=='ARRIVE' and t.x and t.y and (x-t.x)^2+(y-t.y)^2<=(t.radius or 1)^2 then
+                    if t.action=='ARRIVE' and t.x and t.y and (not t.z or t.z==math.floor(p:getZ()))
+                        and (x-t.x)^2+(y-t.y)^2<=(t.radius or 1)^2 then
                         S.advance(p,c,e.q,t,K.target(t),steps)
                     end
                 end
@@ -189,13 +190,13 @@ function S.source(p,c,a)
     if not item then return end
     local now=getTimestampMs()
     if not c.sources or now<c.sourceTime or now-c.sourceTime>60000 then c.sources={}; c.sourceTime=now end
-    c.sources[a.itemId]={name=item:getFullType(),bin=deposit and sq}
+    c.sources[a.itemId]={name=item:getFullType(),bin=deposit and sq,revision=S.editor.revision}
 end
 
 function S.loot(p,c,id)
     local src=c.sources and c.sources[id]
     local now=getTimestampMs()
-    if not src or now<c.sourceTime or now-c.sourceTime>60000 then return end
+    if not src or src.revision~=S.editor.revision or now<c.sourceTime or now-c.sourceTime>60000 then return end
     local item=p:getInventory():getItemById(id)
     if src.bin then
         if item or not S.index(c).compost or src.bin:getZ()~=math.floor(p:getZ())
@@ -370,4 +371,4 @@ local function install()
 end
 Events.OnGameStart.Add(install)
 Events.OnServerStarted.Add(install)
-Events.OnInitGlobalModData.Add(function() safe(D.load) end)
+Events.OnInitGlobalModData.Add(function() safe(S.loadCatalog) end)
