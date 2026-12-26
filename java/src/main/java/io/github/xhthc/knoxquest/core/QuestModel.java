@@ -60,6 +60,17 @@ public final class QuestModel {
         public String tr(String key, boolean russian) {
             return (russian ? ru : en).getOrDefault(key, en.getOrDefault(key, key));
         }
+        public Set<String> chain(String id) {
+            var chain = new HashSet<String>();
+            var pending = new ArrayDeque<String>();
+            pending.add(id);
+            while (!pending.isEmpty()) {
+                var q = quests.get(pending.remove());
+                if (q != null && chain.add(q.id())) pending.addAll(q.dependencies());
+            }
+            chain.addAll(unlocks.getOrDefault(id, List.of()));
+            return chain;
+        }
     }
     public record Camera(float panX, float panY, float zoom) {}
     public record Toast(String questId, long started, boolean ready) {}

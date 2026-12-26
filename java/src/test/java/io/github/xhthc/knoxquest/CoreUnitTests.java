@@ -43,9 +43,16 @@ public final class CoreUnitTests {
         eq(List.of(), s.errors()); eq(1L, s.revision()); eq(4, s.book().quests().size()); eq(3, s.book().depth());
         eq("example_pack", s.book().packs().getFirst().id());
         eq(true, s.book().ru().containsKey("IGUI_KnoxQuest_Example_Q_Welcome_Title"));
+        eq(Set.of("ex_welcome","ex_water","ex_first_shelter"),s.book().chain("ex_water"));
+        store.search(Filter.ALL,"scrwdr"); eq(List.of("ex_tools"), store.getSnapshot().results());
+        store.search(Filter.READY,""); eq(List.of(), store.getSnapshot().results());
+        store.remember("getting_started",new Camera(4,5,2));
+        eq(2f,store.getSnapshot().cameras().get("getting_started").zoom());
+        eq(true,s.cameras().isEmpty()); passed++;
         eq(2L, store.reloadFromDisk(ROOT, Set.of()).revision());
         eq(AVAILABLE, s.state("ex_welcome")); eq(LOCKED, s.state("ex_water"));
         store.toggleCheck("ex_welcome", "t_read_intro");
+        eq(List.of("ex_welcome"), store.getSnapshot().results());
         eq(COMPLETE_UNCLAIMED, store.getSnapshot().state("ex_welcome")); eq(AVAILABLE, s.state("ex_welcome"));
         store.claim("ex_welcome"); eq(CLAIMED, store.getSnapshot().state("ex_welcome"));
         store.preview("ex_water"); eq(LOCKED, store.getSnapshot().state("ex_first_shelter"));

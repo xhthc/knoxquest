@@ -51,6 +51,7 @@ java/src/main/java/io/github/xhthc/knoxquest/core/SnapshotStore.java
 java/src/main/java/io/github/xhthc/knoxquest/runtime/ItemTextureCache.java
 java/src/main/java/io/github/xhthc/knoxquest/runtime/ModPathResolver.java
 java/src/main/java/io/github/xhthc/knoxquest/runtime/ViewpointCompat.java
+java/src/main/java/io/github/xhthc/knoxquest/ui/FieldAtlas.java
 java/src/main/java/io/github/xhthc/knoxquest/ui/KnoxQuestOverlay.java
 java/src/test/java/io/github/xhthc/knoxquest/CoreUnitTests.java
 java/src/test/java/io/github/xhthc/knoxquest/OfflineWeaveSmokeTest.java

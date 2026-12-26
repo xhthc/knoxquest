@@ -30,9 +30,13 @@ public final class ItemTextureCache {
 
     private final Map<String, Long> retryAfter = new ConcurrentHashMap<>();
     private final Map<String, IconTex> cache = new ConcurrentHashMap<>();
+    private final Map<String,String> names = new ConcurrentHashMap<>();
+
+    public String name(String itemId) { return names.getOrDefault(itemId,itemId); }
 
     public void clear() {
         cache.clear();
+        names.clear();
         retryAfter.clear();
     }
 
@@ -59,12 +63,14 @@ public final class ItemTextureCache {
         return resolved;
     }
 
-    private static IconTex resolve(String itemId) {
+    private IconTex resolve(String itemId) {
         try {
             Texture tex = null;
             if (ScriptManager.instance != null) {
                 Item item = ScriptManager.instance.FindItem(itemId);
                 if (item != null) {
+                    String name = item.getDisplayName();
+                    if (name != null) names.put(itemId,name);
                     tex = item.getNormalTexture();
                     if (tex == null) {
                         String icon = item.getIcon();

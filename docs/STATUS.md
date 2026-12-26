@@ -1,7 +1,7 @@
 # KnoxQuest Project Status
 
-**Current Phase:** Phase 2.1 [OFFLINE-VERIFIED] Multi-pack engine and local progression.
-**Next Milestone:** Phase 2.2 Knox Field Atlas.
+**Current Phase:** Phase 2.2 [OFFLINE-VERIFIED] Knox Field Atlas.
+**Next Milestone:** Phase 2.3 HUD, notifications, showcase and cursor audit.
 
 > **Evidence Tags:** `[LIVE-VERIFIED]` (in-game PZ 42.23.0 + logs), `[TESTER-CLAIM]` (tester report awaiting log repro), `[OFFLINE-VERIFIED]` (`javap`/unit tests/offline `PatchEngine.applyPatches`), `[UNVERIFIED]` (untested runtime behavior).
 
@@ -9,7 +9,7 @@
 
 ## Active Baton
 
-- [OFFLINE-VERIFIED] Phase 2.1: pack registry, requirements, layout and progression tests passed. Next: fullscreen atlas. Phase 1 notes below are historical.
+- [OFFLINE-VERIFIED] Phase 2.2: fullscreen atlas and dossier. Native ImGui CPU draw data inspected at 1366x768 with Inter and placeholder icons. Phase 1 notes below are historical.
 
 - **Owner / Current Lead:** Ready for **Owner Live Test** on PC #1 OR **`astra-coder`** handoff (Phase 1 triage / Phase 2 UI polish & Lua server).
 - **Active Milestone:** Phase 1 Live Verification (`KnoxQuest_Client.jar` SHA-256 `e940a7a3cfca2dc7f86d982291d30c711ec49607e928970203da456a9078337f`, `50,840` bytes).
@@ -91,3 +91,4 @@
 | 2026-12-25 | Phase 1 fix1 (`0.1.0-alpha`) | `KnoxQuest_Client.jar` | `63302eb70cbb134d7e82200c8e4e01d1d41a26663a427b3f54be7fbf136d6cbc` | `50,844` bytes; `--release 21`; deterministic; explicit `Display.update(Z)V` + ASM weave assertions `[OFFLINE-VERIFIED]` *(superseded)* |
 | 2026-12-25 | Phase 1 fix2 (`0.1.0-alpha`) | `KnoxQuest_Client.jar` | `e940a7a3cfca2dc7f86d982291d30c711ec49607e928970203da456a9078337f` | `50,840` bytes; `--release 21`; deterministic; `one_completed` + `GL_DRAW_FRAMEBUFFER` + 6/6 `CoreUnitTests` + 3/3 ZB 2.3.4 ASM weave `[OFFLINE-VERIFIED]` (awaiting coordinator deploy) |
 | 2026-12-26 | Phase 2.1 | `KnoxQuest_Client.jar` | `28e88fbb1c9a8771310589725580ca1975ce803e83d9afb339f54f34ea42b894` | 81,884 bytes; 8 core groups, 3 ASM targets [OFFLINE-VERIFIED] |
+| 2026-12-26 | Phase 2.2 | `KnoxQuest_Client.jar` | `4394b04fc0e502940fbd771788b400efc290726edd27beeb3ab1ddcfb31fc778` | 95,740 bytes; 9 core groups, 3 ASM targets [OFFLINE-VERIFIED] |
