@@ -1,6 +1,6 @@
 # KnoxQuest Project Status
 
-**Current Phase:** Phase 4 teams, profiles and timers installed on PC #1 [OFFLINE-VERIFIED].
+**Current Phase:** Phase 4.5 native book, typography and preset migration [OFFLINE-VERIFIED].
 **Next Milestone:** SP acceptance, then a dedicated MP test with two clients [UNVERIFIED].
 
 > **Evidence Tags:** `[LIVE-VERIFIED]` (in-game PZ 42.23.0 + logs), `[TESTER-CLAIM]` (tester report awaiting log repro), `[OFFLINE-VERIFIED]` (`javap`/unit tests/offline `PatchEngine.applyPatches`), `[UNVERIFIED]` (untested runtime behavior).
@@ -9,10 +9,19 @@
 
 ## Active Baton
 
+- [OFFLINE-VERIFIED] Phase 4.5 starts at `69dcd7f`. [ADR-011](DECISIONS.md) replaces the single-weight font choice. [The design system](DESIGN_SYSTEM.md) describes the four presets, keyboard controls, settings, task slots, side lists, timers and HUD. The former default pair migrates to `knox_native` and `orthogonal` in memory. All JSON stays external.
+- [OFFLINE-VERIFIED] Two Java 21 builds were byte-identical: 145,278 bytes, 58 classes and the manifest, zero JSON, SHA-256 `455a079542d90b53a206b6913b5c1659fb32eb028d461c1e7ae139e7df8c3d8d`. All 33 core groups, real Kahlua with simulated game objects, five Python tests and the four exact ASM targets passed. `Display.update()V` stays untouched. JDK 25 reports a Byte Buddy `sun.misc.Unsafe` deprecation. Inverting the legacy edge migration in a temporary copy failed the preference test. EN/RU: 243 keys each. Nine Lua sources and the test script passed ASCII, bare `next` and `OnPlayerUpdate` checks.
+- [OFFLINE-VERIFIED] `build/phase45/{1366x768,1920x1080}/` holds 21 native GL captures per size on Intel Arc B580. The fixture runs the JAR's `FieldAtlas` with simulated input and server replies, plus 37 item mappings to vanilla textures read in memory. It checks presets, link geometry, choice and bonus intents, side navigation, timers, search, 34 chapters, 625 nodes and 1,200 edges, and closed HUD capture flags. A long-title fixture uses a four-digit count. The filtered and hovered 1366x768 samples measured 8.96:1 for locked text and 4.59:1 for a connecting edge.
+- [OFFLINE-VERIFIED] All eight TTFs and five OFL texts matched the local Design Lab source manifest. Native checks cover Cyrillic, punctuation, fixed digit advances, missing headings, identical body files, malformed TTF data, legacy Inter and the ASCII warning. These captures do not use the game process.
+- [OFFLINE-VERIFIED] Independent read-only review approved the fixes for contrast, node hit areas, pack emphasis, state glyphs and claim wording. The reviewer used the sources, images and logs. The main session checked the Git diff, excluded artifacts and ran the builds.
+- [UNVERIFIED] Test SP first, then a dedicated server and two clients. Check cursor release, callbacks after window recreation, HUD click-through, item atlas UVs, grants and persistence, Viewpoint and FrameGen order, Arc B580 and GTX 1060 frame times. Do not enable companion content without reviewing its reward replacements and unsupported objectives.
+
+## Phase 4 history
+
 - [OFFLINE-VERIFIED] Phase 4 builds on `a79f05b`. [ADR-010](DECISIONS.md#adr-010-team-membership-claims-and-cooldowns-offline-verified) records membership, claim ownership, reset intervals and split rules. See the [B42.23.0 audit](API_CONTRACT_ZB_B4223.md#7-phase-4-membership-and-clock-audit-offline-verified) and [pack format](PACK_FORMAT.md#phase-4-distribution-and-timers-offline-verified).
 - [OFFLINE-VERIFIED] Two Java 21 builds produced the same 140,747-byte JAR, SHA-256 `101bc97088daa642e5ec7ba702ac617f65e220ce3af60421d803939eb811395c`. It contains 56 classes and the manifest, zero JSON and no study classes. All 31 core groups and four exact ASM targets passed. `Display.update()V` stays untouched. Byte Buddy still emits a `sun.misc.Unsafe` deprecation warning on JDK 25.
 - [OFFLINE-VERIFIED] Real Kahlua with simulated game objects covers team changes, independent and shared payouts, failed grants after delivery, title selection, safehouse invites, daily and weekly deadlines, replacement items, incomplete saves, clock rollback and tracker filters. Removing the emergency cooldown check in a temporary copy failed the replay test. Nine engine Lua files and the harness passed ASCII, bare `next` and `OnPlayerUpdate` checks. EN/RU: 234 keys each. Five Python tests passed. The validator reported zero errors. OpenCode 2.6.7 loaded the three scoped profiles and the read-only reviewer.
-- [OFFLINE-VERIFIED] Native Arc B580 captures in `build/phase4/` exercised the current book at 1366x768 with test icons, Inter, injected presses and mock replies. Checked preview gating, Cyrillic input, team controls, titles, emergency claims and timers. Separate `build/design_lab/` studies rendered eight 1920x1080 views with 25 vanilla icons and two 3840x2160 comparison sheets. Keep the current style pending the owner's selection.
+- [OFFLINE-VERIFIED] Native Arc B580 captures in `build/phase4/` exercised the Phase 4 book at 1366x768 with test icons, Inter, injected presses and mock replies. Checked preview gating, Cyrillic input, team controls, titles, emergency claims and timers. Separate `build/design_lab/` studies rendered eight 1920x1080 views with 25 vanilla icons and two 3840x2160 comparison sheets.
 - [OFFLINE-VERIFIED] Independent read-only review approved the fixes for split progress, claim history, passive repeats and direct dependencies. Installed `c6d0c18` on PC #1. Three deployment process checks and a post-install check found no running game. `Zomboid/backups/knoxquest-phase4-20261227-010058/` contains all 33 previous files and approvals. The installed JAR and approved entry both matched the Phase 3.3 SHA before replacement. Only `mods[256].jar_hash` changed. All 32 release files match; Inter and OFL match the backup. The installed example passed validation, all 31 core groups passed against the installation and the Kahlua suite passed on a copy of it. No content mod was enabled.
 - [UNVERIFIED] Use a disposable SP world, then a dedicated server and two clients. Test save/reload, simultaneous claims, changes of team, SafeHouse, clock changes, replacement item overflow, compost transfers, UI focus and other mods. Do not enable additional packs until their item providers and restricted objectives have been checked. A grant interrupted by an engine exception can require manual recovery.
 
@@ -72,6 +81,7 @@
 - [x] **Phase 3: Lua authority, intent bridge, gameplay trackers and external pack discovery** [OFFLINE-VERIFIED]
 - [x] **Phase 4: Team distribution, repeat rules and emergency items** [OFFLINE-VERIFIED]
 - [ ] **Phase 4: SP and dedicated MP acceptance** [UNVERIFIED]
+- [x] **Phase 4.5: Native book presets and Cyrillic typography** [OFFLINE-VERIFIED]
 - [ ] **Phase 5: Authoring, draft publication, dedicated server soak and release** [UNVERIFIED]
 
 ---
@@ -80,7 +90,7 @@
 
 1. **Public Name & Slug:** `KnoxQuest` (`xhthc/knoxquest`), Mod ID `KnoxQuest`, package `io.github.xhthc.knoxquest`, JAR `mod/42/media/java/client/KnoxQuest_Client.jar`.
 2. **License:** `MIT`.
-3. **Primary Cyrillic Font:** `Inter` (SIL OFL-1.1; `Noto Sans` optional alternative). Placed locally under `mod/42/media/fonts/`; never commit unverified binaries.
+3. **Cyrillic fonts:** [OFFLINE-VERIFIED] ADR-011 supersedes this choice. PT Sans Narrow Bold and IBM Plex Sans Regular/SemiBold are the default. Inter remains a legacy fallback.
 4. **Multi-Agent Parity:** `astra-coder` holds full peer-coder write access inside the repo; `reviewer` remains strictly read-only.
 
 ---
@@ -101,3 +111,4 @@
 | 2026-12-26 | Phase 3.2 | `KnoxQuest_Client.jar` | `744f1dd9dec9f24603a08582ce352b97970a33777427c849898b813aba612fb0` | 131,359 bytes; 26 core groups, Kahlua, 4 ASM targets [OFFLINE-VERIFIED] |
 | 2026-12-26 | Phase 3.3 | `KnoxQuest_Client.jar` | `0d0e4f3e4f66b53245269bc66a73f0147e0f41213e7b04ca1d314589f5a00632` | 134,146 bytes; 28 core groups, Kahlua, 4 ASM targets; PC #1 [OFFLINE-VERIFIED] |
 | 2026-12-26 | Phase 4 | `KnoxQuest_Client.jar` | `101bc97088daa642e5ec7ba702ac617f65e220ce3af60421d803939eb811395c` | 140,747 bytes; 31 core groups, Kahlua, 4 ASM targets, zero JSON [OFFLINE-VERIFIED] |
+| 2026-12-26 | Phase 4.5 | `KnoxQuest_Client.jar` | `455a079542d90b53a206b6913b5c1659fb32eb028d461c1e7ae139e7df8c3d8d` | 145,278 bytes; 33 core groups, Kahlua, 4 ASM targets, zero JSON [OFFLINE-VERIFIED] |

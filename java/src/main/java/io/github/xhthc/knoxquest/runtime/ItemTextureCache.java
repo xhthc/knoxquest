@@ -18,13 +18,15 @@ public final class ItemTextureCache {
         public final float v0;
         public final float u1;
         public final float v1;
+        public final float aspect;
 
-        public IconTex(int texId, float u0, float v0, float u1, float v1) {
+        public IconTex(int texId, float u0, float v0, float u1, float v1, float aspect) {
             this.texId = texId;
             this.u0 = u0;
             this.v0 = v0;
             this.u1 = u1;
             this.v1 = v1;
+            this.aspect = aspect;
         }
     }
 
@@ -86,7 +88,7 @@ public final class ItemTextureCache {
                 tex = Texture.getSharedTexture("Item_" + shortName);
             }
             if (tex != null && tex.isReady() && tex.getID() > 0 && tex.getWidth() > 0 && tex.getHeight() > 0) {
-                return new IconTex(tex.getID(), tex.getXStart(), tex.getYStart(), tex.getXEnd(), tex.getYEnd());
+                return new IconTex(tex.getID(), tex.getXStart(), tex.getYStart(), tex.getXEnd(), tex.getYEnd(), (float)tex.getWidth()/tex.getHeight());
             }
         } catch (Throwable ignored) {
             // Fail closed: render '?' placeholder instead of crashing UI.

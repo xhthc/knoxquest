@@ -94,15 +94,25 @@ public final class CoreUnitTests {
         Path dir=Files.createTempDirectory("kq-prefs");
         Path file=dir.resolve("prefs.json");
         try {
-            eq("ftb_classic",ClientPrefs.load(file).themePreset);
+            eq("knox_native",ClientPrefs.load(file).themePreset);
+            eq("orthogonal",ClientPrefs.load(file).edgeStyle);
+            for (String legacy:List.of("ftb_classic","knox_atlas","blueprint")) {
+                Files.writeString(file,"{\"themePreset\":\""+legacy+"\",\"edgeStyle\":\"bezier\",\"lang\":\"RU\",\"sidebarPinned\":false}");
+                var migrated=ClientPrefs.load(file);
+                eq(legacy.equals("blueprint")?"tactical_slate":"knox_native",migrated.themePreset);
+                eq(legacy.equals("ftb_classic")?"orthogonal":"bezier",migrated.edgeStyle);
+                eq("RU",migrated.lang); eq(false,migrated.sidebarPinned);
+                migrated.save(file); eq(migrated.themePreset,ClientPrefs.load(file).themePreset);
+            }
+            passed++;
             Files.writeString(file,"{\"x\":0.25,\"y\":0.75,\"enabled\":false}");
             var prefs=ClientPrefs.load(file);
             eq(5,prefs.autoPinLimit); eq(.25f,prefs.x); eq(false,prefs.pinnedHudVisible);
-            prefs.collapsedGroups.add("basics"); prefs.themePreset="blueprint"; prefs.uiScale=1.25f;
+            prefs.collapsedGroups.add("basics"); prefs.themePreset="field_manual"; prefs.uiScale=1.25f;
             prefs.sidebarPinned=false; prefs.showLabelsMode="hover"; prefs.edgeStyle="straight";
             prefs.reducedMotion=true; prefs.lang="RU"; prefs.autoPinLimit=3;
             prefs.save(file); var loaded=ClientPrefs.load(file);
-            eq("blueprint",loaded.themePreset); eq(1.25f,loaded.uiScale); eq(false,loaded.sidebarPinned);
+            eq("field_manual",loaded.themePreset); eq(1.25f,loaded.uiScale); eq(false,loaded.sidebarPinned);
             eq(Set.of("basics"),loaded.collapsedGroups); eq("hover",loaded.showLabelsMode); eq("straight",loaded.edgeStyle);
             eq(true,loaded.reducedMotion); eq("RU",loaded.lang); eq(3,loaded.autoPinLimit); eq(.75f,loaded.y);
             eq(false,loaded.pinnedHudVisible); passed++;
@@ -124,22 +134,50 @@ public final class CoreUnitTests {
         eq("[[quest:bad",Markup.parse("[[quest:bad").getFirst().text()); passed++;
         eq(true,GraphCamera.canPan(false,false)); eq(false,GraphCamera.canPan(true,false));
         eq(false,GraphCamera.canPan(false,true)); eq(108f,GraphCamera.WORLD_UNIT_PX); passed++;
-        eq(1f,NodeShape.rim("diamond",1,0));
-        eq(true,Math.abs(NodeShape.rim("hexagon",1,0)-.866f)<.001f);
-        eq(true,NodeShape.rim("heart",0,-1)<.6f); eq(true,NodeShape.rim("gear",1,0)>.79f); passed++;
+        eq(1f,NodeShape.rim("diamond",1,0,40));
+        float diagonal=(float)Math.sqrt(.5);
+        eq(true,NodeShape.rim("rsquare",diagonal,diagonal,40)>1.39f);
+        eq(true,NodeShape.rim("diamond",diagonal,diagonal,40)<.71f);
+        eq(true,Math.abs(NodeShape.rim("hexagon",1,0,40)-.866f)<.001f);
+        eq(true,NodeShape.rim("heart",0,-1,40)<.6f); eq(true,NodeShape.rim("gear",1,0,40)>.79f); passed++;
         for (String shape:QuestModel.SHAPES) for (int angle=0;angle<360;angle++) {
             double a=Math.toRadians(angle);
-            float rim=NodeShape.rim(shape,(float)Math.cos(a),(float)Math.sin(a));
+            float rim=NodeShape.rim(shape,(float)Math.cos(a),(float)Math.sin(a),40);
             eq(true,rim>.35f && rim<1.42f);
         }
         passed++;
     }
 
+    private static double luminance(int abgr) {
+        double result=.05;
+        for (double weight:new double[]{.2126,.7152,.0722}) {
+            double c=(abgr&255)/255.; abgr>>>=8;
+            result+=weight*(c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4));
+        }
+        return result;
+    }
+
     private static void showcase() {
         var store=new SnapshotStore(); var s=store.reloadFromDisk(ROOT,Set.of()); eq(List.of(),s.errors());
         var book=s.book(); var theme=book.theme();
-        eq(3,theme.presets().size()); eq(theme.palette(),theme.presets().get("ftb_classic"));
-        eq(3,theme.presets().values().stream().map(p -> p.get("canvas_bg")).distinct().toList().size()); passed++;
+        eq(List.of("knox_native","ftb_tactile","field_manual","tactical_slate"),ClientPrefs.THEMES);
+        eq(theme.palette(),theme.presets().get("knox_native")); eq("orthogonal",theme.edgeStyle());
+        eq(4,theme.presets().values().stream().map(p -> p.get("canvas_bg")).distinct().toList().size()); passed++;
+        for (var p:theme.presets().values()) {
+            eq(p.get("accent_primary"),p.get("state_claimable"));
+            for (String key:List.of("edge_locked","edge_unlocked","edge_completed")) {
+                double ratio=luminance(p.get(key))/luminance(p.get("canvas_bg"));
+                eq(true,Math.max(ratio,1/ratio)>=3);
+            }
+            for (int color:p.values()) eq(255,color>>>24);
+            for (String bg:List.of("canvas_bg","panel_bg","panel_elevated","slot_bg"))
+                for (String key:List.of("text_primary","text_secondary","text_muted","accent_primary","state_locked",
+                        "state_completed","state_available","state_in_progress","border_strong")) {
+                    double ratio=luminance(p.get(key))/luminance(p.get(bg));
+                    if (Math.max(ratio,1/ratio)<(key.equals("border_strong")?3:4.5)) throw new AssertionError(key+" vs "+bg);
+                }
+        }
+        passed++;
         eq("Base.Pencil",book.emergency().getFirst().item()); eq(3600,book.emergency().getFirst().cooldownSeconds());
         var daily=book.quests().get("signal"); eq("daily",daily.schedule()); eq(86400,daily.cooldownSeconds());
         var zone=book.chapters().getLast().zones().getLast(); eq(false,s.shown(zone)); eq(false,s.visible().contains("visit"));

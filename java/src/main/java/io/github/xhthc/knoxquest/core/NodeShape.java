@@ -24,12 +24,12 @@ public final class NodeShape {
         }
     }
     public static List<Point> path(String shape) { return paths.get(shape); }
-    public static float rim(String shape,float dx,float dy) {
+    public static float rim(String shape,float dx,float dy,float radius) {
         if (shape.equals("circle")) return 1;
         var path=path(shape);
         if (path.isEmpty()) {
-            float corner=shape.equals("square") ? 0:.28f, x=abs(dx),y=abs(dy);
-            float extent=shape.equals("none")?.72f:1;
+            float corner=shape.equals("rsquare") ? 1/radius:0, x=abs(dx),y=abs(dy);
+            float extent=shape.equals("none")?.65f:1;
             if (min(x,y)<=max(x,y)*(1-corner)) return extent/max(x,y);
             float c=1-corner;
             return extent*(c*(x+y)+(float)sqrt(max(0,corner*corner-c*c*(x-y)*(x-y))));

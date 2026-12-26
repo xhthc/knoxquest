@@ -23,7 +23,7 @@ All major architectural choices are recorded here. Do not silently reverse an AD
 - **Consequences:** Clean CI validation without external mods; easy adoption by any PZ B42 community.
 
 ## ADR-004: Trademark-Safe Public Name, Package, License & Primary Font
-- **Status:** Accepted (Finalized in Phase 0.5)
+- **Status:** Accepted. ADR-011 supersedes the font choice only.
 - **Context:** Public release requires a clean, trademark-safe identity, an unambiguous permissive license, and a Cyrillic-capable SIL OFL-1.1 UI font without bundling unverified font binaries.
 - **Decision:**
   - **Public name & Mod ID:** `KnoxQuest`
@@ -87,3 +87,13 @@ Use the persisted maximum of server epoch milliseconds to resist backward clock 
 [OFFLINE-VERIFIED] Installed Kahlua with mocked players covers late claims, overlapping windows, splits before completion, owner changes, missing metadata, offline removals, failure after partial payout, title selection, clock rollback and emergency cooldowns. The harness checks `KahluaTableImpl.canSave` and rebuilds nested tables without aliases. Core tests cover immutable profiles, intent strings and countdown boundaries.
 
 [UNVERIFIED] This is not a disk transaction or a live multiplayer test. A system clock jump forward can advance deadlines. Check clock maintenance, world saves, packet delivery, native UI capture and grants with two clients before release.
+
+## ADR-011: Book typography and preset migration [OFFLINE-VERIFIED]
+
+Supersede ADR-004's single Inter weight. Keep the name, package, license, isolated renderer and server authority unchanged. The owner selected the inventory surfaces from study D and the condensed headings from study C. `knox_native` uses PT Sans Narrow Bold and IBM Plex Sans Regular/SemiBold. The [font directory](../mod/42/media/fonts/README.md) lists the optional faces for the other presets and the license files to ship.
+
+Build the available font sets once in the private ImGui context. Share identical sets. Measure and draw with the same baked face. A missing heading uses the body bold face. A missing body pair uses the first complete pair in Settings order. A legacy installation can still use Inter Regular. With no usable pair or Inter, show the English interface and an ASCII warning. Preserve the saved language. Keep font files, licenses, themes and preferences outside the client JAR.
+
+The old default `ftb_classic` with `bezier` becomes `knox_native` with the new default `orthogonal`. The old file has no way to distinguish the default from an explicit choice of that same pair. `knox_atlas` becomes `knox_native` and `blueprint` becomes `tactical_slate`. Preserve other saved edge choices. Read the migration in memory and write it on the next settings save. Selecting `ftb_tactile` starts with curved edges. Players can override the edge style after selecting a preset.
+
+[UNVERIFIED] Check the first book opening, input focus, texture readiness and GPU cost in a live world. Native framebuffer tests do not establish game or FrameGen behavior.

@@ -273,16 +273,22 @@ public final class PackLoader {
             presets.put(name,Map.copyOf(preset));
         }
         var t = map(m.getOrDefault("typography",Map.of()));
+        var fonts=new HashMap<String,FontFiles>();
+        for (String name:ClientPrefs.THEMES) {
+            var f=map(t.getOrDefault(name,t));
+            fonts.put(name,new FontFiles(str(f,"heading_file","PT_Sans-Narrow-Web-Bold.ttf"),
+                    str(f,"font_file","IBMPlexSans-Regular.ttf"),str(f,"bold_file","IBMPlexSans-SemiBold.ttf")));
+        }
         var n = map(m.getOrDefault("nodes",Map.of()));
         var a = map(m.getOrDefault("motion",Map.of()));
-        String edge = str(m,"edgeStyle","bezier");
+        String edge = str(m,"edgeStyle","orthogonal");
         require(Set.of("bezier","orthogonal","straight").contains(edge), "Invalid edgeStyle");
         float diameter = number(n,"base_size_px",64);
         require(diameter >= 24 && diameter <= 96, "Invalid node diameter");
-        return new ThemeData(presets.get("ftb_classic"), str(t,"font_file","media/fonts/Inter-Regular.ttf"),
-                number(t,"base_size_px",15), number(t,"title_size_px",20), number(t,"label_size_px",13),
+        return new ThemeData(presets.get(ClientPrefs.THEMES.getFirst()),Map.copyOf(fonts),
+                Math.clamp(number(t,"base_size_px",17),12f,22f), Math.clamp(number(t,"title_size_px",24),16f,28f), Math.clamp(number(t,"label_size_px",15),12f,18f),
                 shape(n,"default_shape","rsquare"), diameter, number(n,"border_thickness_px",2), number(n,"edge_thickness_px",2),
-                edge, flag(a,"reduced_motion_default"), number(a,"hover_scale",1.06f), number(a,"claimable_pulse_hz",1.2f),Map.copyOf(presets));
+                edge, flag(a,"reduced_motion_default"), number(a,"hover_scale",1.06f),Map.copyOf(presets));
     }
 
     private static Map<String,String> translations(Path p) throws IOException {

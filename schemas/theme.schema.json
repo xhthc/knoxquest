@@ -3,26 +3,25 @@
   "$id": "https://knoxquest.example/schemas/theme.schema.json",
   "title": "KnoxQuest Theme",
   "type": "object",
-  "required": ["schema_version", "name", "palette", "typography", "nodes", "motion"],
+  "required": ["schema_version", "name", "palette", "presets", "typography", "nodes", "motion"],
   "additionalProperties": false,
   "properties": {
     "schema_version": { "type": "integer", "const": 1 },
     "name": { "type": "string", "minLength": 1 },
     "edgeStyle": { "enum": ["bezier", "orthogonal", "straight"] },
     "presets": {
-      "type":"object", "required":["ftb_classic","knox_atlas","blueprint"], "additionalProperties":false,
+      "type":"object", "required":["knox_native","ftb_tactile","field_manual","tactical_slate"], "additionalProperties":false,
       "properties":{
-        "ftb_classic":{"$ref":"#/$defs/overrides"}, "knox_atlas":{"$ref":"#/$defs/overrides"},
-        "blueprint":{"$ref":"#/$defs/overrides"}
+        "knox_native":{"$ref":"#/$defs/overrides"}, "ftb_tactile":{"$ref":"#/$defs/overrides"},
+        "field_manual":{"$ref":"#/$defs/overrides"}, "tactical_slate":{"$ref":"#/$defs/overrides"}
       }
     },
     "palette": {
       "type": "object",
       "required": [
         "canvas_bg",
-        "canvas_center",
+        "slot_bg",
         "warning",
-        "canvas_grid",
         "panel_bg",
         "panel_elevated",
         "border_subtle",
@@ -44,13 +43,16 @@
     },
     "typography": {
       "type": "object",
-      "required": ["font_file", "base_size_px", "title_size_px", "label_size_px", "cyrillic_range"],
+      "required": ["heading_file", "font_file", "bold_file", "base_size_px", "title_size_px", "label_size_px", "cyrillic_range"],
+      "additionalProperties":false,
       "properties": {
-        "font_file": { "type": "string", "minLength": 1 },
-        "base_size_px": { "type": "number", "minimum": 10, "maximum": 28 },
-        "title_size_px": { "type": "number", "minimum": 14, "maximum": 36 },
-        "label_size_px": { "type": "number", "minimum": 9, "maximum": 24 },
-        "cyrillic_range": { "type": "boolean" }
+        "heading_file":{"$ref":"#/$defs/ttf"}, "font_file":{"$ref":"#/$defs/ttf"}, "bold_file":{"$ref":"#/$defs/ttf"},
+        "knox_native":{"$ref":"#/$defs/fonts"}, "ftb_tactile":{"$ref":"#/$defs/fonts"},
+        "field_manual":{"$ref":"#/$defs/fonts"}, "tactical_slate":{"$ref":"#/$defs/fonts"},
+        "base_size_px": { "type": "number", "minimum": 12, "maximum": 22 },
+        "title_size_px": { "type": "number", "minimum": 16, "maximum": 28 },
+        "label_size_px": { "type": "number", "minimum": 12, "maximum": 18 },
+        "cyrillic_range": { "type": "boolean", "const":true }
       }
     },
     "nodes": {
@@ -70,13 +72,17 @@
     },
     "motion": {
       "type": "object",
-      "required": ["reduced_motion_default", "claimable_pulse_hz", "hover_scale"],
+      "required": ["reduced_motion_default", "hover_scale"],
       "properties": {
         "reduced_motion_default": { "type": "boolean" },
-        "claimable_pulse_hz": { "type": "number", "minimum": 0, "maximum": 3 },
         "hover_scale": { "type": "number", "minimum": 1.0, "maximum": 1.25 }
       }
     }
   },
-  "$defs":{"overrides":{"type":"object","additionalProperties":{"$ref":"pack.schema.json#/$defs/color"}}}
+  "$defs":{
+    "overrides":{"type":"object","additionalProperties":{"$ref":"pack.schema.json#/$defs/color"}},
+    "ttf":{"type":"string","pattern":"^[A-Za-z0-9_-]+\\.ttf$"},
+    "fonts":{"type":"object","required":["heading_file","font_file","bold_file"],"additionalProperties":false,
+      "properties":{"heading_file":{"$ref":"#/$defs/ttf"},"font_file":{"$ref":"#/$defs/ttf"},"bold_file":{"$ref":"#/$defs/ttf"}}}
+  }
 }

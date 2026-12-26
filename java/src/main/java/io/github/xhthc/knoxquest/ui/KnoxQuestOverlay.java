@@ -3,12 +3,14 @@ package io.github.xhthc.knoxquest.ui;
 import imgui.ImFont;
 import imgui.ImFontAtlas;
 import imgui.ImFontConfig;
-import imgui.ImFontGlyphRangesBuilder;
 import imgui.ImGui;
 import imgui.ImGuiIO;
 import imgui.gl3.ImGuiImplGl3;
 import imgui.internal.ImGuiContext;
 import io.github.xhthc.knoxquest.core.QuestModel.RenderSnapshot;
+import io.github.xhthc.knoxquest.core.QuestModel.FontFiles;
+import io.github.xhthc.knoxquest.core.QuestModel.ThemeData;
+import io.github.xhthc.knoxquest.core.ClientPrefs;
 import io.github.xhthc.knoxquest.core.LiveProgressStore;
 import io.github.xhthc.knoxquest.runtime.ItemTextureCache;
 import io.github.xhthc.knoxquest.runtime.ModPathResolver;
@@ -23,10 +25,14 @@ import org.lwjglx.opengl.Display;
 import zombie.core.Core;
 import zombie.input.Mouse;
 
-import java.nio.file.DirectoryStream;
+import java.awt.Font;
+import java.io.ByteArrayInputStream;
+import java.nio.file.LinkOption;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -63,9 +69,9 @@ public final class KnoxQuestOverlay {
     private static long boundWindow;
     private static ImGuiContext context;
     private static ImGuiImplGl3 backend;
-    private static ImFont loadedFont;
-    private static String loadedFontName = "ImGui Default (ASCII)";
-    private static boolean cyrillicFontLoaded;
+    record Faces(ImFont heading, ImFont body, ImFont bold, ImFont label, String name) {}
+    private static final short[] RANGES={0x20,0x2f,0x3a,0xff,0x400,0x4ff,0x2010,0x2026,0x2116,0x2116,0};
+    private static final short[] DIGITS={'0','9',0};
     private static double lastTime;
 
     // Chained GLFW callbacks (never leak or replace without forwarding)
@@ -196,7 +202,7 @@ public final class KnoxQuestOverlay {
 
             if (STORE.getSnapshot() == null) reloadData();
             if (!langInitialized) {
-                ATLAS.russian = cyrillicFontLoaded && ViewpointCompat.isRussianLanguageActive();
+                ATLAS.russian = ViewpointCompat.isRussianLanguageActive();
                 try {
                     ATLAS.loadPrefs(Path.of(zombie.ZomboidFileSystem.instance.getCacheDir(),"KnoxQuest","prefs.json"));
                 } catch (Throwable t) { logOnce("HUD preferences", t); }
@@ -305,7 +311,7 @@ public final class KnoxQuestOverlay {
             ImGuiIO io = ImGui.getIO();
             io.setIniFilename(null);
 
-            loadFonts(io, snap);
+            ATLAS.fonts=loadFonts(io.getFonts(),snap.book().root(),snap.book().theme());
 
             backend = new ImGuiImplGl3();
             backend.init("#version 130");
@@ -314,90 +320,77 @@ public final class KnoxQuestOverlay {
             boundWindow = window;
             lastTime = GLFW.glfwGetTime();
             initialized = true;
-            System.out.println("[KnoxQuest] ImGui host initialized (font=" + loadedFontName
-                    + ", cyrillic=" + cyrillicFontLoaded
+            System.out.println("[KnoxQuest] ImGui host initialized (font=" + (ATLAS.fonts.isEmpty()?"ASCII":ATLAS.faces().name())
+                    + ", cyrillic=" + !ATLAS.fonts.isEmpty()
                     + ", viewpoint=" + ViewpointCompat.isViewpointDetected() + ")");
         } finally {
             ImGui.setCurrentContext(prev);
         }
     }
 
-    private static void loadFonts(ImGuiIO io, RenderSnapshot snap) {
-        ImFontAtlas atlas = io.getFonts();
-        atlas.clear();
-        loadedFont = null;
-        cyrillicFontLoaded = false;
-        loadedFontName = "ImGui Default (ASCII)";
-
-        Path ttf = findFontFile(snap);
-        if (ttf != null && Files.isRegularFile(ttf)) {
-            ImFontGlyphRangesBuilder builder = new ImFontGlyphRangesBuilder();
-            ImFontConfig cfg = new ImFontConfig();
-            try {
-                builder.addRanges(atlas.getGlyphRangesDefault());
-                builder.addRanges(atlas.getGlyphRangesCyrillic());
-                // Ensure explicit Cyrillic block + Russian typography punctuation
-                builder.addRanges(new short[]{
-                        (short) 0x0400, (short) 0x04FF,
-                        (short) 0x00AB, (short) 0x00AB,
-                        (short) 0x00BB, (short) 0x00BB,
-                        (short) 0x2014, (short) 0x2014,
-                        (short) 0x2026, (short) 0x2026,
-                        0
-                });
-                short[] ranges = builder.buildRanges();
-                float sizePx = snap != null ? Math.max(12f, Math.min(28f, snap.book().theme().baseSizePx())) : 15f;
-                cfg.setOversampleH(2);
-                cfg.setOversampleV(1);
-                loadedFont = atlas.addFontFromFileTTF(ttf.toAbsolutePath().toString(), sizePx, cfg, ranges);
-                if (loadedFont != null) {
-                    cyrillicFontLoaded = true;
-                    loadedFontName = ttf.getFileName().toString();
-                }
-            } catch (Throwable t) {
-                logOnce("loadFonts:" + ttf.getFileName(), t);
-            } finally {
-                cfg.destroy();
-            }
-        }
-
-        if (loadedFont == null) {
-            atlas.addFontDefault();
-        }
-        atlas.build();
+    private static byte[] readFont(Path dir,String name) {
+        if (!name.matches("[A-Za-z0-9_-]+\\.ttf")) return null;
+        try {
+            Path file=dir.resolve(name);
+            if (!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS) || Files.size(file)>8_388_608) return null;
+            byte[] data=Files.readAllBytes(file);
+            // Reject broken or Latin-only files before passing the bytes to the native rasterizer.
+            Font face=Font.createFont(Font.TRUETYPE_FONT,new ByteArrayInputStream(data));
+            if (face.canDisplayUpTo("KnoxQuest 0123456789 \u0401\u0451«»—…")!=-1) return null;
+            for (int c=0x410;c<=0x44f;c++) if (!face.canDisplay(c)) return null;
+            return data;
+        } catch (Exception | LinkageError e) { logOnce("font: "+name,e); return null; }
     }
 
-    private static Path findFontFile(RenderSnapshot snap) {
-        if (snap == null || snap.book().root() == null) {
-            return null;
-        }
-        if (snap.book().theme() != null && snap.book().theme().fontFile() != null && !snap.book().theme().fontFile().isEmpty()) {
-            Path direct = snap.book().root().resolve(snap.book().theme().fontFile()).normalize();
-            if (direct.startsWith(snap.book().root().resolve("media/fonts").normalize()) && Files.isRegularFile(direct)) {
-                return direct;
+    private static ImFont bake(ImFontAtlas atlas,byte[] data,float size) {
+        var cfg=new ImFontConfig();
+        try {
+            cfg.setOversampleH(3); cfg.setOversampleV(2); cfg.setPixelSnapH(true);
+            ImFont face=atlas.addFontFromMemoryTTF(data,size,cfg,RANGES);
+            if (face==null || face.isNotValidPtr()) throw new IllegalStateException("Invalid font handle");
+            // ImGui has no OpenType tnum switch. Merge only the digits with equal advances.
+            cfg.setMergeMode(true);
+            cfg.setGlyphMinAdvanceX(Math.round(size*.52f)); cfg.setGlyphMaxAdvanceX(Math.round(size*.52f));
+            if (atlas.addFontFromMemoryTTF(data,size,cfg,DIGITS).isNotValidPtr()) throw new IllegalStateException("Invalid digits");
+            return face;
+        } finally { cfg.destroy(); }
+    }
+
+    static Map<String,Faces> loadFonts(ImFontAtlas atlas,Path root,ThemeData theme) {
+        atlas.clear();
+        try {
+            Path dir=root.resolve("media/fonts");
+            var baked=new LinkedHashMap<FontFiles,Faces>();
+            var result=new LinkedHashMap<String,Faces>();
+            for (String preset:ClientPrefs.THEMES) {
+                var files=theme.fonts().get(preset);
+                var faces=baked.computeIfAbsent(files,f -> {
+                    byte[] bold=readFont(dir,f.bold());
+                    if (bold==null) return null;
+                    byte[] body=readFont(dir,f.body());
+                    if (body==null || Arrays.equals(body,bold)) return null;
+                    byte[] heading=f.heading().equals(f.bold())?bold:readFont(dir,f.heading());
+                    return new Faces(bake(atlas,heading==null?bold:heading,theme.titleSizePx()),
+                            bake(atlas,body,theme.baseSizePx()),bake(atlas,bold,theme.baseSizePx()),
+                            bake(atlas,body,theme.labelSizePx()),f.body());
+                });
+                if (faces!=null) result.put(preset,faces);
             }
-        }
-        Path fontsDir = snap.book().root().resolve("media").resolve("fonts");
-        if (!Files.isDirectory(fontsDir)) {
-            return null;
-        }
-        Path fallback = null;
-        try (DirectoryStream<Path> ds = Files.newDirectoryStream(fontsDir, "*.ttf")) {
-            for (Path p : ds) {
-                if (!Files.isRegularFile(p)) {
-                    continue;
-                }
-                String lower = p.getFileName().toString().toLowerCase();
-                if (lower.contains("inter") && lower.contains("regular")) {
-                    return p;
-                }
-                if (fallback == null) {
-                    fallback = p;
+            if (result.isEmpty()) {
+                byte[] legacy=readFont(dir,"Inter-Regular.ttf");
+                if (legacy!=null) {
+                    ImFont body=bake(atlas,legacy,theme.baseSizePx());
+                    result.put(ClientPrefs.THEMES.getFirst(),new Faces(bake(atlas,legacy,theme.titleSizePx()),body,body,
+                            bake(atlas,legacy,theme.labelSizePx()),"Inter-Regular.ttf"));
                 }
             }
-        } catch (Throwable ignored) {
-        }
-        return fallback;
+            if (!result.isEmpty() && atlas.build()) {
+                for (String name:ClientPrefs.THEMES) result.putIfAbsent(name,result.firstEntry().getValue());
+                return Map.copyOf(result);
+            }
+        } catch (RuntimeException | LinkageError e) { logOnce("font atlas",e); }
+        atlas.clear(); atlas.addFontDefault(); atlas.build();
+        return Map.of();
     }
 
     private static void installChainedCallbacks(long window) {
@@ -453,18 +446,9 @@ public final class KnoxQuestOverlay {
             float scrollY = feedInput(window,interactive);
 
             ImGui.newFrame();
-            if (loadedFont != null) {
-                ImGui.pushFont(loadedFont);
-            }
-            try {
-                var frame = STORE.getSnapshot();
-                if (interactive) ATLAS.draw(frame, scrollY, showDiagnostics, loadedFontName, lastFrameMs, lastFboBefore, lastFboAfter);
-                ATLAS.overlay(frame, interactive);
-            } finally {
-                if (loadedFont != null) {
-                    ImGui.popFont();
-                }
-            }
+            var frame = STORE.getSnapshot();
+            if (interactive) ATLAS.draw(frame, scrollY, showDiagnostics, lastFrameMs, lastFboBefore, lastFboAfter);
+            ATLAS.overlay(frame, interactive);
 
             ImGui.render();
             imgui.ImDrawData drawData = ImGui.getDrawData();

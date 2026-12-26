@@ -2,7 +2,14 @@
 
 All notable changes to **KnoxQuest** are documented in this file.
 
-## [Unreleased] - Phase 4 / 2026-12-27
+## [Unreleased] - Phase 4.5 / 2026-12-27
+
+- [OFFLINE-VERIFIED] The book opens in Knox Native by default. Choose FTB Tactile, Field Manual or Tactical Slate in Settings. [ADR-011](docs/DECISIONS.md) explains how existing preferences migrate.
+- [OFFLINE-VERIFIED] Added condensed headings, two body weights, fixed-width digits and a missing-font warning. See the [font and license list](mod/42/media/fonts/README.md).
+- [OFFLINE-VERIFIED] Added a status legend and keyboard hints. Quest windows show prerequisites and follow-up quests side by side. Selected rewards use a check and a square outline. Teams, timers, search, the guide and the pinned HUD use the same type and spacing.
+- [UNVERIFIED] In-game SP and dedicated multiplayer acceptance are pending.
+
+## Phase 4 / 2026-12-27
 
 - [OFFLINE-VERIFIED] Added Teams to the book. Create a team, invite players by name or safehouse, choose a color and select a personal title. The server shares task progress and stages. Personal rewards pay each player once. A shared reward goes to the first claimant.
 - [OFFLINE-VERIFIED] Added server timers for repeatable quests and replacement items. The book displays the remaining time. [Pack format](docs/PACK_FORMAT.md) explains reset timing and which progress stays with a team when someone leaves.

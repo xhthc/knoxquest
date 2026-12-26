@@ -1,11 +1,15 @@
-# UI Fonts (`mod/42/media/fonts/`)
+# Book fonts
 
-Place an **OFL-1.1** (or Apache-2.0) TrueType font with full Latin + Cyrillic glyph coverage (`U+0020..U+00FF`, `U+0400..U+04FF`) here for local testing and release packaging.
+Place the unmodified static TTFs and the full SIL OFL 1.1 texts together in `42/media/fonts/`. Use these upstream filenames. Keep binaries out of git and the JAR.
 
-## Rules
+| Preset | Heading | Body and emphasis | License copies |
+| --- | --- | --- | --- |
+| `knox_native`, `tactical_slate` | `PT_Sans-Narrow-Web-Bold.ttf` | `IBMPlexSans-Regular.ttf`, `IBMPlexSans-SemiBold.ttf` | `ptsansnarrow-OFL.txt`, `ibmplexsans-OFL.txt` |
+| `ftb_tactile` | Fira Sans Bold | `FiraSans-Regular.ttf`, `FiraSans-Bold.ttf` | `firasans-OFL.txt` |
+| `field_manual` | `PT_Serif-Web-Bold.ttf` | `PT_Sans-Web-Regular.ttf`, `PT_Sans-Web-Bold.ttf` | `ptserif-OFL.txt`, `ptsans-OFL.txt` |
 
-- **NEVER** commit proprietary game fonts or unverified font binaries (`*.ttf` and `*.otf` are gitignored by default).
-- **Selected primary font (`ADR-004`):** **Inter** (SIL OFL-1.1, e.g. `Inter-Regular.ttf` placed here or renamed to `ui-regular.ttf`) — crisp Latin + Cyrillic (`U+0400..U+04FF`, `ё/Ё`, `«»—…`) legibility at 13–20 px.
-- **Optional alternative:** **Noto Sans** (SIL OFL-1.1) — broad Cyrillic + symbol coverage.
-- Download only from official upstream GitHub/Google Fonts releases with verified `OFL.txt`, and include `OFL.txt` when packaging releases.
-- Client ImGui font atlas configuration must build glyph ranges using `ImFontGlyphRangesBuilder` (`getGlyphRangesDefault()` + `getGlyphRangesCyrillic()`).
+The first row covers the default book. Install all eight files for all four looks. When packaging from the local Design Lab, check each file against `build/design_lab/fonts/sources.txt` before copying. Upstream sources and credits are in `THIRD_PARTY_NOTICES.md`.
+
+`theme.json` takes filenames relative to this directory. Use letters, digits, hyphens and underscores before `.ttf`. Restart after changing the files, sizes or font assignments. Switching installed presets takes effect in the open book.
+
+The client uses the bold body face for missing headings, then falls back to another complete pair if necessary. Keep `Inter-Regular.ttf` and its `OFL.txt` for older installations. Without a usable pair or Inter, the book shows an English warning and uses ImGui's built-in font. The saved language survives the fallback.

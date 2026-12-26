@@ -6,10 +6,10 @@ import java.util.*;
 
 /** Render-thread settings. The HUD position is a fraction of the free viewport. */
 public final class ClientPrefs {
-    public static final List<String> THEMES=List.of("ftb_classic","knox_atlas","blueprint");
+    public static final List<String> THEMES=List.of("knox_native","ftb_tactile","field_manual","tactical_slate");
     public static final List<Float> SCALES=List.of(.85f,1f,1.15f,1.25f);
     public static final List<String> LABELS=List.of("auto","always","hover"), EDGES=List.of("bezier","orthogonal","straight");
-    public String themePreset=THEMES.getFirst(), showLabelsMode="auto", edgeStyle="bezier", lang="EN";
+    public String themePreset=THEMES.getFirst(), showLabelsMode="auto", edgeStyle="orthogonal", lang="EN";
     public float uiScale=1, x=.98f, y=.23f;
     public boolean sidebarPinned=true, reducedMotion, pinnedHudVisible=true;
     public int autoPinLimit=5;
@@ -26,9 +26,15 @@ public final class ClientPrefs {
             p.pinnedHudVisible=(boolean)m.getOrDefault("pinnedHudVisible",m.getOrDefault("enabled",true));
             p.sidebarPinned=(boolean)m.getOrDefault("sidebarPinned",true);
             p.reducedMotion=(boolean)m.getOrDefault("reducedMotion",defaults.reducedMotion);
-            p.themePreset=(String)m.getOrDefault("themePreset",p.themePreset);
+            String saved=(String)m.getOrDefault("themePreset",p.themePreset);
+            p.themePreset=switch(saved) {
+                case "blueprint" -> "tactical_slate";
+                case "ftb_classic", "knox_atlas" -> "knox_native";
+                default -> THEMES.contains(saved)?saved:p.themePreset;
+            };
             p.showLabelsMode=(String)m.getOrDefault("showLabelsMode",p.showLabelsMode);
-            p.edgeStyle=(String)m.getOrDefault("edgeStyle",defaults.edgeStyle);
+            p.edgeStyle=(String)m.getOrDefault("edgeStyle",p.themePreset.equals("ftb_tactile")?"bezier":defaults.edgeStyle);
+            if (saved.equals("ftb_classic") && p.edgeStyle.equals("bezier")) p.edgeStyle=defaults.edgeStyle;
             p.lang=(String)m.getOrDefault("lang",defaults.lang);
             p.uiScale=((Number)m.getOrDefault("uiScale",1)).floatValue();
             Number limit=(Number)m.getOrDefault("autoPinLimit",5);

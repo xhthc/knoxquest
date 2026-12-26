@@ -23,9 +23,10 @@ public final class QuestModel {
     }
     public static int withAlpha(int color, int alpha) { return (color & 0xffffff) | (alpha << 24); }
 
-    public record ThemeData(Map<String,Integer> palette, String fontFile, float baseSizePx, float titleSizePx,
+    public record FontFiles(String heading, String body, String bold) {}
+    public record ThemeData(Map<String,Integer> palette, Map<String,FontFiles> fonts, float baseSizePx, float titleSizePx,
             float labelSizePx, String defaultShape, float baseNodeSizePx, float borderThicknessPx, float edgeThicknessPx,
-            String edgeStyle, boolean reducedMotionDefault, float hoverScale, float pulseHz, Map<String,Map<String,Integer>> presets) {
+            String edgeStyle, boolean reducedMotionDefault, float hoverScale, Map<String,Map<String,Integer>> presets) {
         public int color(String key) { return palette.getOrDefault(key, 0xff808080); }
     }
     public record Pack(String id, String nameKey, String author, String version, int priority, List<String> requiresMods) {}

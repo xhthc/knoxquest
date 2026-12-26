@@ -17,6 +17,9 @@
 
 ## Font Assets (SIL OFL-1.1 — Local Placement / Release Packaging)
 
-- **Primary UI Font: Inter (SIL OFL-1.1)** — full Latin + Cyrillic (`U+0400..U+04FF`) UI font (see `ADR-004` in `docs/DECISIONS.md` and `mod/42/media/fonts/README.md`).
-- **Optional Alternative: Noto Sans (SIL OFL-1.1)** — drop-in Cyrillic alternative if preferred by pack/server owners.
-- Unverified font binaries are NEVER committed to git (`*.ttf` / `*.otf` are gitignored). When an official OFL-1.1 release font is bundled in release archives, its full `OFL.txt` license text is shipped alongside it.
+The client loads local fonts under [ADR-011](docs/DECISIONS.md). Ship each family's complete license and copyright notice beside the unmodified TTF files. The [installation table](mod/42/media/fonts/README.md) gives the filenames. No fonts are tracked in this repository.
+
+- [IBM Plex Sans](https://github.com/IBM/plex/tree/master/packages/plex-sans/fonts/complete/ttf), Regular and SemiBold. Copyright 2017 IBM Corp. Reserved name: Plex. Use the upstream `license.txt`.
+- [PT Sans Narrow](https://github.com/google/fonts/tree/main/ofl/ptsansnarrow), [PT Sans](https://github.com/google/fonts/tree/main/ofl/ptsans) and [PT Serif](https://github.com/google/fonts/tree/main/ofl/ptserif). Copyright 2010 ParaType Ltd. Retain the reserved names listed in each `OFL.txt`.
+- [Fira Sans](https://github.com/google/fonts/tree/main/ofl/firasans), Regular and Bold. Copyright 2012–2015 The Mozilla Foundation and Telefonica S.A. Include `OFL.txt`.
+- [Inter](https://github.com/rsms/inter), Regular. Keep the original `OFL.txt` with the legacy fallback.

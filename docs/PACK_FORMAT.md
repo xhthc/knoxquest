@@ -40,7 +40,7 @@ See [manifest](../schemas/pack.schema.json), [groups](../schemas/chapter_group.s
 
 ## Phase 2.6 extensions [OFFLINE-VERIFIED]
 
-- `Red kit` demonstrates `**bold**`, `{#F6C868}colored text{}`, a newline and `[[quest:ex_welcome|Last broadcast]]` in the localized `descKey` value. Use a quest ID from the same pack. Hidden targets cannot be opened.
+- `Red kit` demonstrates `**bold**`, `{#F6C868}colored text{}`, a newline and `[[quest:ex_welcome|Last broadcast]]` in the localized `descKey` value. [OFFLINE-VERIFIED] Phase 4.5 draws colored spans in the preset accent for contrast. Do not encode different meanings with different hex values. Use a quest ID from the same pack. Hidden targets cannot be opened.
 - An `optional: true` task can include `bonusRewards` with the same format as `rewards`. Keep reward IDs unique throughout the quest. Required steps alone suffice. A later bonus can become claimable without reopening earlier payouts.
 - `schedule` defaults to `none`; `daily`, `weekly` or positive `cooldownSeconds` imply `repeatable`. The radio quest in `roads.json` displays a daily schedule and 86,400 seconds. No penalties apply.
 - `hideUntilUnlocked` on a chapter waits for any local quest to unlock. In a zone, `unlockQuestId` names a quest in the same pack. By default the zone and local nodes whose centers lie inside it stay hidden until that quest completes. Set `hideUntilUnlocked: false` to keep the zone visible. Put the unlocking quest outside the hidden region. Mixed automatic coordinates and explicit zones produce a reload warning; review placement before publishing.
