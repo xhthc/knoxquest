@@ -1,6 +1,6 @@
 # KnoxQuest Project Status
 
-**Current Phase:** Phase 4 teams, profiles and timers [OFFLINE-VERIFIED].
+**Current Phase:** Phase 4 teams, profiles and timers installed on PC #1 [OFFLINE-VERIFIED].
 **Next Milestone:** SP acceptance, then a dedicated MP test with two clients [UNVERIFIED].
 
 > **Evidence Tags:** `[LIVE-VERIFIED]` (in-game PZ 42.23.0 + logs), `[TESTER-CLAIM]` (tester report awaiting log repro), `[OFFLINE-VERIFIED]` (`javap`/unit tests/offline `PatchEngine.applyPatches`), `[UNVERIFIED]` (untested runtime behavior).
@@ -13,6 +13,7 @@
 - [OFFLINE-VERIFIED] Two Java 21 builds produced the same 140,747-byte JAR, SHA-256 `101bc97088daa642e5ec7ba702ac617f65e220ce3af60421d803939eb811395c`. It contains 56 classes and the manifest, zero JSON and no study classes. All 31 core groups and four exact ASM targets passed. `Display.update()V` stays untouched. Byte Buddy still emits a `sun.misc.Unsafe` deprecation warning on JDK 25.
 - [OFFLINE-VERIFIED] Real Kahlua with simulated game objects covers team changes, independent and shared payouts, failed grants after delivery, title selection, safehouse invites, daily and weekly deadlines, replacement items, incomplete saves, clock rollback and tracker filters. Removing the emergency cooldown check in a temporary copy failed the replay test. Nine engine Lua files and the harness passed ASCII, bare `next` and `OnPlayerUpdate` checks. EN/RU: 234 keys each. Five Python tests passed. The validator reported zero errors. OpenCode 2.6.7 loaded the three scoped profiles and the read-only reviewer.
 - [OFFLINE-VERIFIED] Native Arc B580 captures in `build/phase4/` exercised the current book at 1366x768 with test icons, Inter, injected presses and mock replies. Checked preview gating, Cyrillic input, team controls, titles, emergency claims and timers. Separate `build/design_lab/` studies rendered eight 1920x1080 views with 25 vanilla icons and two 3840x2160 comparison sheets. Keep the current style pending the owner's selection.
+- [OFFLINE-VERIFIED] Independent read-only review approved the fixes for split progress, claim history, passive repeats and direct dependencies. Installed `c6d0c18` on PC #1. Three deployment process checks and a post-install check found no running game. `Zomboid/backups/knoxquest-phase4-20261227-010058/` contains all 33 previous files and approvals. The installed JAR and approved entry both matched the Phase 3.3 SHA before replacement. Only `mods[256].jar_hash` changed. All 32 release files match; Inter and OFL match the backup. The installed example passed validation, all 31 core groups passed against the installation and the Kahlua suite passed on a copy of it. No content mod was enabled.
 - [UNVERIFIED] Use a disposable SP world, then a dedicated server and two clients. Test save/reload, simultaneous claims, changes of team, SafeHouse, clock changes, replacement item overflow, compost transfers, UI focus and other mods. Do not enable additional packs until their item providers and restricted objectives have been checked. A grant interrupted by an engine exception can require manual recovery.
 
 ## Phase 3 history
