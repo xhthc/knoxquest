@@ -1,0 +1,24 @@
+{
+  "id": "aid",
+  "titleKey": "IGUI_KnoxQuest_Example_Aid",
+  "entries": [
+    {
+      "type": "ITEM",
+      "item": "Base.Bandage",
+      "count": 3,
+      "weight": 1
+    },
+    {
+      "type": "ITEM",
+      "item": "Base.Disinfectant",
+      "count": 1,
+      "weight": 1
+    },
+    {
+      "type": "ITEM",
+      "item": "Base.Pills",
+      "count": 1,
+      "weight": 1
+    }
+  ]
+}

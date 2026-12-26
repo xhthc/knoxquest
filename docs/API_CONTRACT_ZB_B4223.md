@@ -126,3 +126,27 @@ Verified via `javap -p -c` on `viewpoint.platform.ImGuiFrame`, `viewpoint.platfo
   - `Fishing/FishingRod.lua`, `FishingUtils.lua` (**UNVERIFIED (runtime):** exact fish-caught server event hook in B42.23.0; verify in Phase 2).
 - **Vehicles / Driving:** Java `zombie.vehicles.BaseVehicle`: `enter(int, IsoGameCharacter)`, `exit(IsoGameCharacter)`, `getDriver()`, `getCurrentSpeedKmHour()`, `getScriptName()`; Lua event `OnEnterVehicle`.
 - **Multiplayer Transport:** Lua events `OnClientCommand`, `OnServerCommand` (verified in `LuaEventManager`).
+
+## 5. Phase 2 client-only MP cursor decision
+
+### Vanilla caller audit [OFFLINE-VERIFIED]
+
+Input: `<PZ_INSTALL_DIR>/projectzomboid.jar`, B42.23.0, SHA-256 `88987df1947615122ef2e565f16ea61ad8c090e32107efed7511416ca45e436f`. Used JDK 25.0.5.1 `jar` and `javap -p -s -c -v`. The install-local ZombieBuddy 2.3.4 hash matches section 1.
+
+- Scanned 23,708 class files for `isModalVisible`. Four contained the symbol: `zombie.ui.UIManager`, `UIElementInterface`, `UIElement` and `AtomUI`. No `invokestatic zombie/ui/UIManager.isModalVisible:()Z` caller appeared in vanilla bytecode.
+- `UIManager.isModalVisible()Z` enumerates `getUI()` at offsets 3 and 12. Offset 24 calls `UIElementInterface.isModalVisible()Z` via `invokeinterface`. Returns at 33 and 41. `UIElement` calls the instance method at offset 47 via `invokevirtual`. The interface and `AtomUI` declare instance methods. The patch targets only the static manager query.
+- The only match in the vanilla Lua tree is `client/OptionScreens/MainScreen.lua:1612`. `MainScreen:onKeyRelease` exits when `self.inGame` at 1610 and filters Escape/Return at 1611. No direct in-game pause, HUD visibility or control path appeared in these callers. This audit cannot rule out reflection or other mods.
+
+### Decision and safeguards [OFFLINE-VERIFIED]
+
+Phase 1 identified Viewpoint's capture predicate as `!FP.cursorMode && !player.isDead() && !UIManager.isModalVisible() && !View.cursorHeld`. The Lua anchor remains available where client scripts run. `Patch_ModalVisible` supplies the missing signal for MP clients, including servers that omit the client Lua. Its exit advice preserves a true result and changes false only when the book is open, `GameClient.client:Z` is set, `IsoPlayer.getInstance()Lzombie/characters/IsoPlayer;` returns a player and Viewpoint is detected. Any exception preserves the original result. No UI collection writes or GLFW cursor mode changes. The SP path keeps the original query. The closed HUD issues foreground draw commands without ImGui windows or mouse polling.
+
+The fourth `OfflineWeaveSmokeTest` ASM assertion requires `zombie/ui/UIManager.isModalVisible()Z` to invoke `KnoxQuestOverlay.needsModalCursor()Z`. The other three assertions still target `Display.update(Z)V`, `Mouse.update()V` and `KeyboardState.isKeyDown(I)Z`; `Display.update()V` stays untouched.
+
+### Runtime checks [UNVERIFIED]
+
+Test F9 and Esc in SP and MP with and without the Lua bridge. Check cursor release, camera recapture, hotbar input, menu keys, other modal dialogs and FrameGen ordering. No live evidence of MP capture, HUD coexistence, pause behavior or GPU cost was collected for Phase 2.
+
+### Pack and HUD bindings [OFFLINE-VERIFIED]
+
+`ZomboidFileSystem.getModIDs()Ljava/util/List;` returns the active list (`getfield mods` at offset 1). The client takes a copy at open/reload and compares exact IDs. `getCacheDir()Ljava/lang/String;` supplies the client preference root. `Texture.isReady()Z` and a positive ID gate icon caching. A failed lookup can retry after 750 ms. `Item.getDisplayName()Ljava/lang/String;` supplies tooltips for resolved items.

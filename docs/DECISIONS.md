@@ -53,3 +53,7 @@ All major architectural choices are recorded here. Do not silently reverse an AD
 ## ADR-007: Pack registry and preview [OFFLINE-VERIFIED]
 
 Phase 2 reads every eligible `media/data/packs/*/pack.json`. Priority controls order only. Unique IDs prevent collisions in progress and camera memory. Dependencies and links target quests within one pack. `SnapshotStore` implements `ProgressStore` for local preview and publishes immutable snapshots on the RenderThread. Phase 3 adds trackers; Phase 4 owns server validation and grants [UNVERIFIED].
+
+## ADR-008: MP modal signal [OFFLINE-VERIFIED]
+
+Extend ADR-006 with a gated `UIManager.isModalVisible()Z` exit patch. The vanilla caller audit and exact ASM check are recorded in [the API contract](API_CONTRACT_ZB_B4223.md#5-phase-2-client-only-mp-cursor-decision). Keep the Lua popup anchor. SP, closed overlays, clients without Viewpoint and sessions without a player preserve the vanilla result. Cursor recapture in live MP remains [UNVERIFIED].

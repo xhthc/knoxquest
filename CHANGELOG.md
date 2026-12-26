@@ -2,6 +2,13 @@
 
 All notable changes to **KnoxQuest** are documented in this file.
 
+## [Unreleased] - Phase 2 / 2026-12-26
+
+- [OFFLINE-VERIFIED] Moved the vanilla sample to `media/data/packs/example_pack/`. Added manifests, active mod requirements, optional objectives, weighted reward tables, cross-chapter references, automatic DAG placement and a local progress preview. See `docs/PACK_FORMAT.md` for breaking JSON changes.
+- [OFFLINE-VERIFIED] Added the fullscreen Knox Field Atlas, ten node shapes, tinted zones, dependency highlighting, fuzzy search, filters, chapter cameras, task cards, choice slots and Claim All. The bilingual example contains 22 quests in five chapters.
+- [OFFLINE-VERIFIED] Added a click-through pinned HUD, external HUD preferences, completion banners and a guarded Viewpoint MP cursor signal. Native ImGui draw data and four ZombieBuddy patch descriptors were checked offline.
+- [UNVERIFIED] Live cursor behavior, GPU frame time and game textures require in-game checks. Gameplay trackers and server payouts are outside this preview.
+
 ## [0.1.0-alpha] - 2026-12-25
 
 ### Phase 0.5 — Repository Finalization & Multi-Agent Parity

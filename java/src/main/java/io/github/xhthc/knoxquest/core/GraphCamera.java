@@ -1,10 +1,10 @@
 package io.github.xhthc.knoxquest.core;
 
 /**
- * Pure 2D graph camera supporting smooth pan, zoom-to-cursor (0.3x..3.0x), and frustum culling.
+ * Pure 2D graph camera supporting smooth pan, zoom-to-cursor and frustum culling.
  */
 public final class GraphCamera {
-    public static final float MIN_ZOOM = 0.3f;
+    public static final float MIN_ZOOM = 0.005f;
     public static final float MAX_ZOOM = 3.0f;
     public static final float WORLD_UNIT_PX = 108.0f;
 

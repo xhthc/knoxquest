@@ -25,6 +25,12 @@ Edit [theme.json](../mod/42/media/data/theme.json) and press Ctrl+R. The `palett
 - Use Inter Regular (OFL), 16 px body, 21 px heading and 14 px labels. Load Latin and Cyrillic. Font changes take effect after restart. Each button has a fill, hairline outline, hover lift and press offset. Task wells measure 38 px; rewards use 48 px tiles.
 - F9 toggles the book. Drag or use WASD/arrows to pan. Wheel zoom anchors at the cursor. Home or double-click fits a chapter. Ctrl+F opens search; Enter jumps to the first visible result. Esc dismisses the active panel first. Help toggles reduced motion. Ctrl+Shift+D gates diagnostics and simulated completion.
 
+## Pinned quests and notifications [OFFLINE-VERIFIED]
+
+Pin from the dossier, enable HUD, then open `?` and choose **Drag pinned quests**. Drag and release to save the position. Esc cancels. `<cache>/KnoxQuest/prefs.json` stores normalized position and visibility. Quest pins, preview progress and camera memory last for this client session. Closed-book rendering uses the foreground draw list only. An empty pin list hides the HUD. Completion banners fade after 3.6 seconds and yield to search and HUD positioning.
+
+On large chapters Fit can zoom below 30%. Nodes with a radius below 12 px reduce to state-colored points; zoom in to restore the full outlines and badges.
+
 ## Live acceptance [UNVERIFIED]
 
 Check atlas UVs, cursor capture, hotbar occlusion, HiDPI text and frame times on Arc B580 and GTX 1060 with Viewpoint. Offline ImGui draw data does not measure in-game frame ordering or GPU cost.

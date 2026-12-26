@@ -4,6 +4,8 @@ import imgui.*;
 import imgui.flag.*;
 import io.github.xhthc.knoxquest.core.*;
 import io.github.xhthc.knoxquest.runtime.ItemTextureCache;
+import java.nio.file.Path;
+import java.io.IOException;
 import java.util.*;
 import static io.github.xhthc.knoxquest.core.QuestModel.*;
 import static io.github.xhthc.knoxquest.core.QuestModel.QuestState.*;
@@ -25,7 +27,10 @@ final class FieldAtlas {
     private String selected, jump, focus, hint;
     private Camera goal;
     private Set<String> chain = Set.of(), matches = Set.of();
-    private boolean rail = true, help, dev, reduced, blocked, click, hud = true;
+    private boolean rail = true, help, dev, reduced, blocked, click, editHud, moving;
+    private HudPrefs prefs=HudPrefs.DEFAULT;
+    private Path prefsFile;
+    private float dragX,dragY;
     boolean russian, dragging, searching, fit;
     private int searchOffset, drawn;
     private float drawer, scroll, scrollLimit, railScroll, railLimit, dim, bump, wheel;
@@ -39,13 +44,14 @@ final class FieldAtlas {
     }
 
     boolean escape() {
-        if (searching) closeSearch();
+        if (editHud) editHud=false;
+        else if (searching) closeSearch();
         else if (help) help = false;
         else if (selected != null) selected = null;
         else return false;
         return true;
     }
-    void find() { searching = true; help = false; searchOffset = 0; store.search(Filter.ALL, ""); }
+    void find() { searching = true; editHud = help = false; searchOffset = 0; store.search(Filter.ALL, ""); }
     private void closeSearch() { searching = false; store.search(store.getSnapshot().filter(), ""); }
     void type(int cp) {
         if (!searching || Character.isISOControl(cp)) return;
@@ -130,7 +136,7 @@ final class FieldAtlas {
             d = ImGui.getWindowDrawList(); font = ImGui.getFont();
             d.pushClipRect(0,0,w,h,false);
             d.addRectFilled(0,0,w,h,bg | 0xff000000);
-            hint = null; blocked = (searching || help) && my >= TOP;
+            hint = null; blocked = (searching || help || editHud) && my >= TOP;
             if (chapter != null) graph();
             else text(30,TOP+30,sub,ui("Empty"));
             if (left > 0) sidebar();
@@ -214,7 +220,9 @@ final class FieldAtlas {
         if (button(x-=39,8,33,30,"?",help,true)) { help = !help; if (searching) closeSearch(); }
         if (button(x-=68,8,62,30,"Ctrl+R",false,true)) KnoxQuestOverlay.reloadData();
         if (button(x-=45,8,39,30,russian ? "RU":"EN",false,true)) russian = !russian;
-        if (button(x-=56,8,50,30,"HUD",hud,true)) hud = !hud;
+        if (button(x-=56,8,50,30,"HUD",prefs.enabled(),true)) {
+            prefs = new HudPrefs(prefs.x(),prefs.y(),!prefs.enabled()); editHud=false; savePrefs();
+        }
         x -= 9;
         if (w >= 1120) {
             for (Filter f : List.of(Filter.OPTIONAL,Filter.ACTIVE,Filter.READY,Filter.ALL)) {
@@ -315,11 +323,73 @@ final class FieldAtlas {
     }
     private void helpBox() {
         float x=w-390, y=TOP+10;
-        box(x,y,378,205,panel,rim,9);
+        box(x,y,378,244,panel,rim,9);
         text(x+16,y+14,brass,"KNOX  /  FIELD ATLAS");
         d.addText(font,15,x+16,y+44,ink,ui("Help"),343);
         if (button(x+16,y+161,346,30,ui("Motion"),reduced,true)) reduced=!reduced;
-        if (pressed(my>TOP && !hit(x,y,378,205))) help=false;
+        if (button(x+16,y+199,346,30,ui("MoveHUD"),false,prefs.enabled() && !s.pinnedQuestIds().isEmpty())) {
+            help=false; editHud=true;
+        }
+        if (pressed(my>TOP && !hit(x,y,378,244))) help=false;
+    }
+
+    void loadPrefs(Path file) { prefsFile=file; prefs=HudPrefs.load(file); }
+    private void savePrefs() {
+        try { if (prefsFile!=null) prefs.save(prefsFile); }
+        catch (IOException | RuntimeException ex) { System.err.println("[KnoxQuest] Cannot save HUD settings: "+ex); }
+    }
+    boolean hasOverlay(RenderSnapshot snap) {
+        if (snap==null) return false;
+        if (prefs.enabled() && !snap.pinnedQuestIds().isEmpty()) return true;
+        return !snap.toasts().isEmpty() && System.nanoTime()-snap.toasts().getLast().started()<3_600_000_000L;
+    }
+    void overlay(RenderSnapshot snap, boolean interactive) {
+        if (!hasOverlay(snap)) return;
+        if (s!=snap) update(snap);
+        d=ImGui.getForegroundDrawList(); font=ImGui.getFont();
+        w=ImGui.getIO().getDisplaySizeX(); h=ImGui.getIO().getDisplaySizeY();
+        if (!interactive) { editHud=moving=false; }
+        if (prefs.enabled() && !s.pinnedQuestIds().isEmpty() && (!interactive || editHud)) pinnedHud(interactive);
+        if (interactive && (searching || editHud)) return;
+        long now=System.nanoTime(); float y=interactive ? TOP+10 : 24;
+        for (var t:s.toasts()) {
+            float age=(now-t.started())/1e9f;
+            if (age>=3.6f) continue;
+            var q=book.quests().get(t.questId());
+            if (q==null) continue;
+            float fade=reduced ? 1:clamp(min(age/.18f,(3.6f-age)/.4f),0,1);
+            int a=round(255*fade); float x=w/2-172, top=y-(1-fade)*20;
+            boolean ready=t.ready() && s.state(q.id())==COMPLETE_UNCLAIMED;
+            int tint=withAlpha(ready ? brass:green,a);
+            box(x,top,344,56,withAlpha(panel,a),tint,8);
+            icon(q.icon(),x+29,top+28,31,a); small(x+55,top+9,tint,ui(ready?"COMPLETE_UNCLAIMED":"Completed"));
+            text(x+55,top+28,withAlpha(ink,a),shorten(tr(q.titleKey()),275)); y+=63;
+        }
+    }
+    private void pinnedHud(boolean editing) {
+        int rows=min(s.pinnedQuestIds().size(),max(1,(int)((h-112)/42)));
+        float width=276,height=36+rows*42, maxX=max(1,w-width-16),maxY=max(1,h-height-TOP-16);
+        float x=8+prefs.x()*maxX,y=TOP+8+prefs.y()*maxY;
+        if (editing) {
+            d.addRectFilled(0,TOP,w,h,withAlpha(bg,170));
+            if (pressed(hit(x,y,width,height))) { moving=true; dragX=mx-x; dragY=my-y; }
+            if (moving) {
+                x=clamp(mx-dragX,8,maxX+8); y=clamp(my-dragY,TOP+8,maxY+TOP+8);
+                if (!ImGui.isMouseDown(0)) {
+                    prefs=new HudPrefs((x-8)/maxX,(y-TOP-8)/maxY,true); savePrefs(); moving=editHud=false;
+                }
+            } else if (pressed(my>=TOP)) editHud=false;
+        }
+        box(x,y,width,height,withAlpha(panel,232),editing ? brass:rim,8);
+        small(x+14,y+10,brass,ui(editing?"MoveHUD":"Pinned")+"   /   "+s.pinnedQuestIds().size());
+        for (int i=0;i<rows;i++) {
+            var q=book.quests().get(s.pinnedQuestIds().get(i));
+            float top=y+32+i*42;
+            icon(q.icon(),x+26,top+17,24,255);
+            text(x+49,top+3,ink,shorten(tr(q.titleKey()),161));
+            int tint=stateColor(s.state(q.id())); float fraction=s.fraction(q);
+            small(x+221,top+4,tint,round(fraction*100)+"%"); bar(x+49,top+26,211,fraction,tint);
+        }
     }
     private void tooltip(String value) {
         float height=font.calcTextSizeAY(15,Float.MAX_VALUE,278,value)+22;
@@ -417,6 +487,7 @@ final class FieldAtlas {
         for (int i=12;i>0;i--) d.addCircleFilled(cx,cy,range*i/12,withAlpha(color("canvas_center"),46),44);
         if (chapter.bgTint()!=0) d.addRectFilled(left,TOP,right,h,withAlpha(chapter.bgTint(),15));
         float step=GraphCamera.WORLD_UNIT_PX*camera.getZoom()/2;
+        while (step<14) step*=4;
         int minor=withAlpha(color("canvas_grid"),(int)(63*clamp((camera.getZoom()-.3f)*2,0,1)));
         int major=withAlpha(color("canvas_grid"),104);
         for (int axis=0;axis<2;axis++) {
@@ -436,19 +507,21 @@ final class FieldAtlas {
         String from=a.quest().id(), to=b.quest().id();
         if (!s.visible().contains(from) || !s.visible().contains(to)) return;
         float dx=u-x,dy=v-y,len=(float)hypot(dx,dy);
-        if (len < radius(a)+radius(b)+8) return;
+        float detail=clamp(camera.getZoom()*2,.15f,1);
+        if (len < radius(a)+radius(b)+8*detail) return;
         boolean hot=focus!=null && chain.contains(from) && chain.contains(to);
         int col=s.state(from).done() ? color("edge_completed") : s.state(to)==LOCKED ? color("edge_locked") : color("edge_unlocked");
         col=hot ? (s.state(from).done()?green:brass) : withAlpha(col,(int)(224-165*dim));
-        float thick=theme.edgeThicknessPx()+(hot ? 1:0);
+        float thick=max(1,theme.edgeThicknessPx()*detail)+(hot ? 1:0);
         boolean straight=theme.edgeStyle().equals("straight") || abs(dx)<radius(a)+radius(b)+25;
         float ax=straight ? dx/len : signum(dx), ay=straight ? dy/len : 0;
-        x+=ax*(radius(a)+4); y+=ay*(radius(a)+4); u-=ax*(radius(b)+6); v-=ay*(radius(b)+6);
+        x+=ax*(radius(a)+4*detail); y+=ay*(radius(a)+4*detail); u-=ax*(radius(b)+6*detail); v-=ay*(radius(b)+6*detail);
         float mid=(x+u)/2;
         if (straight) d.addLine(x,y,u,v,col,thick);
         else if (theme.edgeStyle().equals("orthogonal")) {
             d.addLine(x,y,mid,y,col,thick); d.addLine(mid,y,mid,v,col,thick); d.addLine(mid,v,u,v,col,thick);
         } else d.addBezierCubic(x,y,mid,y,mid,v,u,v,col,thick,20);
+        ax*=detail; ay*=detail;
         float bx=u-ax*9,by=v-ay*9;
         d.addTriangleFilled(u,v,bx-ay*5,by+ax*5,bx+ay*5,by-ax*5,col);
     }
@@ -459,6 +532,10 @@ final class FieldAtlas {
         if (active) alpha=255;
         int tint=withAlpha(stateColor(state),alpha);
         if (hover) r*=1+(theme.hoverScale()-1)*bump;
+        if (r<12) {
+            d.addCircleFilled(x,y,max(1.5f,r),active ? brass:tint,10);
+            return;
+        }
         d.addCircleFilled(x+1,y+5,r+5,withAlpha(0,alpha/3),28);
         if (state==COMPLETE_UNCLAIMED || active) {
             for (int i=1;i<=3;i++) d.addCircleFilled(x,y,r+i*5,withAlpha(brass,(int)((.06f+.05f*pulse)*alpha)),32);

@@ -86,9 +86,8 @@ public final class PackLoader {
                 positions.put(q.id(), node(item, q, false));
             }
         }
-        var order = DagLayout.order(local);
         var byChapter = new HashMap<String,List<Node>>();
-        for (String id : order.sorted()) {
+        for (String id : DagLayout.order(local)) {
             Quest q = local.get(id);
             if (!enabled.contains(q.chapterId()) || !mods.containsAll(q.requiresMods())) continue;
             if (q.dependencies().stream().filter(quests::containsKey).count() < q.needed()) continue;

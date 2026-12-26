@@ -20,9 +20,23 @@ public final class CoreUnitTests {
         eq(0xFF332211, QuestModel.parseHexAbgr("#112233", 0));
         eq(0x80332211, QuestModel.parseHexAbgr("#11223380", 0)); passed++;
         camera();
+        prefs();
         example();
         packs();
         System.out.println("[PASS] CoreUnitTests: " + passed + " assertion groups passed.");
+    }
+
+    private static void prefs() throws Exception {
+        Path dir=Files.createTempDirectory("kq-prefs");
+        Path file=dir.resolve("prefs.json");
+        try {
+            eq(HudPrefs.DEFAULT,HudPrefs.load(file));
+            var prefs=new HudPrefs(.25f,.75f,false);
+            prefs.save(file); eq(prefs,HudPrefs.load(file));
+            Files.writeString(file,"{\"x\":-2,\"y\":0,\"enabled\":false}");
+            eq(HudPrefs.DEFAULT,HudPrefs.load(file));
+            Files.writeString(file,"{"); eq(HudPrefs.DEFAULT,HudPrefs.load(file)); passed++;
+        } finally { Files.deleteIfExists(file); Files.delete(dir); }
     }
 
     private static void camera() {
@@ -33,6 +47,8 @@ public final class CoreUnitTests {
         eq(true, Math.abs(x - c.screenToWorldX(640, 500)) < .001 && Math.abs(y - c.screenToWorldY(210, 300)) < .001);
         c.zoomAtCursor(100, 640, 210, 500, 300); eq(GraphCamera.MAX_ZOOM, c.getZoom());
         c.zoomAtCursor(-100, 640, 210, 500, 300); eq(GraphCamera.MIN_ZOOM, c.getZoom());
+        c.approach(new Camera(0,0,.1f),1);
+        c.zoomAtCursor(1,500,300,500,300); eq(true, Math.abs(.114f-c.getZoom()) < .0001);
         eq(true, GraphCamera.isNodeVisible(100, 100, 24, 0, 0, 400, 300));
         eq(false, GraphCamera.isNodeVisible(-50, 100, 24, 0, 0, 400, 300)); passed++;
     }
@@ -40,11 +56,18 @@ public final class CoreUnitTests {
     private static void example() {
         SnapshotStore store = new SnapshotStore();
         var s = store.reloadFromDisk(ROOT, Set.of());
-        eq(List.of(), s.errors()); eq(1L, s.revision()); eq(4, s.book().quests().size()); eq(3, s.book().depth());
+        eq(List.of(), s.errors()); eq(1L, s.revision()); eq(22, s.book().quests().size());
+        eq(3,s.book().groups().size()); eq(5,s.book().chapters().size());
+        var shapes=new HashSet<String>();
+        for (var q : s.book().quests().values()) shapes.add(q.shape());
+        eq(QuestModel.SHAPES,shapes);
+        eq(true,s.book().chapters().stream().allMatch(c -> !c.zones().isEmpty()));
+        eq(true,s.book().chapters().stream().flatMap(c -> c.nodes().stream()).anyMatch(Node::link));
+        eq(true,s.book().depth()>=3); passed++;
         eq("example_pack", s.book().packs().getFirst().id());
         eq(true, s.book().ru().containsKey("IGUI_KnoxQuest_Example_Q_Welcome_Title"));
         eq(Set.of("ex_welcome","ex_water","ex_first_shelter"),s.book().chain("ex_water"));
-        store.search(Filter.ALL,"scrwdr"); eq(List.of("ex_tools"), store.getSnapshot().results());
+        store.search(Filter.ALL,"scrwdr"); eq(List.of("ex_tools","storehouse"), store.getSnapshot().results());
         store.search(Filter.READY,""); eq(List.of(), store.getSnapshot().results());
         store.remember("getting_started",new Camera(4,5,2));
         eq(2f,store.getSnapshot().cameras().get("getting_started").zoom());
@@ -52,6 +75,8 @@ public final class CoreUnitTests {
         eq(2L, store.reloadFromDisk(ROOT, Set.of()).revision());
         eq(AVAILABLE, s.state("ex_welcome")); eq(LOCKED, s.state("ex_water"));
         store.toggleCheck("ex_welcome", "t_read_intro");
+        eq("ex_welcome",store.getSnapshot().toasts().getFirst().questId());
+        eq(true,store.getSnapshot().toasts().getFirst().ready());
         eq(List.of("ex_welcome"), store.getSnapshot().results());
         eq(COMPLETE_UNCLAIMED, store.getSnapshot().state("ex_welcome")); eq(AVAILABLE, s.state("ex_welcome"));
         store.claim("ex_welcome"); eq(CLAIMED, store.getSnapshot().state("ex_welcome"));
@@ -127,6 +152,16 @@ public final class CoreUnitTests {
                 var invalid = store.reloadFromDisk(root, Set.of("Extra"));
                 eq(false, invalid.errors().isEmpty()); eq(true, invalid.book() == s.book());
             }
+            passed++;
+            Files.writeString(extra,fixture.replace("\"groupId\":\"a\"", "\"groupId\":\"a\",\"requiresMods\":[\"Chapter\"]"));
+            var gated=store.reloadFromDisk(root,Set.of("Extra"));
+            eq(List.of(),gated.errors()); eq(2,gated.book().quests().size()); eq(List.of(),gated.pinnedQuestIds());
+            Path groups=data.resolve("b/chapter_groups.json");
+            Files.writeString(groups,Files.readString(groups).replace("\"order\":1", "\"order\":1,\"requiresMods\":[\"Group\"]"));
+            gated=store.reloadFromDisk(root,Set.of("Extra"));
+            eq(List.of(),gated.errors()); eq(1,gated.book().groups().size()); eq(1,gated.book().quests().size());
+            Files.writeString(extra,fixture.replace("\"dependencies\":[]", "\"dependencies\":[\"any\"]"));
+            eq(true,store.reloadFromDisk(root,Set.of()).errors().getFirst().contains("cycle"));
             passed++;
         } finally {
             try (var paths = Files.walk(root)) {

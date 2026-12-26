@@ -1,31 +1,193 @@
 {
-  "id": "getting_started", "groupId": "basics", "order": 10,
-  "titleKey": "IGUI_KnoxQuest_Example_Ch_GettingStarted", "icon": "Base.Hammer",
+  "id": "getting_started",
+  "groupId": "basics",
+  "titleKey": "IGUI_KnoxQuest_Example_Ch_GettingStarted",
+  "icon": "Base.Journal",
+  "order": 0,
   "defaultShape": "rsquare",
+  "defaultSize": 1,
+  "bgTint": "#E5A93C",
+  "hideUntilUnlocked": false,
+  "zones": [
+    {
+      "id": "entry",
+      "labelKey": "IGUI_KnoxQuest_Example_getting_started_entry",
+      "x": -0.95,
+      "y": -2.0,
+      "w": 4.0,
+      "h": 4.05,
+      "tintHex": "#E5A93C"
+    },
+    {
+      "id": "exit",
+      "labelKey": "IGUI_KnoxQuest_Example_getting_started_exit",
+      "x": 3.28,
+      "y": -2.0,
+      "w": 3.92,
+      "h": 4.05,
+      "tintHex": "#96AEC6"
+    }
+  ],
   "quests": [
     {
-      "id": "ex_welcome", "titleKey": "IGUI_KnoxQuest_Example_Q_Welcome_Title", "descKey": "IGUI_KnoxQuest_Example_Q_Welcome_Desc",
-      "icon": "Base.Notebook", "shape": "hexagon", "tier": "key",
-      "tasks": [{"id":"t_read_intro", "type":"CHECKMARK"}],
-      "rewards": [{"id":"r_bandage", "type":"ITEM", "item":"Base.Bandage", "count":2}]
+      "id": "ex_welcome",
+      "chapterId": "getting_started",
+      "titleKey": "IGUI_KnoxQuest_Example_Q_Welcome_Title",
+      "descKey": "IGUI_KnoxQuest_Example_Q_Welcome_Desc",
+      "icon": "Base.Journal",
+      "shape": "hexagon",
+      "x": 0,
+      "y": 0,
+      "dependencies": [],
+      "tasks": [
+        {
+          "id": "t_read_intro",
+          "type": "CHECKMARK",
+          "labelKey": "IGUI_KnoxQuest_Example_ex_welcome_Task0"
+        }
+      ],
+      "rewards": [
+        {
+          "type": "ITEM",
+          "item": "Base.Bandage",
+          "count": 2,
+          "id": "r0"
+        },
+        {
+          "type": "ITEM",
+          "item": "Base.Pencil",
+          "count": 1,
+          "id": "r1"
+        }
+      ],
+      "tier": "key",
+      "subtitleKey": "IGUI_KnoxQuest_Example_Q_Welcome_Sub"
     },
     {
-      "id": "ex_water", "titleKey": "IGUI_KnoxQuest_Example_Q_Water_Title", "descKey": "IGUI_KnoxQuest_Example_Q_Water_Desc",
-      "icon": "Base.WaterBottle", "dependencies": ["ex_welcome"],
-      "tasks": [{"id":"t_bottle", "type":"ITEM", "item":"Base.WaterBottle"}],
-      "rewards": [{"id":"r_xp_forage", "type":"XP", "perk":"PlantScavenging", "amount":100}]
+      "id": "ex_water",
+      "chapterId": "getting_started",
+      "titleKey": "IGUI_KnoxQuest_Example_Q_Water_Title",
+      "descKey": "IGUI_KnoxQuest_Example_Q_Water_Desc",
+      "icon": "Base.WaterBottle",
+      "shape": "circle",
+      "x": 2.08,
+      "y": -0.9,
+      "dependencies": [
+        "ex_welcome"
+      ],
+      "tasks": [
+        {
+          "id": "t0",
+          "type": "ITEM",
+          "labelKey": "IGUI_KnoxQuest_Example_ex_water_Task0",
+          "item": "Base.WaterBottle"
+        },
+        {
+          "id": "t1",
+          "type": "FLUID",
+          "labelKey": "IGUI_KnoxQuest_Example_ex_water_Task1",
+          "fluid": "Water",
+          "amount": 1
+        }
+      ],
+      "rewards": [
+        {
+          "type": "XP",
+          "perk": "PlantScavenging",
+          "amount": 100,
+          "icon": "Base.Journal",
+          "id": "r0"
+        }
+      ]
     },
     {
-      "id": "ex_tools", "titleKey": "IGUI_KnoxQuest_Example_Q_Tools_Title", "descKey": "IGUI_KnoxQuest_Example_Q_Tools_Desc",
-      "icon": "Base.Hammer", "dependencies": ["ex_welcome"],
-      "tasks": [{"id":"t_hammer", "type":"ITEM", "item":"Base.Hammer"}],
-      "rewards": [{"id":"r_choice_tool", "type":"CHOICE", "tableId":"tools"}]
+      "id": "ex_tools",
+      "chapterId": "getting_started",
+      "titleKey": "IGUI_KnoxQuest_Example_Q_Tools_Title",
+      "descKey": "IGUI_KnoxQuest_Example_Q_Tools_Desc",
+      "icon": "Base.Hammer",
+      "shape": "rsquare",
+      "x": 2.08,
+      "y": 0.88,
+      "dependencies": [
+        "ex_welcome"
+      ],
+      "tasks": [
+        {
+          "id": "t0",
+          "type": "ITEM",
+          "labelKey": "IGUI_KnoxQuest_Example_ex_tools_Task0",
+          "item": "Base.Hammer"
+        }
+      ],
+      "rewards": [
+        {
+          "type": "CHOICE",
+          "tableId": "tools",
+          "icon": "Base.Hammer",
+          "id": "r_choice_tool"
+        }
+      ]
     },
     {
-      "id": "ex_first_shelter", "titleKey": "IGUI_KnoxQuest_Example_Q_Shelter_Title", "descKey": "IGUI_KnoxQuest_Example_Q_Shelter_Desc",
-      "icon": "Base.NailsBox", "shape": "diamond", "tier": "milestone", "dependencies": ["ex_water", "ex_tools"],
-      "tasks": [{"id":"t_build_barricade", "type":"BUILD", "target":"ANY"}],
-      "rewards": [{"id":"r_starter_crate", "type":"LOOT_CRATE", "tableId":"starter_crate"}]
+      "id": "ex_first_shelter",
+      "chapterId": "getting_started",
+      "titleKey": "IGUI_KnoxQuest_Example_Q_Shelter_Title",
+      "descKey": "IGUI_KnoxQuest_Example_Q_Shelter_Desc",
+      "icon": "Base.NailsBox",
+      "shape": "diamond",
+      "x": 4.24,
+      "y": 0,
+      "dependencies": [
+        "ex_water",
+        "ex_tools"
+      ],
+      "tasks": [
+        {
+          "id": "t0",
+          "type": "BUILD",
+          "labelKey": "IGUI_KnoxQuest_Example_ex_first_shelter_Task0",
+          "target": "BARRICADE"
+        }
+      ],
+      "rewards": [
+        {
+          "type": "LOOT_CRATE",
+          "tableId": "starter_crate",
+          "icon": "Base.Bag_Schoolbag",
+          "id": "r0"
+        }
+      ],
+      "tier": "milestone"
+    },
+    {
+      "id": "ex_route",
+      "chapterId": "getting_started",
+      "titleKey": "IGUI_KnoxQuest_Example_Q_ex_route_Title",
+      "descKey": "IGUI_KnoxQuest_Example_Q_ex_route_Desc",
+      "icon": "Base.Rope",
+      "shape": "pentagon",
+      "x": 6.26,
+      "y": 0,
+      "dependencies": [
+        "ex_first_shelter"
+      ],
+      "tasks": [
+        {
+          "id": "t0",
+          "type": "CHECKMARK",
+          "labelKey": "IGUI_KnoxQuest_Example_ex_route_Task0"
+        }
+      ],
+      "rewards": [
+        {
+          "type": "ITEM",
+          "item": "Base.Rope",
+          "count": 1,
+          "id": "r0"
+        }
+      ],
+      "optional": true
     }
   ]
 }

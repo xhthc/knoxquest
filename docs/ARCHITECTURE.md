@@ -1,6 +1,8 @@
 # KnoxQuest Architecture
 
-## 1. High-Level Topology: Hybrid Java/ImGui Client + Pure Lua Server
+## 1. Target topology [UNVERIFIED]
+
+[OFFLINE-VERIFIED] Phase 2 runs a local client preview. The server protocol, game trackers, edit mode and rewards below are future work.
 
 ```
 +---------------------------------------------------------+
@@ -44,7 +46,7 @@
 
 1. **Zero Java on Dedicated Server:** ZombieBuddy `2.3.4` (`JavaModInfo.validateAndCreate`) automatically skips `media/java/client/*` on dedicated servers. Server owners do not need ZombieBuddy or JAR approvals on headless Linux/Windows servers.
 2. **Zero Approval Churn (`mod_approvals.json`):** `KnoxQuest_Client.jar` contains **only engine code**. All quest graphs, reward tables, layouts, and `theme.json` live in external files under `media/data/` (and in third-party Quest Pack mods). Editing quests never changes the client JAR SHA-256.
-3. **60+ FPS Graph Rendering:** Dear ImGui `ImDrawList` (already bundled inside PZ 42.23.0's `projectzomboid.jar` + `imgui-java64.dll`) renders hundreds of nodes, smooth bezier/orthogonal links, pan/zoom, and item textures without Kahlua/ISUI layout lag.
+3. **Graph rendering [OFFLINE-VERIFIED]:** The bundled ImGui binding builds draw lists for the canvas after frustum culling. In-game FPS and GPU cost remain [UNVERIFIED].
 4. **Coexistence with Viewpoint `0.1.7.2` & ArcFrame:** Client ImGui runs in its own isolated `ImGuiContext` with strict context + FBO save/restore on `Display.update` (RenderThread) — see `docs/API_CONTRACT_ZB_B4223.md` and `ADR-005`.
 
 ## 3. External JSON Pack Discovery & Hot-Reload

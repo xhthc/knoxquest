@@ -1,6 +1,6 @@
 # KnoxQuest
 
-> **Status:** Phase 1 — Buildable ImGui vertical slice + offline ZombieBuddy `2.3.4` weaving complete (`[OFFLINE-VERIFIED]`); awaiting live PC #1 GPU/Viewpoint verification (`[UNVERIFIED]`).
+> **Status:** Phase 2, Knox Field Atlas. Local progression preview and four ZombieBuddy 2.3.4 patch targets verified offline. Live Viewpoint and GPU checks are pending. No real rewards or inventory changes.
 
 **KnoxQuest** — *An independent, open-source visual quest book for Project Zomboid Build 42 — inspired by graph-based progression mods like Minecraft's FTB Quests. Not affiliated with or endorsed by FTB Team.*
 
@@ -10,9 +10,9 @@ Built with a **Hybrid Java/ImGui Client + Pure Lua Authoritative Server** archit
 
 ## Key Design Principles
 
-- **Engine vs. Quest Pack separation:** `KnoxQuest` ships only the engine, schemas, default theme, and a tiny 4-node `example_pack`. Server owners and modpack authors drop external JSON packs into `media/data/` without touching Java or rebuilding the client JAR.
+- **Content packs:** The vanilla example has 22 quests in five chapters. Add [JSON packs](docs/PACK_FORMAT.md) under `media/data/packs/` and press Ctrl+R to reload.
 - **Zero approval churn:** All quest graphs, layouts, reward tables, and themes live **outside** `media/java/client/KnoxQuest_Client.jar`. Updating quests never changes the client JAR SHA-256 in ZombieBuddy's `mod_approvals.json`.
-- **Multiplayer-safe & server-authoritative:** The dedicated server runs **pure Lua** (ZombieBuddy skips `media/java/client/` on dedicated servers automatically). Clients send intents (`claim`, `submit`, `pin`, `draft_save`); the server validates inventory/state, mutates player progress keyed by `username`, and prevents reward duplication.
+- **Multiplayer plan:** ZombieBuddy skips `media/java/client/` on dedicated servers. Future Lua handlers will validate player intents and own persistence and payouts.
 - **Viewpoint & Intel Arc friendly:** Client UI renders via an isolated Dear ImGui context (`ImGuiImplGl3`) using explicit context and FBO save/restore — never competing with vanilla debug ImGui or Project Viewpoint `0.1.7.2`.
 
 ## Repository Layout

@@ -45,7 +45,8 @@ public final class OfflineWeaveSmokeTest {
     private static final String[] EXPECTED_TARGETS = {
             "org.lwjglx.opengl.Display",
             "zombie.input.Mouse",
-            "zombie.input.KeyboardState"
+            "zombie.input.KeyboardState",
+            "zombie.ui.UIManager"
     };
 
     private OfflineWeaveSmokeTest() {
@@ -83,8 +84,8 @@ public final class OfflineWeaveSmokeTest {
         for (Class<?> p : patches) {
             System.out.println("  - " + p.getName());
         }
-        if (patches.size() != 3) {
-            throw new AssertionError("Expected 3 @Patch classes, found " + patches.size());
+        if (patches.size() != EXPECTED_TARGETS.length) {
+            throw new AssertionError("Unexpected @Patch count: " + patches.size());
         }
 
         // Capture stdout/stderr during applyPatches + class loading to verify zero ByteBuddy errors
@@ -163,12 +164,15 @@ public final class OfflineWeaveSmokeTest {
                 OVERLAY_INTERNAL + ".swallowGameMouse()V", true);
         verifyWovenMethod(wovenBytes, "zombie/input/KeyboardState", "isKeyDown(I)Z",
                 OVERLAY_INTERNAL + ".shouldSwallowInput()Z", true);
+        verifyWovenMethod(wovenBytes, "zombie/ui/UIManager", "isModalVisible()Z",
+                OVERLAY_INTERNAL + ".needsModalCursor()Z", true);
 
         System.out.println("[PASS] Exact woven bytecode signatures verified:");
         System.out.println("  - org.lwjglx.opengl.Display.update(Z)V -> KnoxQuestOverlay.onDisplayUpdate()V (and update()V untouched)");
         System.out.println("  - zombie.input.Mouse.update()V -> KnoxQuestOverlay.swallowGameMouse()V");
         System.out.println("  - zombie.input.KeyboardState.isKeyDown(I)Z -> KnoxQuestOverlay.shouldSwallowInput()Z");
-        System.out.println("[PASS] Offline ZombieBuddy 2.3.4 weaving verified cleanly for all 3 targets (0 errors).");
+        System.out.println("  - zombie.ui.UIManager.isModalVisible()Z -> KnoxQuestOverlay.needsModalCursor()Z");
+        System.out.println("[PASS] Offline ZombieBuddy 2.3.4 weaving verified cleanly for all 4 targets (0 errors).");
     }
 
     private static boolean isTrackedTarget(String internalName) {

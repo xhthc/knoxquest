@@ -13,6 +13,8 @@ packs/example_pack/
   reward_tables/starter_crate.json
 ```
 
+The vanilla example contains 3 groups, 5 chapters, 22 quests, 10 zones and 3 references. To preview a choice without trackers, confirm **Last broadcast**, go to **Field medicine**, then check both steps of **Red kit**. Pick a tile and claim it. The first reward remains available to Claim All. The workshop uses a two-of-three threshold. The county roads chapter links back to the tool roll.
+
 ## Discovery and filters [OFFLINE-VERIFIED]
 
 `pack.json` declares `id` (directory name), `nameKey`, `author`, `version` (string), `priority` (integer) and optional `requiresMods`. Higher priority comes first; ties sort by ID. Groups and chapters sort by ascending `order`, then ID. Prefix your IDs: each kind (group, chapter, quest, table) must be unique across packs. References stay inside their pack. A failed reload keeps the previous book and reports the error.

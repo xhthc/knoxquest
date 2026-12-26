@@ -6,17 +6,13 @@ import static io.github.xhthc.knoxquest.core.QuestModel.*;
 /** Stable longest-path layers. Manual positions and cross-chapter references stay fixed. */
 public final class DagLayout {
     private DagLayout() {}
-    public record Order(List<String> sorted, Map<String,List<String>> children, Map<String,Integer> depth) {}
-
-    public static Order order(Map<String,Quest> quests) {
+    public static List<String> order(Map<String,Quest> quests) {
         var children = new LinkedHashMap<String,List<String>>();
         var remaining = new HashMap<String,Integer>();
-        var depth = new HashMap<String,Integer>();
         var ids = new ArrayList<String>();
         for (var q : quests.values()) {
             remaining.put(q.id(), q.dependencies().size());
             if (q.dependencies().isEmpty()) ids.add(q.id());
-            depth.put(q.id(), 1);
             for (String parent : q.dependencies()) {
                 if (!quests.containsKey(parent)) throw new IllegalArgumentException(q.id() + ": missing dependency " + parent);
                 children.computeIfAbsent(parent, k -> new ArrayList<>()).add(q.id());
@@ -25,14 +21,12 @@ public final class DagLayout {
         for (int i = 0; i < ids.size(); i++) {
             String id = ids.get(i);
             for (String child : children.getOrDefault(id, List.of())) {
-                depth.merge(child, depth.get(id) + 1, Math::max);
                 if (remaining.merge(child, -1, Integer::sum) == 0) ids.add(child);
             }
         }
         if (ids.size() != quests.size()) throw new IllegalArgumentException("Dependency cycle: " +
                 remaining.entrySet().stream().filter(e -> e.getValue() > 0).findFirst().orElseThrow().getKey());
-        children.replaceAll((id, list) -> List.copyOf(list));
-        return new Order(List.copyOf(ids), Map.copyOf(children), Map.copyOf(depth));
+        return List.copyOf(ids);
     }
 
     public static List<Node> place(List<Node> nodes, float diameter) {

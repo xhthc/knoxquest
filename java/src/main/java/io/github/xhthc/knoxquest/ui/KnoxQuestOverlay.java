@@ -122,6 +122,11 @@ public final class KnoxQuestOverlay {
         return open && !disabledByCircuitBreaker;
     }
 
+    public static boolean needsModalCursor() {
+        return isOpen() && zombie.network.GameClient.client && zombie.characters.IsoPlayer.getInstance() != null
+                && ViewpointCompat.isViewpointDetected();
+    }
+
     /**
      * Called from {@code Patch_MouseUpdate} on {@code Mouse.update()} exit.
      * Mirrors Viewpoint's safe {@code buttonDownStates} clearing pattern.
@@ -169,7 +174,7 @@ public final class KnoxQuestOverlay {
             pollHotkeys(window);
             if (!open) {
                 ATLAS.dragging = false;
-                return;
+                if (!ATLAS.hasOverlay(STORE.getSnapshot())) return;
             }
 
             if (!initialized || boundWindow != window) {
@@ -179,16 +184,16 @@ public final class KnoxQuestOverlay {
                 return;
             }
 
-            RenderSnapshot snap = STORE.getSnapshot();
-            if (snap == null) {
-                snap = reloadData();
-            }
+            if (STORE.getSnapshot() == null) reloadData();
             if (!langInitialized) {
                 ATLAS.russian = cyrillicFontLoaded && ViewpointCompat.isRussianLanguageActive();
+                try {
+                    ATLAS.loadPrefs(Path.of(zombie.ZomboidFileSystem.instance.getCacheDir(),"KnoxQuest","prefs.json"));
+                } catch (Throwable t) { logOnce("HUD preferences", t); }
                 langInitialized = true;
             }
 
-            renderIsolatedFrame(window, snap);
+            renderIsolatedFrame(window, isOpen());
             consecutiveErrors = 0;
         } catch (Throwable t) {
             consecutiveErrors++;
@@ -414,7 +419,7 @@ public final class KnoxQuestOverlay {
         }
     }
 
-    private static void renderIsolatedFrame(long window, RenderSnapshot snap) {
+    private static void renderIsolatedFrame(long window, boolean interactive) {
         long startNs = System.nanoTime();
         ImGuiContext prevCtx = ImGui.getCurrentContext();
         int prevFbo = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
@@ -422,14 +427,16 @@ public final class KnoxQuestOverlay {
 
         try {
             ImGui.setCurrentContext(context);
-            float scrollY = feedInput(window);
+            float scrollY = feedInput(window,interactive);
 
             ImGui.newFrame();
             if (loadedFont != null) {
                 ImGui.pushFont(loadedFont);
             }
             try {
-                ATLAS.draw(STORE.getSnapshot(), scrollY, showDiagnostics, loadedFontName, lastFrameMs, lastFboBefore, lastFboAfter);
+                var frame = STORE.getSnapshot();
+                if (interactive) ATLAS.draw(frame, scrollY, showDiagnostics, loadedFontName, lastFrameMs, lastFboBefore, lastFboAfter);
+                ATLAS.overlay(frame, interactive);
             } finally {
                 if (loadedFont != null) {
                     ImGui.popFont();
@@ -456,7 +463,7 @@ public final class KnoxQuestOverlay {
         }
     }
 
-    private static float feedInput(long window) {
+    private static float feedInput(long window, boolean interactive) {
         ImGuiIO io = ImGui.getIO();
         GLFW.glfwGetWindowSize(window, WIN_W, WIN_H);
         GLFW.glfwGetFramebufferSize(window, FB_W, FB_H);
@@ -469,6 +476,12 @@ public final class KnoxQuestOverlay {
         float dt = (float) (now - lastTime);
         lastTime = now;
         io.setDeltaTime(dt > 0.0f && dt < 0.5f ? dt : (1.0f / 60.0f));
+
+        if (!interactive) {
+            io.setMousePos(-Float.MAX_VALUE,-Float.MAX_VALUE);
+            for (int button=0;button<3;button++) io.setMouseDown(button,false);
+            return 0;
+        }
 
         GLFW.glfwGetCursorPos(window, CURSOR_X, CURSOR_Y);
         io.setMousePos((float) CURSOR_X[0], (float) CURSOR_Y[0]);
