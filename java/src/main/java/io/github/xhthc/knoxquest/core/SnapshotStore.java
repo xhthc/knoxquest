@@ -7,12 +7,14 @@ import static io.github.xhthc.knoxquest.core.QuestModel.*;
 import static io.github.xhthc.knoxquest.core.QuestModel.QuestState.*;
 
 /** Single RenderThread writer, immutable snapshots for readers. No gameplay or inventory writes. */
-public final class SnapshotStore implements ProgressStore {
+public class SnapshotStore implements ProgressStore {
     private final AtomicReference<RenderSnapshot> published = new AtomicReference<>();
     private final Set<String> claimed = new HashSet<>(), pins = new LinkedHashSet<>();
-    private final Map<String,Integer> progress = new HashMap<>(), choices = new HashMap<>();
+    final Map<String,Integer> progress = new HashMap<>(), choices = new HashMap<>();
+    final Set<String> claimedRewards = new HashSet<>();
+    Set<String> serverDone;
     private final Map<String,Camera> cameras = new HashMap<>();
-    private final Deque<Toast> toasts = new ArrayDeque<>();
+    final Deque<Toast> toasts = new ArrayDeque<>();
     private Book book;
     private long revision;
     private List<String> errors = List.of();
@@ -20,6 +22,12 @@ public final class SnapshotStore implements ProgressStore {
     private String query = "";
 
     public RenderSnapshot getSnapshot() { return published.get(); }
+    public boolean active() { return true; }
+    public boolean admin() { return true; }
+    public boolean previewOnly() { return serverDone==null; }
+    public void inspect(String id) {}
+    public void reset() {}
+    public void map(int x,int y) {}
 
     public RenderSnapshot reloadFromDisk(Path root, Set<String> mods) {
         try {
@@ -111,10 +119,10 @@ public final class SnapshotStore implements ProgressStore {
         if (camera.equals(cameras.put(chapter,camera))) return;
         var s = getSnapshot();
         published.set(new RenderSnapshot(revision,book,errors,s.states(),s.progress(),s.choices(),s.counts(),s.claimable(),
-                s.pinnedQuestIds(),s.toasts(),Map.copyOf(cameras),filter,query,s.results(),s.visible()));
+                s.pinnedQuestIds(),s.toasts(),Map.copyOf(cameras),filter,query,s.results(),s.visible(),s.claimedRewards()));
     }
 
-    private RenderSnapshot publish(boolean notify) {
+    RenderSnapshot publish(boolean notify) {
         var states = new HashMap<String,QuestState>();
         int claimable = 0;
         for (var q : book.quests().values()) {
@@ -122,7 +130,7 @@ public final class SnapshotStore implements ProgressStore {
             int done = 0;
             for (String parent : q.dependencies()) if (states.getOrDefault(parent,LOCKED).done()) done++;
             QuestState state = LOCKED;
-            if (done < q.needed()) clear(q);
+            if (done < q.needed()) { if (previewOnly()) clear(q); }
             else {
                 boolean started = false, complete = true;
                 for (TaskSpec t : q.tasks()) {
@@ -130,11 +138,21 @@ public final class SnapshotStore implements ProgressStore {
                     started |= n > 0;
                     if (!t.optional() && n < t.target()) complete = false;
                 }
-                if (complete && started) {
-                    if (q.autoClaim() && !q.choice(progress)) claimed.add(id);
-                    state = claimed.contains(id) ? CLAIMED : COMPLETE_UNCLAIMED;
-                    if (state == COMPLETE_UNCLAIMED && !q.choice(progress)) claimable++;
-                    if (notify && !getSnapshot().state(id).done()) {
+                if (previewOnly() ? complete && started : serverDone.contains(id)) {
+                    if (previewOnly()) {
+                        if (q.autoClaim() && !q.choice(progress)) claimed.add(id);
+                        state = claimed.contains(id) ? CLAIMED : COMPLETE_UNCLAIMED;
+                        if (state == COMPLETE_UNCLAIMED && !q.choice(progress)) claimable++;
+                    } else {
+                        state=CLAIMED;
+                        boolean collect=false;
+                        for (var r:q.earned(progress)) if (!claimedRewards.contains(id+":"+r.id())) {
+                            state=COMPLETE_UNCLAIMED;
+                            collect |= r.type()!=RewardType.CHOICE;
+                        }
+                        if (collect) claimable++;
+                    }
+                    if (notify && (!getSnapshot().state(id).done() || getSnapshot().state(id)==CLAIMED && state==COMPLETE_UNCLAIMED)) {
                         if (toasts.size() >= 4) toasts.removeFirst();
                         toasts.add(new Toast(id,System.nanoTime(),state == COMPLETE_UNCLAIMED));
                     }
@@ -186,7 +204,7 @@ public final class SnapshotStore implements ProgressStore {
         pins.retainAll(visible);
         var s = new RenderSnapshot(revision,book,errors,Map.copyOf(states),Map.copyOf(progress),Map.copyOf(choices),
                 Map.copyOf(counts),claimable,List.copyOf(pins),List.copyOf(toasts),Map.copyOf(cameras),filter,query,
-                List.copyOf(results),Set.copyOf(visible));
+                List.copyOf(results),Set.copyOf(visible),Set.copyOf(claimedRewards));
         published.set(s);
         return s;
     }

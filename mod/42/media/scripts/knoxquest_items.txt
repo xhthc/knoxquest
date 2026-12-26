@@ -1,0 +1,11 @@
+module KnoxQuest
+{
+    item LootCrate
+    {
+        ItemType = base:normal,
+        DisplayCategory = Material,
+        Weight = 0.5,
+        Icon = NailsBox,
+        WorldStaticModel = NailsBox,
+    }
+}

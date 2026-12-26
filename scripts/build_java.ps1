@@ -75,6 +75,12 @@ if (-not $ZombieBuddyJar -or -not (Test-Path $ZombieBuddyJar)) {
     throw "Missing ZombieBuddy.jar. Set -ZombieBuddyJar, ZOMBIEBUDDY_JAR env var, or gitignored gradle.properties."
 }
 
+Push-Location $RepoRoot
+try {
+    & java -cp $PzJar scripts/ServerLuaTests.java $PzInstallDir
+    if ($LASTEXITCODE -ne 0) { throw 'Kahlua server tests failed' }
+} finally { Pop-Location }
+
 # 2. Compile full client module with --release 21
 Write-Host "=== [2/4] Compile KnoxQuest Client (--release 21) ==="
 $mainSrc = Get-ChildItem -Path (Join-Path $JavaRoot 'src\main\java') -Recurse -Filter '*.java' | Sort-Object FullName | Select-Object -ExpandProperty FullName

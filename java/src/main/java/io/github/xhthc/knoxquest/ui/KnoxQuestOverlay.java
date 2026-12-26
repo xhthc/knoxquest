@@ -9,7 +9,7 @@ import imgui.ImGuiIO;
 import imgui.gl3.ImGuiImplGl3;
 import imgui.internal.ImGuiContext;
 import io.github.xhthc.knoxquest.core.QuestModel.RenderSnapshot;
-import io.github.xhthc.knoxquest.core.SnapshotStore;
+import io.github.xhthc.knoxquest.core.LiveProgressStore;
 import io.github.xhthc.knoxquest.runtime.ItemTextureCache;
 import io.github.xhthc.knoxquest.runtime.ModPathResolver;
 import io.github.xhthc.knoxquest.runtime.ViewpointCompat;
@@ -45,7 +45,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  */
 public final class KnoxQuestOverlay {
     private static final int MAX_CONSECUTIVE_ERRORS = 5;
-    private static final SnapshotStore STORE = new SnapshotStore();
+    public static final LiveProgressStore STORE = new LiveProgressStore();
     private static final ItemTextureCache TEX_CACHE = new ItemTextureCache();
     private static final FieldAtlas ATLAS = new FieldAtlas(STORE, TEX_CACHE);
     private static final Set<String> LOGGED_ERRORS = ConcurrentHashMap.newKeySet();
@@ -176,6 +176,10 @@ public final class KnoxQuestOverlay {
             }
 
             pollHotkeys(window);
+            if (STORE.pending()) {
+                if (STORE.getSnapshot()==null) reloadData();
+                STORE.drain();
+            }
             if (!open) {
                 presses.clear();
                 TYPED_CHARS.clear();

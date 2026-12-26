@@ -93,11 +93,12 @@ public final class QuestModel {
     public record RenderSnapshot(long revision, Book book, List<String> errors, Map<String,QuestState> states,
             Map<String,Integer> progress, Map<String,Integer> choices, Map<String,Count> counts, int claimable,
             List<String> pinnedQuestIds, List<Toast> toasts, Map<String,Camera> cameras,
-            Filter filter, String query, List<String> results, Set<String> visible) {
+            Filter filter, String query, List<String> results, Set<String> visible, Set<String> claimedRewards) {
         public QuestState state(String id) { return states.getOrDefault(id, QuestState.LOCKED); }
         public boolean shown(Zone z) { return !z.hideUntilUnlocked || state(z.unlockQuestId).done(); }
         public List<RewardSpec> rewards(Quest q) { return q.earned(progress); }
         public int value(Quest q, TaskSpec t) { return progress.getOrDefault(q.id + ":" + t.id, 0); }
+        public boolean claimed(Quest q, RewardSpec r) { return claimedRewards.contains(q.id+":"+r.id); }
         public int choice(Quest q, RewardSpec r) { return choices.getOrDefault(q.id + ":" + r.id, -1); }
         public float fraction(Quest q) {
             if (state(q.id).done()) return 1;

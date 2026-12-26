@@ -24,8 +24,38 @@ public final class CoreUnitTests {
         navigation();
         showcase();
         example();
+        live();
         packs();
         System.out.println("[PASS] CoreUnitTests: " + passed + " assertion groups passed.");
+    }
+
+    private static void live() throws Exception {
+        var store=new LiveProgressStore();
+        store.reloadFromDisk(ROOT,Set.of());
+        store.toggleCheck("ex_welcome","t_read_intro"); store.claimAll();
+        eq(null,store.poll()); eq(false,store.active());
+        store.receive("progress_delta","t:ex_welcome:t_read_intro=1"); store.drain();
+        eq(AVAILABLE,store.getSnapshot().state("ex_welcome"));
+        store.receive("snapshot",""); store.drain(); eq(true,store.active());
+        store.toggleCheck("ex_welcome","t_read_intro"); store.claimAll();
+        eq("submit_task:ex_welcome:t_read_intro",store.poll()); eq("claim_all",store.poll());
+        eq(AVAILABLE,store.getSnapshot().state("ex_welcome")); passed++;
+        var before=store.getSnapshot();
+        var thread=new Thread(() -> {
+            store.receive("progress_delta","t:ex_welcome:t_read_intro=1");
+            store.receive("quest_completed","d:ex_welcome=1");
+            store.receive("reward_claimed","c:ex_welcome:r0=1");
+        });
+        thread.start(); thread.join(); eq(before,store.getSnapshot()); store.drain();
+        eq(AVAILABLE,before.state("ex_welcome")); eq(COMPLETE_UNCLAIMED,store.getSnapshot().state("ex_welcome"));
+        eq(1,store.getSnapshot().toasts().size()); store.claim("ex_welcome");
+        eq("claim_reward:ex_welcome:r1",store.poll()); eq(null,store.poll());
+        store.receive("reward_claimed","c:ex_welcome:r1=1"); store.drain(); eq(CLAIMED,store.getSnapshot().state("ex_welcome"));
+        store.receive("snapshot","d:ex_welcome=1;t:ex_tools:t0=1;d:ex_tools=1"); store.drain();
+        store.claim("ex_tools"); eq(null,store.poll()); store.choose("ex_tools","r_choice_tool",0); store.claim("ex_tools");
+        eq("claim_reward:ex_tools:r_choice_tool:1",store.poll());
+        store.claimAll(); store.disconnect(); store.drain(); eq(null,store.poll());
+        eq(false,store.active()); eq(AVAILABLE,store.getSnapshot().state("ex_welcome")); passed++;
     }
 
     private static void prefs() throws Exception {

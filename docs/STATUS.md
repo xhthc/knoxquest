@@ -80,3 +80,4 @@
 | 2026-12-26 | Phase 2.3 | `KnoxQuest_Client.jar` | `3bf1f38419e7628c64ad2571580318049de1711158161c59a837358a6b084c2b` | 99,446 bytes; 12 core groups, 4 ASM targets [OFFLINE-VERIFIED] |
 | 2026-12-26 | Phase 2.6.1 | `KnoxQuest_Client.jar` | `3aa87eaf14c3d80212c7b5fc936d2f74b3451712ab83e58ce45f60034e94656f` | 115,543 bytes; 22 core groups, 4 ASM targets [OFFLINE-VERIFIED] |
 | 2026-12-26 | Phase 2.6.2 | `KnoxQuest_Client.jar` | `2ab0365419e39be4d4a1d3747d242260b6e54d2a54909cdb0abbb9292c14c561` | 125,469 bytes; 24 core groups, 4 ASM targets [OFFLINE-VERIFIED] |
+| 2026-12-26 | Phase 3.2 | `KnoxQuest_Client.jar` | `744f1dd9dec9f24603a08582ce352b97970a33777427c849898b813aba612fb0` | 131,359 bytes; 26 core groups, Kahlua, 4 ASM targets [OFFLINE-VERIFIED] |

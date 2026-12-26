@@ -1,0 +1,140 @@
+require "KnoxQuest_Shared"
+KnoxQuestData = {}
+local D, K = KnoxQuestData, KnoxQuestShared
+
+local function read(mod, path, optional)
+    local reader = getModFileReader(mod,path)
+    if not reader and optional then return end
+    assert(reader, 'Missing '..mod..'/'..path)
+    local lines = {}
+    local line = reader:readLine()
+    while line do
+        lines[#lines+1] = line
+        line = reader:readLine()
+    end
+    reader:close()
+    return K.json(table.concat(lines,'\n'))
+end
+
+local function documents(mod, path)
+    local list = listFilesInModDirectory(mod,path)
+    local seen,names,result = {},{},{}
+    for i=0,list:size()-1 do
+        local file = list:get(i)
+        if not seen[file] and string.match(file,'^[^/\\]+%.json$') then
+            seen[file] = true
+            names[#names+1] = file
+        end
+    end
+    table.sort(names)
+    for _,name in ipairs(names) do result[#result+1] = read(mod,path..'/'..name) end
+    return result
+end
+
+local function register(ids,id,value)
+    assert(type(id)=='string' and string.match(id,'^[a-z0-9_]+$') and ids[id]==nil, 'Invalid or duplicate ID: '..tostring(id))
+    ids[id]=value
+end
+
+local function checkQuest(q, tables)
+    local tasks, rewards, deps = {},{},{}
+    local function reward(r)
+        register(rewards,r.id,true)
+        if r.tableId then assert(tables[r.tableId], 'Unknown reward table') end
+    end
+    for _,r in ipairs(q.rewards or {}) do reward(r) end
+    assert(#q.tasks>0, 'Missing tasks')
+    for _,t in ipairs(q.tasks) do
+        register(tasks,t.id,true)
+        local n=K.target(t)
+        assert(type(n)=='number' and n>0 and n==math.floor(n) and n<=2147483647, 'Invalid target')
+        if t.type=='CHECKMARK' then assert(n==1) end
+        for _,r in ipairs(t.bonusRewards or {}) do assert(t.optional==true); reward(r) end
+    end
+    for _,id in ipairs(q.dependencies or {}) do register(deps,id,true) end
+    local n=q.minRequiredDependencies or 0
+    assert(n>=0 and n==math.floor(n) and n<=#(q.dependencies or {}), 'Invalid dependency threshold')
+    assert(not q.dependencyMode or q.dependencyMode=='all' or q.dependencyMode=='one')
+end
+
+function D.load()
+    local mods, roots, packs, packIds = {}, {}, {}, {}
+    local active=getActivatedMods()
+    for i=0,active:size()-1 do mods[active:get(i)]=true end
+    local function discover(mod, base)
+        local index=read(mod,base..'index.json',true)
+        -- B42 lists files only. A single named pack can omit the index.
+        local ids=index and index.packs or {string.lower(mod)}
+        for _,id in ipairs(ids) do
+            if string.match(id,'^[a-z0-9_]+$') then
+                local path=base..id..'/'
+                local pack=read(mod,path..'pack.json',not index)
+                if pack and K.enabled(pack,mods) then
+                    assert(pack.id==id, 'Pack folder mismatch')
+                    register(packIds,id,true)
+                    roots[id]={mod=mod,path=path}
+                    packs[#packs+1]=pack
+                end
+            end
+        end
+    end
+    discover('KnoxQuest','media/data/packs/')
+    for mod in pairs(mods) do discover(mod,'media/data/knoxquest_packs/') end
+    table.sort(packs,function(a,b)
+        if a.priority==b.priority then return a.id<b.id end
+        return a.priority>b.priority
+    end)
+    local quests,tables,order,all,groupIds,chapterIds = {},{},{},{},{},{}
+    for _,pack in ipairs(packs) do
+        local mod,path=roots[pack.id].mod,roots[pack.id].path
+        local groups,localTables,localQuests,enabled,ids = {},{},{},{},{}
+        for _,g in ipairs(read(mod,path..'chapter_groups.json').groups) do
+            register(groupIds,g.id,true)
+            groups[g.id]=K.enabled(g,mods)
+        end
+        for _,t in ipairs(documents(mod,path..'reward_tables')) do
+            register(tables,t.id,t)
+            localTables[t.id]=true
+            assert(#t.entries>0)
+            for _,e in ipairs(t.entries) do assert(e.weight>0 and not e.tableId) end
+        end
+        for _,ch in ipairs(documents(mod,path..'chapters')) do
+            register(chapterIds,ch.id,true)
+            assert(groups[ch.groupId]~=nil, 'Unknown group')
+            for _,q in ipairs(ch.quests) do
+                register(all,q.id,true)
+                checkQuest(q,localTables)
+                localQuests[q.id]=q
+                enabled[q.id]=groups[ch.groupId] and K.enabled(ch,mods) and K.enabled(q,mods)
+                ids[#ids+1]=q.id
+            end
+        end
+        -- Iterative topological walk also handles long chains in Kahlua.
+        local children,pending = {},{}
+        local queue = {}
+        for _,id in ipairs(ids) do
+            local deps=localQuests[id].dependencies or {}
+            pending[id]=#deps
+            if #deps==0 then queue[#queue+1]=id end
+            for _,parent in ipairs(deps) do
+                assert(localQuests[parent], 'Unknown dependency')
+                local list=children[parent] or {}
+                list[#list+1]=id
+                children[parent]=list
+            end
+        end
+        local i=1
+        while i<=#queue do
+            local id=queue[i]
+            local q=localQuests[id]
+            if enabled[id] and K.unlocked(q,quests) then quests[id]=q; order[#order+1]=q end
+            for _,child in ipairs(children[id] or {}) do
+                pending[child]=pending[child]-1
+                if pending[child]==0 then queue[#queue+1]=child end
+            end
+            i=i+1
+        end
+        assert(#queue==#ids,'Quest cycle')
+    end
+    D.quests,D.tables,D.order,D.packs = quests,tables,order,packs
+end
