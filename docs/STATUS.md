@@ -1,6 +1,6 @@
 # KnoxQuest Project Status
 
-**Current Phase:** Phase 5 visual editor, draft publication and vanilla survival guide [OFFLINE-VERIFIED].
+**Current Phase:** Phase 5 visual editor, draft publication and vanilla survival guide installed on PC #1 [OFFLINE-VERIFIED].
 **Next Milestone:** SP acceptance, then a dedicated MP test with two clients [UNVERIFIED].
 
 > **Evidence Tags:** `[LIVE-VERIFIED]` (in-game PZ 42.23.0 + logs), `[TESTER-CLAIM]` (tester report awaiting log repro), `[OFFLINE-VERIFIED]` (`javap`/unit tests/offline `PatchEngine.applyPatches`), `[UNVERIFIED]` (untested runtime behavior).
@@ -15,6 +15,7 @@
 - [OFFLINE-VERIFIED] `scripts/verify_vanilla.py` matches 131 item/icon IDs, 17 perks, 15 entities, 13 recipes, two fluids, two animal types, one trait and eight visit/reveal centers to local 42.23.0 sources. This checks references. It does not establish that every objective can be completed in play.
 - [OFFLINE-VERIFIED] Java tests check undo during a save, stale and incomplete publications, a locked Windows file, rollback on Lua rejection and a client read failure after Lua acceptance. Kahlua tests simulate players, teams, missing editor metadata, stale claims, role changes, interleaved packets, a 524,288-unit draft, expiry across publication and crate ownership. Legacy crates without a pack and mod stay in the inventory and cannot be redeemed.
 - [OFFLINE-VERIFIED] `build/phase5/{1366x768,1920x1080}/` holds 22 OpenGL framebuffer captures per size on Intel Arc B580. The fixture checks the editor classes came from the packaged JAR. It uses installed fonts, 504 mappings to vanilla textures in memory, simulated input and server replies. Coverage includes the Russian picker, Here, import and undo, rejecting a cycle, removing an edge, an outstanding save during undo, a stale acknowledgement, revocation and session changes.
+- [OFFLINE-VERIFIED] Installed `1543c16` on PC #1. All five process checks in the deployment script found the game stopped. The installed JAR and approved entry both matched the Phase 4.6 review hash before replacement. `Zomboid/backups/knoxquest-phase5-20261227-032744/` contains the 47 previous files and approvals. Only `mods[256].jar_hash` changed. Preferences, eight fonts, five licenses, legacy Inter and OFL match their prior bytes. The 46 release files match the source, with `vanilla_b42` as the sole active pack. Installed validation, 61 core groups, Kahlua on a copy and both native capture runs against the installed JAR passed.
 - [UNVERIFIED] In disposable SP, test edits while paused, local pack reload, cancellation, inventory, grants, the clipboard, save/restart and cursor recapture. On a dedicated server, use two clients to check access changes, private draft recovery, concurrent publication, stale submissions, simultaneous claims, team transitions and persistence. Check Viewpoint, FrameGen and timings on both GPUs.
 
 ## Phase 4.6 history
