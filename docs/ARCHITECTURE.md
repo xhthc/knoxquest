@@ -49,12 +49,11 @@
 
 ## 3. External JSON Pack Discovery & Hot-Reload
 
-1. **Discovery Order:**
+1. **Discovery Order [OFFLINE-VERIFIED]:**
    - Base engine default theme: `KnoxQuest/42/media/data/theme.json`
-   - Built-in demo pack (disabled automatically if an external pack registers or if configured off): `KnoxQuest/42/media/data/example_pack/`
-   - External Quest Pack mods: Any enabled mod providing `media/data/knoxquest_pack/` (or registering via `KnoxQuest.registerPack(packManifest)` in `lua/shared/`).
+   - `KnoxQuest/42/media/data/packs/*/pack.json` in descending priority, then ID. See [pack format](PACK_FORMAT.md) for active mod requirements and ID scope.
 2. **Hot-Reload Flow (Dev & Edit Mode):**
-   - Theme hot-reload (`theme.json`): Client re-reads JSON and updates ImGui color/sizing tokens in place (font atlas rebuilds only if `font_file` or pixel sizes changed).
+   - [OFFLINE-VERIFIED] Ctrl+R reloads JSON and palette tokens. Font atlas changes require a restart.
    - Pack hot-reload (`draft -> publish`): Admin edits graph in Edit Mode -> saves draft JSON -> validates DAG (acyclic, valid refs) -> publishes -> server increments `packRevision` and broadcasts `pack_reloaded` to connected clients.
 
 ## 4. Threading & Lifecycle Discipline

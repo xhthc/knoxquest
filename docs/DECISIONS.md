@@ -49,3 +49,7 @@ All major architectural choices are recorded here. Do not silently reverse an AD
   2. Bind `Patch_DisplayUpdate` strictly to `org.lwjglx.opengl.Display.update(boolean)` (`strictMatch = true` + `@Patch.Argument(0) boolean processMessages`, no `@OnExit` or `displayUpdateDepth` counter) because `RenderThread` calls `Display.update(true)` directly (non-recursive) and ZB `2.3.4` `strictMatch = true` with 0-arg advice skips `(Z)V`.
   3. Use a tiny transparent Lua `ISPanel` anchor (`mod/42/media/lua/client/KnoxQuest_Bridge.lua`, `Type = "ISLiteratureUI"`) toggled from `KnoxQuestBridge.isOverlayOpen()` to unlock/relock Viewpoint's FPS cursor cleanly without touching `Viewpoint.jar` (note: in MP servers without `KnoxQuest` in `Mods=`, client Lua is skipped; a pure-Java MainThread fallback is tracked for post-F9 live verification).
 - **Consequences:** Clean offline weaving (`3/3` targets, `0` errors), zero Viewpoint bytecode coupling, and clean separation between pure-Java core (CI-testable without PZ JARs) and PZ runtime glue.
+
+## ADR-007: Pack registry and preview [OFFLINE-VERIFIED]
+
+Phase 2 reads every eligible `media/data/packs/*/pack.json`. Priority controls order only. Unique IDs prevent collisions in progress and camera memory. Dependencies and links target quests within one pack. `SnapshotStore` implements `ProgressStore` for local preview and publishes immutable snapshots on the RenderThread. Phase 3 adds trackers; Phase 4 owns server validation and grants [UNVERIFIED].

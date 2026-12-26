@@ -4,15 +4,15 @@
 
 **KnoxQuest** is a graph-based progression and survival guide engine for **Project Zomboid Build 42.23.0+** (Singleplayer & Multiplayer). Players open a clean zoomable/pannable node canvas, track chapters and dependencies, submit/complete tasks, and claim rewards. Pack authors ship pure JSON quest packs with zero Java compilation.
 
-## 2. Core Data Model
+## 2. Core Data Model [OFFLINE-VERIFIED]
 
 - **Chapter Groups:** Top-level tabs/folders grouping related chapters (`chapter_groups.json`).
 - **Chapters:** Ordered collections of quest nodes placed on a 2D coordinate grid `(x, y)` with directed acyclic dependencies (`chapters/<id>.json`).
 - **Quests (Nodes):**
-  - `id`, `title_key`, `desc_key`, optional `subtitle_key`, `icon` (vanilla/mod item fullType), `shape`, `size`, `x`, `y`.
-  - `dependencies`: array of prerequisite quest IDs; `dependency_requirement`: `all_completed` (default) or `one_completed`.
+  - `id`, `titleKey`, `descKey`, optional `subtitleKey`, `icon` (vanilla/mod item fullType), `shape`, `size`, optional `x`, `y`.
+  - `dependencies`: prerequisite quest IDs; `dependencyMode`: `all` (default) or `one`. See [pack format](PACK_FORMAT.md) for thresholds, filtering, zones and cross-chapter links. The schemas define the Phase 2 enums. Gameplay tracking and grants below are planned [UNVERIFIED].
   - `repeatable`: boolean (default `false`).
-  - `team_reward`: boolean (default **`false`** — rewards are per-player unless explicitly enabled per quest or per reward).
+  - `teamReward`: boolean on each reward (default `false`).
   - `optional`: boolean (default `false`, excluded from chapter 100% completion if true).
 - **Reward Tables (`reward_tables/<id>.json`):** Weighted loot tables backing Loot Crates.
 

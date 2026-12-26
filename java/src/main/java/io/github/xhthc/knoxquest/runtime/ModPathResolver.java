@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.CodeSource;
+import java.util.Set;
 
 /**
  * Resolves the KnoxQuest Build 42 mod root directory containing {@code media/data/}
@@ -16,6 +17,14 @@ import java.security.CodeSource;
  */
 public final class ModPathResolver {
     private ModPathResolver() {
+    }
+
+    public static Set<String> activeMods() {
+        try {
+            return Set.copyOf(ZomboidFileSystem.instance.getModIDs());
+        } catch (Throwable unavailable) {
+            return Set.of();
+        }
     }
 
     public static Path resolveModRoot() {

@@ -1,440 +1,255 @@
 package io.github.xhthc.knoxquest.core;
 
-import io.github.xhthc.knoxquest.core.QuestModel.ChapterData;
-import io.github.xhthc.knoxquest.core.QuestModel.QuestNode;
-import io.github.xhthc.knoxquest.core.QuestModel.RenderSnapshot;
-import io.github.xhthc.knoxquest.core.QuestModel.RewardSpec;
-import io.github.xhthc.knoxquest.core.QuestModel.TaskSpec;
-import io.github.xhthc.knoxquest.core.QuestModel.ThemeData;
-
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.DirectoryStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.nio.file.*;
+import java.util.*;
+import static io.github.xhthc.knoxquest.core.QuestModel.*;
 
-/**
- * Loads external KnoxQuest JSON files (theme, example_pack, EN/RU translations) from disk
- * and validates DAG integrity (unique IDs, valid dependencies, no cycles, max depth).
- * Never throws out of {@link #loadFromModRoot(Path, long)}.
- */
+/** One transaction per reload. All IDs are data, never paths. */
 public final class PackLoader {
-    private PackLoader() {
-    }
+    private final Set<String> mods;
+    private final List<Pack> packs = new ArrayList<>();
+    private final List<Group> groups = new ArrayList<>();
+    private final List<Chapter> chapters = new ArrayList<>();
+    private final Map<String,Quest> quests = new LinkedHashMap<>();
+    private final Map<String,RewardTable> tables = new LinkedHashMap<>();
+    private final Set<String> groupIds = new HashSet<>(), chapterIds = new HashSet<>(), questIds = new HashSet<>();
 
-    public static RenderSnapshot loadFromModRoot(Path modRoot, long revision) {
-        List<String> errors = new ArrayList<>();
-        ThemeData theme = ThemeData.defaults();
-        Map<String, String> enStrings = Collections.emptyMap();
-        Map<String, String> ruStrings = Collections.emptyMap();
-        List<ChapterData> chapters = new ArrayList<>();
-        int totalNodes = 0;
-        int maxDepth = 0;
+    public PackLoader(Set<String> mods) { this.mods = Set.copyOf(mods); }
 
-        if (modRoot == null || !Files.isDirectory(modRoot)) {
-            errors.add("Mod root directory not found: " + modRoot);
-            return new RenderSnapshot(revision, System.currentTimeMillis(), modRoot, theme,
-                    chapters, enStrings, ruStrings, 0, 0, errors);
-        }
-
-        Path mediaDir = modRoot.resolve("media");
-        Path dataDir = mediaDir.resolve("data");
-
-        // 1. Load theme.json
-        Path themeFile = dataDir.resolve("theme.json");
-        if (Files.isRegularFile(themeFile)) {
-            try {
-                Map<String, Object> obj = MiniJson.parseObject(readUtf8(themeFile));
-                theme = parseTheme(obj);
-            } catch (Exception ex) {
-                errors.add("theme.json: " + ex.getMessage());
-            }
-        } else {
-            errors.add("Missing theme.json at " + themeFile);
-        }
-
-        // 2. Load EN / RU IG_UI.json translations
-        Path trBase = mediaDir.resolve("lua").resolve("shared").resolve("Translate");
-        enStrings = loadTranslationMap(trBase.resolve("EN").resolve("IG_UI.json"), "EN/IG_UI.json", errors);
-        ruStrings = loadTranslationMap(trBase.resolve("RU").resolve("IG_UI.json"), "RU/IG_UI.json", errors);
-
-        // 3. Load external pack (example_pack)
-        Path packDir = dataDir.resolve("example_pack");
-        if (!Files.isDirectory(packDir)) {
-            errors.add("Missing pack directory: " + packDir);
-        } else {
-            loadPack(packDir, theme, chapters, errors);
-        }
-
-        // 4. Validate DAG across all loaded chapters
-        DagCheckResult dag = validateDag(chapters);
-        errors.addAll(dag.errors);
-        totalNodes = dag.nodeCount;
-        maxDepth = dag.maxDepth;
-
-        return new RenderSnapshot(revision, System.currentTimeMillis(), modRoot, theme,
-                chapters, enStrings, ruStrings, totalNodes, maxDepth, errors);
-    }
-
-    public static final class DagCheckResult {
-        public final int nodeCount;
-        public final int maxDepth;
-        public final List<String> errors;
-
-        public DagCheckResult(int nodeCount, int maxDepth, List<String> errors) {
-            this.nodeCount = nodeCount;
-            this.maxDepth = maxDepth;
-            this.errors = Collections.unmodifiableList(errors);
-        }
-    }
-
-    public static DagCheckResult validateDag(List<ChapterData> chapters) {
-        List<String> errors = new ArrayList<>();
-        Map<String, QuestNode> allNodes = new LinkedHashMap<>();
-        for (ChapterData ch : chapters) {
-            for (QuestNode q : ch.quests) {
-                if (allNodes.containsKey(q.id)) {
-                    errors.add("Duplicate quest id: " + q.id);
-                } else {
-                    allNodes.put(q.id, q);
-                }
+    public Book load(Path root) throws IOException {
+        require(root != null, "Missing mod root");
+        Path data = root.resolve("media/data"), dir = data.resolve("packs");
+        ThemeData theme = theme(read(data.resolve("theme.json")));
+        try (var stream = Files.list(dir)) {
+            for (Path path : stream.filter(Files::isDirectory).sorted().toList()) {
+                var m = read(path.resolve("pack.json"));
+                String id = id(m);
+                require(path.getFileName().toString().equals(id), "Pack folder mismatch: " + id);
+                var pack = new Pack(id, text(m,"nameKey"), text(m,"author"), text(m,"version"),
+                        integer(m,"priority",0), strings(m,"requiresMods"));
+                if (mods.containsAll(pack.requiresMods())) packs.add(pack);
             }
         }
+        packs.sort(Comparator.comparingInt(Pack::priority).reversed().thenComparing(Pack::id));
+        for (Pack pack : packs) loadPack(dir.resolve(pack.id()), pack, theme);
+        var children = new HashMap<String,List<String>>();
+        var depth = new HashMap<String,Integer>();
+        int longest = 0;
+        for (var q : quests.values()) {
+            int level = 1;
+            for (String dep : q.dependencies()) if (quests.containsKey(dep)) {
+                children.computeIfAbsent(dep, k -> new ArrayList<>()).add(q.id());
+                level = Math.max(level, depth.get(dep) + 1);
+            }
+            longest = Math.max(longest, level);
+            depth.put(q.id(), level);
+        }
+        children.replaceAll((id, list) -> List.copyOf(list));
+        Path tr = root.resolve("media/lua/shared/Translate");
+        return new Book(root, theme, List.copyOf(packs), List.copyOf(groups), List.copyOf(chapters),
+                Collections.unmodifiableMap(new LinkedHashMap<>(quests)), Map.copyOf(tables), Map.copyOf(children),
+                translations(tr.resolve("EN/IG_UI.json")), translations(tr.resolve("RU/IG_UI.json")), longest);
+    }
 
-        for (QuestNode q : allNodes.values()) {
-            for (String dep : q.dependencies) {
-                if (q.id.equals(dep)) {
-                    errors.add("Self-dependency on quest: " + q.id);
-                } else if (!allNodes.containsKey(dep)) {
-                    errors.add("Quest '" + q.id + "' depends on missing quest '" + dep + "'");
-                }
+    private void loadPack(Path dir, Pack pack, ThemeData theme) throws IOException {
+        var localGroups = new HashMap<String,Group>();
+        for (var m : objects(read(dir.resolve("chapter_groups.json")), "groups")) {
+            String id = unique(groupIds, m);
+            localGroups.put(id, new Group(id, pack.id(), text(m,"titleKey"), integer(m,"order",0), text(m,"icon"),
+                    color(m,"accentHex",theme.color("text_secondary")), flag(m,"defaultCollapsed"), strings(m,"requiresMods")));
+        }
+        Set<String> tableIds = new HashSet<>();
+        if (Files.isDirectory(dir.resolve("reward_tables"))) for (var m : files(dir.resolve("reward_tables"))) {
+            String id = unique(tableIds, m);
+            require(!tables.containsKey(id), "Duplicate table: " + id);
+            var entries = objects(m,"entries").stream().map(e -> reward(e, true, tableIds)).toList();
+            require(!entries.isEmpty(), "Empty reward table " + id);
+            tables.put(id, new RewardTable(id, text(m,"titleKey"), positive(m,"rolls",1), entries));
+        }
+        var raw = new LinkedHashMap<String,Map<String,Object>>();
+        var local = new LinkedHashMap<String,Quest>();
+        var positions = new HashMap<String,Node>();
+        var enabled = new HashSet<String>();
+        for (var m : files(dir.resolve("chapters"))) {
+            String cid = unique(chapterIds, m);
+            var group = localGroups.get(text(m,"groupId"));
+            require(group != null, "Unknown group for " + cid);
+            raw.put(cid, m);
+            if (mods.containsAll(group.requiresMods()) && mods.containsAll(strings(m,"requiresMods"))) enabled.add(cid);
+            String shape = shape(m,"defaultShape",theme.defaultShape());
+            float size = size(m,"defaultSize",1);
+            for (var item : objects(m,"quests")) {
+                unique(questIds, item);
+                Quest q = quest(item, cid, shape, size, tableIds);
+                local.put(q.id(), q);
+                positions.put(q.id(), node(item, q, false));
             }
         }
-
-        // 3-color DFS for cycle detection & longest-path depth computation
-        Map<String, Integer> color = new HashMap<>(); // 0=unvisited, 1=visiting, 2=done
-        Map<String, Integer> depth = new HashMap<>();
-        int maxDepth = 0;
-        for (String id : allNodes.keySet()) {
-            if (color.getOrDefault(id, 0) == 0) {
-                int d = dfsDepth(id, allNodes, color, depth, new ArrayList<>(), errors);
-                if (d > maxDepth) {
-                    maxDepth = d;
-                }
+        var order = DagLayout.order(local);
+        var byChapter = new HashMap<String,List<Node>>();
+        for (String id : order.sorted()) {
+            Quest q = local.get(id);
+            if (!enabled.contains(q.chapterId()) || !mods.containsAll(q.requiresMods())) continue;
+            if (q.dependencies().stream().filter(quests::containsKey).count() < q.needed()) continue;
+            quests.put(id, q);
+            byChapter.computeIfAbsent(q.chapterId(), k -> new ArrayList<>()).add(positions.get(id));
+        }
+        var active = new ArrayList<Chapter>();
+        for (var m : raw.values()) {
+            String cid = id(m);
+            var nodes = new ArrayList<Node>();
+            Set<String> links = new HashSet<>(), zoneIds = new HashSet<>();
+            for (var link : objects(m,"quest_links")) {
+                String target = text(link,"questId");
+                Quest q = local.get(target);
+                require(q != null && !q.chapterId().equals(cid) && links.add(target), "Invalid quest link: " + target);
+                if (quests.containsKey(target)) nodes.add(node(link, q, true));
             }
-        }
-        return new DagCheckResult(allNodes.size(), maxDepth, errors);
-    }
-
-    private static int dfsDepth(
-            String id,
-            Map<String, QuestNode> allNodes,
-            Map<String, Integer> color,
-            Map<String, Integer> depth,
-            List<String> stack,
-            List<String> errors) {
-        color.put(id, 1);
-        stack.add(id);
-        int bestDep = 0;
-        QuestNode node = allNodes.get(id);
-        if (node != null) {
-            for (String dep : node.dependencies) {
-                if (!allNodes.containsKey(dep) || id.equals(dep)) {
-                    continue;
-                }
-                int st = color.getOrDefault(dep, 0);
-                if (st == 1) {
-                    int idx = stack.indexOf(dep);
-                    StringBuilder cycle = new StringBuilder();
-                    for (int i = Math.max(0, idx); i < stack.size(); i++) {
-                        cycle.append(stack.get(i)).append(" -> ");
-                    }
-                    cycle.append(dep);
-                    errors.add("DAG cycle detected: " + cycle);
-                } else if (st == 0) {
-                    int dd = dfsDepth(dep, allNodes, color, depth, stack, errors);
-                    if (dd > bestDep) {
-                        bestDep = dd;
-                    }
-                } else {
-                    int dd = depth.getOrDefault(dep, 1);
-                    if (dd > bestDep) {
-                        bestDep = dd;
-                    }
-                }
+            if (!enabled.contains(cid) || !byChapter.containsKey(cid)) continue;
+            nodes.addAll(byChapter.get(cid));
+            var placed = DagLayout.place(nodes, theme.baseNodeSizePx());
+            var index = new HashMap<String,Node>();
+            for (var n : placed) index.put(n.quest().id(), n);
+            var edges = new ArrayList<Edge>();
+            for (var n : placed) if (!n.quest().hideDependencyLines()) {
+                for (String dep : n.quest().dependencies()) if (index.containsKey(dep)) edges.add(new Edge(index.get(dep), n));
             }
-        }
-        stack.remove(stack.size() - 1);
-        color.put(id, 2);
-        int myDepth = bestDep + 1;
-        depth.put(id, myDepth);
-        return myDepth;
-    }
-
-    private static void loadPack(Path packDir, ThemeData theme, List<ChapterData> outChapters, List<String> errors) {
-        Set<String> validGroups = new HashSet<>();
-        Path cgFile = packDir.resolve("chapter_groups.json");
-        if (Files.isRegularFile(cgFile)) {
-            try {
-                Map<String, Object> cg = MiniJson.parseObject(readUtf8(cgFile));
-                for (Object item : asList(cg.get("groups"))) {
-                    Map<String, Object> gm = asMap(item);
-                    String gid = asString(gm.get("id"), "");
-                    if (!gid.isEmpty()) {
-                        validGroups.add(gid);
-                    }
-                }
-            } catch (Exception ex) {
-                errors.add("chapter_groups.json: " + ex.getMessage());
+            var zones = new ArrayList<Zone>();
+            for (var z : objects(m,"zones")) {
+                String id = unique(zoneIds, z);
+                float w = number(z,"w",0), h = number(z,"h",0);
+                require(w > 0 && h > 0 && z.containsKey("tintHex"), "Bad zone bounds or tint: " + id);
+                zones.add(new Zone(id, text(z,"labelKey"), coord(z,"x"), coord(z,"y"), w,h,color(z,"tintHex",0)));
             }
-        } else {
-            errors.add("Missing chapter_groups.json");
+            active.add(new Chapter(cid, text(m,"groupId"), text(m,"titleKey"), text(m,"icon"), integer(m,"order",0),
+                    shape(m,"defaultShape",theme.defaultShape()), size(m,"defaultSize",1), color(m,"bgTint",0),
+                    flag(m,"hideUntilUnlocked"), strings(m,"requiresMods"), List.copyOf(zones), placed, List.copyOf(edges)));
         }
-
-        // Validate reward tables JSON syntax
-        Path rtDir = packDir.resolve("reward_tables");
-        Set<String> rewardTables = new HashSet<>();
-        if (Files.isDirectory(rtDir)) {
-            for (Path file : listJsonFiles(rtDir, errors)) {
-                try {
-                    Map<String, Object> rt = MiniJson.parseObject(readUtf8(file));
-                    String rid = asString(rt.get("id"), "");
-                    if (!rid.isEmpty()) {
-                        rewardTables.add(rid);
-                    }
-                } catch (Exception ex) {
-                    errors.add(file.getFileName() + ": " + ex.getMessage());
-                }
-            }
-        }
-
-        Path chDir = packDir.resolve("chapters");
-        if (!Files.isDirectory(chDir)) {
-            errors.add("Missing chapters directory");
-            return;
-        }
-
-        for (Path file : listJsonFiles(chDir, errors)) {
-            try {
-                Map<String, Object> ch = MiniJson.parseObject(readUtf8(file));
-                String cid = asString(ch.get("id"), "");
-                String gid = asString(ch.get("group_id"), "");
-                if (!validGroups.isEmpty() && !validGroups.contains(gid)) {
-                    errors.add("Chapter '" + cid + "' references unknown group_id '" + gid + "'");
-                }
-                String defShape = normalizeShape(asString(ch.get("default_quest_shape"), theme.defaultShape));
-                List<QuestNode> nodes = new ArrayList<>();
-                for (Object qObj : asList(ch.get("quests"))) {
-                    Map<String, Object> qm = asMap(qObj);
-                    String qid = asString(qm.get("id"), "");
-                    if (qid.isEmpty()) {
-                        errors.add(file.getFileName() + ": quest missing id");
-                        continue;
-                    }
-                    List<String> deps = new ArrayList<>();
-                    for (Object d : asList(qm.get("dependencies"))) {
-                        if (d instanceof String) {
-                            deps.add((String) d);
-                        }
-                    }
-                    List<TaskSpec> tasks = new ArrayList<>();
-                    for (Object tObj : asList(qm.get("tasks"))) {
-                        Map<String, Object> tm = asMap(tObj);
-                        String tid = asString(tm.get("id"), "task");
-                        String ttype = asString(tm.get("type"), "checkmark");
-                        tasks.add(new TaskSpec(tid, ttype, summarizeTask(ttype, tm)));
-                    }
-                    List<RewardSpec> rewards = new ArrayList<>();
-                    for (Object rObj : asList(qm.get("rewards"))) {
-                        Map<String, Object> rm = asMap(rObj);
-                        String rid = asString(rm.get("id"), "reward");
-                        String rtype = asString(rm.get("type"), "item");
-                        if ("loot_crate".equals(rtype)) {
-                            String tableId = asString(rm.get("table_id"), "");
-                            if (!rewardTables.contains(tableId)) {
-                                errors.add("Quest '" + qid + "' references unknown reward table '" + tableId + "'");
-                            }
-                        }
-                        rewards.add(new RewardSpec(rid, rtype, summarizeReward(rtype, rm)));
-                    }
-                    nodes.add(new QuestNode(
-                            qid,
-                            asString(qm.get("title_key"), ""),
-                            asString(qm.get("desc_key"), ""),
-                            asString(qm.get("icon"), ""),
-                            normalizeShape(asString(qm.get("shape"), defShape)),
-                            asFloat(qm.get("size"), 1.0f),
-                            asFloat(qm.get("x"), 0.0f),
-                            asFloat(qm.get("y"), 0.0f),
-                            deps,
-                            asString(qm.get("dependency_requirement"), "all_completed"),
-                            tasks,
-                            rewards
-                    ));
-                }
-                outChapters.add(new ChapterData(
-                        cid,
-                        gid,
-                        asString(ch.get("title_key"), ""),
-                        asString(ch.get("title_fallback"), cid),
-                        asString(ch.get("icon"), ""),
-                        asInt(ch.get("order"), 0),
-                        defShape,
-                        nodes
-                ));
-            } catch (Exception ex) {
-                errors.add(file.getFileName() + ": " + ex.getMessage());
-            }
-        }
-        outChapters.sort(Comparator.comparingInt((ChapterData c) -> c.order).thenComparing(c -> c.id));
+        active.sort(Comparator.comparingInt(Chapter::order).thenComparing(Chapter::id));
+        localGroups.values().stream().sorted(Comparator.comparingInt(Group::order).thenComparing(Group::id)).forEach(g -> {
+            var list = active.stream().filter(c -> c.groupId().equals(g.id())).toList();
+            if (!list.isEmpty()) { groups.add(g); chapters.addAll(list); }
+        });
     }
 
-    private static String normalizeShape(String shape) {
-        if ("rsquare".equals(shape)) {
-            return "rounded_square";
-        }
-        return shape == null || shape.isEmpty() ? "rounded_square" : shape;
+    private static Node node(Map<String,Object> m, Quest q, boolean link) {
+        if (!link && !m.containsKey("x") && !m.containsKey("y")) return new Node(q, Float.NaN, Float.NaN, false);
+        return new Node(q, coord(m,"x"), coord(m,"y"), link);
     }
 
-    private static String summarizeTask(String type, Map<String, Object> tm) {
-        if ("checkmark".equals(type)) {
-            return "Checkmark (click to complete)";
+    private static Quest quest(Map<String,Object> m, String cid, String shape, float size, Set<String> tables) {
+        String id = id(m), tier = str(m,"tier","standard"), mode = str(m,"dependencyMode","all");
+        var deps = strings(m,"dependencies");
+        int min = integer(m,"minRequiredDependencies",0);
+        require(str(m,"chapterId",cid).equals(cid) && Set.of("standard","milestone","key").contains(tier)
+                && Set.of("one","all").contains(mode) && min >= 0 && min <= deps.size(), "Invalid quest settings: " + id);
+        Set<String> taskIds = new HashSet<>(), rewardIds = new HashSet<>();
+        var tasks = new ArrayList<TaskSpec>();
+        for (var t : objects(m,"tasks")) {
+            TaskType type = TaskType.valueOf(text(t,"type"));
+            int count = positive(t,"count",positive(t,"level",positive(t,"amount",1)));
+            require(type != TaskType.CHECKMARK || count == 1, "CHECKMARK count must be 1");
+            tasks.add(new TaskSpec(unique(taskIds,t), type, str(t,"labelKey",""), str(t,"icon",str(t,"item","")),
+                    count, flag(t,"consume"), flag(t,"optional"), t));
         }
-        if ("item".equals(type)) {
-            return "Item: " + asString(tm.get("item"), "?") + " x" + asInt(tm.get("count"), 1);
-        }
-        if ("build".equals(type)) {
-            return "Build: " + asString(tm.get("target"), "ANY") + " x" + asInt(tm.get("count"), 1);
-        }
-        return type + " x" + asInt(tm.get("count"), 1);
+        require(!tasks.isEmpty(), "Missing tasks: " + id);
+        var rewards = new ArrayList<RewardSpec>();
+        for (var r : objects(m,"rewards")) { unique(rewardIds,r); rewards.add(reward(r,false,tables)); }
+        return new Quest(id, cid, text(m,"titleKey"), str(m,"subtitleKey",""), text(m,"descKey"), size(m,"size",size),
+                shape(m,"shape",shape), text(m,"icon"), flag(m,"optional"), tier, deps, mode, min,
+                flag(m,"hideUntilDepsComplete"), flag(m,"hideDependencyLines"), flag(m,"hideLockIcon"),
+                flag(m,"autoClaim"), flag(m,"repeatable"), strings(m,"requiresMods"), List.copyOf(tasks), List.copyOf(rewards));
     }
 
-    private static String summarizeReward(String type, Map<String, Object> rm) {
-        if ("item".equals(type)) {
-            return "Item: " + asString(rm.get("item"), "?") + " x" + asInt(rm.get("count"), 1);
+    private static RewardSpec reward(Map<String,Object> m, boolean entry, Set<String> tables) {
+        var type = RewardType.valueOf(text(m,"type"));
+        String table = str(m,"tableId","");
+        switch (type) {
+            case CHOICE, RANDOM, LOOT_CRATE, ALL_TABLE -> require(!entry && tables.contains(table), "Invalid table: " + table);
+            case ITEM -> text(m,"item");
+            case XP -> { text(m,"perk"); positive(m,"amount",0); }
+            default -> text(m,"labelKey");
         }
-        if ("xp".equals(type)) {
-            return "XP: " + asString(rm.get("perk"), "?") + " +" + asInt(rm.get("amount"), 0);
-        }
-        if ("loot_crate".equals(type)) {
-            return "Loot Crate: " + asString(rm.get("table_id"), "?");
-        }
-        if ("choice".equals(type)) {
-            return "Choice (" + asList(rm.get("choices")).size() + " options)";
-        }
-        return type;
+        float weight = number(m,"weight",entry ? 0 : 1);
+        require(weight > 0, "Invalid weight");
+        return new RewardSpec(entry ? "" : id(m), type, str(m,"labelKey",""), str(m,"icon",str(m,"item","")),
+                positive(m,"count",positive(m,"amount",1)), table, flag(m,"teamReward"), weight, m);
     }
 
-    private static ThemeData parseTheme(Map<String, Object> obj) {
-        ThemeData d = ThemeData.defaults();
-        Map<String, Object> pal = asMap(obj.get("palette"));
-        Map<String, Object> typ = asMap(obj.get("typography"));
-        Map<String, Object> nod = asMap(obj.get("nodes"));
-        Map<String, Object> mot = asMap(obj.get("motion"));
-        return new ThemeData(
-                asString(obj.get("name"), d.name),
-                QuestModel.parseHexAbgr(asString(pal.get("canvas_bg"), null), d.canvasBg),
-                QuestModel.parseHexAbgr(asString(pal.get("canvas_grid"), null), d.canvasGrid),
-                QuestModel.parseHexAbgr(asString(pal.get("panel_bg"), null), d.panelBg),
-                QuestModel.parseHexAbgr(asString(pal.get("panel_elevated"), null), d.panelElevated),
-                QuestModel.parseHexAbgr(asString(pal.get("border_subtle"), null), d.borderSubtle),
-                QuestModel.parseHexAbgr(asString(pal.get("border_strong"), null), d.borderStrong),
-                QuestModel.parseHexAbgr(asString(pal.get("text_primary"), null), d.textPrimary),
-                QuestModel.parseHexAbgr(asString(pal.get("text_secondary"), null), d.textSecondary),
-                QuestModel.parseHexAbgr(asString(pal.get("text_muted"), null), d.textMuted),
-                QuestModel.parseHexAbgr(asString(pal.get("accent_primary"), null), d.accentPrimary),
-                QuestModel.parseHexAbgr(asString(pal.get("state_locked"), null), d.stateLocked),
-                QuestModel.parseHexAbgr(asString(pal.get("state_available"), null), d.stateAvailable),
-                QuestModel.parseHexAbgr(asString(pal.get("state_in_progress"), null), d.stateInProgress),
-                QuestModel.parseHexAbgr(asString(pal.get("state_claimable"), null), d.stateClaimable),
-                QuestModel.parseHexAbgr(asString(pal.get("state_completed"), null), d.stateCompleted),
-                QuestModel.parseHexAbgr(asString(pal.get("edge_locked"), null), d.edgeLocked),
-                QuestModel.parseHexAbgr(asString(pal.get("edge_unlocked"), null), d.edgeUnlocked),
-                QuestModel.parseHexAbgr(asString(pal.get("edge_completed"), null), d.edgeCompleted),
-                asString(typ.get("font_file"), d.fontFile),
-                asFloat(typ.get("base_size_px"), d.baseSizePx),
-                asFloat(typ.get("title_size_px"), d.titleSizePx),
-                asFloat(typ.get("label_size_px"), d.labelSizePx),
-                normalizeShape(asString(nod.get("default_shape"), d.defaultShape)),
-                asFloat(nod.get("base_size_px"), d.baseNodeSizePx),
-                asFloat(nod.get("border_thickness_px"), d.borderThicknessPx),
-                asFloat(nod.get("edge_thickness_px"), d.edgeThicknessPx),
-                asBool(mot.get("reduced_motion_default"), d.reducedMotionDefault),
-                asFloat(mot.get("hover_scale"), d.hoverScale)
-        );
+    static ThemeData theme(Map<String,Object> m) {
+        var colors = new HashMap<String,Integer>();
+        var palette = map(m.getOrDefault("palette",Map.of()));
+        for (String key : palette.keySet()) colors.put(key, color(palette,key,0));
+        var t = map(m.getOrDefault("typography",Map.of()));
+        var n = map(m.getOrDefault("nodes",Map.of()));
+        var a = map(m.getOrDefault("motion",Map.of()));
+        String edge = str(m,"edgeStyle","bezier");
+        require(Set.of("bezier","orthogonal","straight").contains(edge), "Invalid edgeStyle");
+        float diameter = number(n,"base_size_px",64);
+        require(diameter >= 24 && diameter <= 96, "Invalid node diameter");
+        return new ThemeData(Map.copyOf(colors), str(t,"font_file","media/fonts/Inter-Regular.ttf"),
+                number(t,"base_size_px",15), number(t,"title_size_px",20), number(t,"label_size_px",13),
+                shape(n,"default_shape","rsquare"), diameter, number(n,"border_thickness_px",2), number(n,"edge_thickness_px",2),
+                edge, flag(a,"reduced_motion_default"), number(a,"hover_scale",1.06f), number(a,"claimable_pulse_hz",1.2f));
     }
 
-    private static Map<String, String> loadTranslationMap(Path file, String label, List<String> errors) {
-        if (!Files.isRegularFile(file)) {
-            errors.add("Missing translation file: " + label);
-            return Collections.emptyMap();
+    private static Map<String,String> translations(Path p) throws IOException {
+        var out = new HashMap<String,String>();
+        read(p).forEach((key,val) -> out.put(key, (String)val));
+        return Map.copyOf(out);
+    }
+    private static Map<String,Object> read(Path p) throws IOException {
+        try { return MiniJson.parseObject(Files.readString(p)); }
+        catch (IllegalArgumentException ex) { throw new IOException(p.getFileName() + ": " + ex.getMessage(), ex); }
+    }
+    private static List<Map<String,Object>> files(Path path) throws IOException {
+        var result = new ArrayList<Map<String,Object>>();
+        try (var stream = Files.list(path)) {
+            for (Path file : stream.filter(f -> f.toString().endsWith(".json")).sorted().toList()) result.add(read(file));
         }
-        try {
-            Map<String, Object> raw = MiniJson.parseObject(readUtf8(file));
-            Map<String, String> out = new LinkedHashMap<>();
-            for (Map.Entry<String, Object> e : raw.entrySet()) {
-                if (e.getValue() instanceof String) {
-                    out.put(e.getKey(), (String) e.getValue());
-                }
-            }
-            return Collections.unmodifiableMap(out);
-        } catch (Exception ex) {
-            errors.add(label + ": " + ex.getMessage());
-            return Collections.emptyMap();
-        }
+        return result;
     }
-
-    private static List<Path> listJsonFiles(Path dir, List<String> errors) {
-        List<Path> files = new ArrayList<>();
-        try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, "*.json")) {
-            for (Path p : stream) {
-                if (Files.isRegularFile(p)) {
-                    files.add(p);
-                }
-            }
-        } catch (IOException ex) {
-            errors.add("Failed listing " + dir + ": " + ex.getMessage());
-        }
-        files.sort(Comparator.comparing(p -> p.getFileName().toString()));
-        return files;
-    }
-
-    private static String readUtf8(Path file) throws IOException {
-        return Files.readString(file, StandardCharsets.UTF_8);
-    }
-
     @SuppressWarnings("unchecked")
-    private static Map<String, Object> asMap(Object v) {
-        return v instanceof Map ? (Map<String, Object>) v : Collections.emptyMap();
+    private static Map<String,Object> map(Object obj) { return (Map<String,Object>)Objects.requireNonNull(obj); }
+    private static List<Map<String,Object>> objects(Map<String,Object> m, String key) {
+        return ((List<?>)m.getOrDefault(key,List.of())).stream().map(PackLoader::map).toList();
     }
-
-    @SuppressWarnings("unchecked")
-    private static List<Object> asList(Object v) {
-        return v instanceof List ? (List<Object>) v : Collections.emptyList();
+    private static List<String> strings(Map<String,Object> m, String key) {
+        var values = ((List<?>)m.getOrDefault(key,List.of())).stream().map(String.class::cast).toList();
+        require(values.stream().noneMatch(String::isBlank) && new HashSet<>(values).size() == values.size(), "Invalid " + key);
+        return values;
     }
-
-    private static String asString(Object v, String def) {
-        return v instanceof String ? (String) v : def;
+    private static String unique(Set<String> ids, Map<String,Object> m) {
+        String id = id(m); require(ids.add(id), "Duplicate id: " + id); return id;
     }
-
-    private static float asFloat(Object v, float def) {
-        return v instanceof Number ? ((Number) v).floatValue() : def;
+    private static String id(Map<String,Object> m) {
+        String id = text(m,"id"); require(id.matches("[a-z0-9_]+"), "Invalid id: " + id); return id;
     }
-
-    private static int asInt(Object v, int def) {
-        return v instanceof Number ? ((Number) v).intValue() : def;
+    private static String str(Map<String,Object> m, String k, String fallback) { return m.containsKey(k) ? text(m,k) : fallback; }
+    private static String text(Map<String,Object> m, String k) {
+        require(m.get(k) instanceof String s && !s.isBlank(), "Missing or invalid " + k); return (String)m.get(k);
     }
-
-    private static boolean asBool(Object v, boolean def) {
-        return v instanceof Boolean ? (Boolean) v : def;
+    private static boolean flag(Map<String,Object> m, String k) { return (boolean)m.getOrDefault(k,false); }
+    private static int integer(Map<String,Object> m, String k, int fallback) {
+        Number n = (Number)m.getOrDefault(k,fallback); require(n.intValue() == n.doubleValue(), "Invalid " + k); return n.intValue();
     }
+    private static int positive(Map<String,Object> m, String k, int fallback) {
+        int n = integer(m,k,fallback); require(n > 0, "Invalid " + k); return n;
+    }
+    private static float number(Map<String,Object> m, String k, float fallback) {
+        float n = ((Number)m.getOrDefault(k,fallback)).floatValue(); require(Float.isFinite(n), "Invalid " + k); return n;
+    }
+    private static float coord(Map<String,Object> m, String k) { return number(m,k,Float.NaN); }
+    private static float size(Map<String,Object> m, String k, float fallback) {
+        float n = number(m,k,fallback); require(n >= .5 && n <= 3, "Invalid " + k); return n;
+    }
+    private static String shape(Map<String,Object> m, String k, String fallback) {
+        String s = str(m,k,fallback); require(SHAPES.contains(s), "Invalid shape: " + s); return s;
+    }
+    private static int color(Map<String,Object> m, String k, int fallback) {
+        if (!m.containsKey(k)) return fallback;
+        String v = text(m,k); require(v.matches("#[a-fA-F0-9]{6}([a-fA-F0-9]{2})?"), "Invalid " + k); return parseHexAbgr(v, fallback);
+    }
+    private static void require(boolean valid, String msg) { if (!valid) throw new IllegalArgumentException(msg); }
 }

@@ -6,18 +6,21 @@ Checks:
   2. Pack DAG validation (unique IDs, valid dependencies, no cycles, valid reward_table refs)
   3. Lua 7-bit ASCII check + Kahlua / Lua 5.1 pitfall lint
   4. Secret, private-IP, local-path, and forbidden binary file leak guard
-  5. EN/RU translation key parity + example_pack key coverage
+  5. EN/RU translation key parity + all pack keys
   6. docs/CODEBASE_MAP.md generation (--update-map) or drift check
 """
 
 from __future__ import annotations
 
 import argparse
+import graphlib
 import json
+import math
 import os
 import re
 import sys
 from pathlib import Path
+from functools import cache
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -57,31 +60,6 @@ SELF_SCAN_EXEMPT = {
     "scripts/validate_all.py",
     "scripts/make_review_packet.py",
 }
-
-VALID_SHAPES = {"circle", "rounded_square", "square", "hexagon", "diamond", "gear"}
-VALID_TASK_TYPES = {
-    "item",
-    "fluid",
-    "kill",
-    "skill",
-    "craft",
-    "build",
-    "animal",
-    "repair",
-    "eat",
-    "read",
-    "heal",
-    "fish",
-    "farm",
-    "harvest",
-    "drive",
-    "visit",
-    "checkmark",
-}
-VALID_REWARD_TYPES = {"item", "xp", "choice", "loot_crate", "title", "map_reveal", "map_pin"}
-HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$")
-ID_RE = re.compile(r"^[a-z0-9_]+$")
-
 
 def rel(path: Path) -> str:
     return path.relative_to(ROOT).as_posix()
@@ -189,162 +167,134 @@ def check_json_and_schemas(errors: list[str]) -> None:
             except Exception as exc:
                 errors.append(f"[JSONC] Invalid JSONC in {rel(p)}: {exc}")
 
-    # Validate theme.json structural contract
-    theme_path = ROOT / "mod" / "42" / "media" / "data" / "theme.json"
-    if theme_path.exists():
-        theme = json.loads(theme_path.read_text(encoding="utf-8"))
-        for key in ("schema_version", "name", "palette", "typography", "nodes", "motion"):
-            if key not in theme:
-                errors.append(f"[THEME] Missing required key '{key}' in {rel(theme_path)}")
-        if theme.get("schema_version") != 1:
-            errors.append(f"[THEME] Expected schema_version=1 in {rel(theme_path)}")
-        palette = theme.get("palette", {})
-        for k, v in palette.items():
-            if not isinstance(v, str) or not HEX_COLOR_RE.match(v):
-                errors.append(f"[THEME] Invalid hex color palette.{k}={v!r} in {rel(theme_path)}")
-        nodes = theme.get("nodes", {})
-        if nodes.get("default_shape") not in VALID_SHAPES:
-            errors.append(f"[THEME] Invalid default_shape={nodes.get('default_shape')!r}")
+    try:
+        document(ROOT / 'mod/42/media/data/theme.json', 'theme')
+    except (ValueError, KeyError, OSError) as exc:
+        errors.append(f'[THEME] {exc}')
 
 
-def validate_pack(pack_dir: Path, errors: list[str]) -> set[str]:
-    """Validate a KnoxQuest JSON pack directory; returns referenced translation keys."""
-    tr_keys: set[str] = set()
-    cg_path = pack_dir / "chapter_groups.json"
-    if not cg_path.exists():
-        errors.append(f"[PACK] Missing {rel(cg_path)}")
-        return tr_keys
-
-    cg = json.loads(cg_path.read_text(encoding="utf-8"))
-    if cg.get("schema_version") != 1:
-        errors.append(f"[PACK] {rel(cg_path)} schema_version must be 1")
-
-    group_ids: set[str] = set()
-    declared_chapters: set[str] = set()
-    for g in cg.get("groups", []):
-        gid = g.get("id", "")
-        if not ID_RE.match(gid):
-            errors.append(f"[PACK] Invalid group id {gid!r} in {rel(cg_path)}")
-        if gid in group_ids:
-            errors.append(f"[PACK] Duplicate group id {gid!r} in {rel(cg_path)}")
-        group_ids.add(gid)
-        if g.get("title_key"):
-            tr_keys.add(g["title_key"])
-        for cid in g.get("chapters", []):
-            declared_chapters.add(cid)
-
-    # Load reward tables
-    reward_tables: set[str] = set()
-    rt_dir = pack_dir / "reward_tables"
-    if rt_dir.exists():
-        for rt_file in sorted(rt_dir.glob("*.json")):
-            rt = json.loads(rt_file.read_text(encoding="utf-8"))
-            rid = rt.get("id", "")
-            if not ID_RE.match(rid):
-                errors.append(f"[PACK] Invalid reward table id {rid!r} in {rel(rt_file)}")
-            if rid in reward_tables:
-                errors.append(f"[PACK] Duplicate reward table id {rid!r}")
-            reward_tables.add(rid)
-            if rt.get("title_key"):
-                tr_keys.add(rt["title_key"])
-            if not rt.get("entries"):
-                errors.append(f"[PACK] Empty entries in {rel(rt_file)}")
-            for entry in rt.get("entries", []):
-                if entry.get("weight", 0) <= 0 or entry.get("count", 0) < 1:
-                    errors.append(f"[PACK] Invalid reward entry {entry!r} in {rel(rt_file)}")
-
-    # Load chapters and collect quest DAG
-    ch_dir = pack_dir / "chapters"
-    if not ch_dir.exists():
-        errors.append(f"[PACK] Missing chapters directory in {rel(pack_dir)}")
-        return tr_keys
-
-    loaded_chapters: set[str] = set()
-    quests: dict[str, dict] = {}
-    deps: dict[str, list[str]] = {}
-
-    for ch_file in sorted(ch_dir.glob("*.json")):
-        ch = json.loads(ch_file.read_text(encoding="utf-8"))
-        cid = ch.get("id", "")
-        if not ID_RE.match(cid):
-            errors.append(f"[PACK] Invalid chapter id {cid!r} in {rel(ch_file)}")
-        if cid in loaded_chapters:
-            errors.append(f"[PACK] Duplicate chapter id {cid!r}")
-        loaded_chapters.add(cid)
-        if ch.get("group_id") not in group_ids:
-            errors.append(f"[PACK] Chapter {cid!r} references unknown group_id {ch.get('group_id')!r}")
-        if ch.get("title_key"):
-            tr_keys.add(ch["title_key"])
-
-        for q in ch.get("quests", []):
-            qid = q.get("id", "")
-            if not ID_RE.match(qid):
-                errors.append(f"[PACK] Invalid quest id {qid!r} in {rel(ch_file)}")
-            if qid in quests:
-                errors.append(f"[PACK] Duplicate quest id {qid!r}")
-            quests[qid] = q
-            deps[qid] = list(q.get("dependencies", []))
-            if q.get("title_key"):
-                tr_keys.add(q["title_key"])
-            if q.get("desc_key"):
-                tr_keys.add(q["desc_key"])
-            shape = q.get("shape", ch.get("default_quest_shape", "rounded_square"))
-            if shape not in VALID_SHAPES:
-                errors.append(f"[PACK] Quest {qid!r} has invalid shape {shape!r}")
-            if not q.get("tasks"):
-                errors.append(f"[PACK] Quest {qid!r} must have at least one task")
-            for t in q.get("tasks", []):
-                if t.get("type") not in VALID_TASK_TYPES:
-                    errors.append(f"[PACK] Quest {qid!r} has unsupported task type {t.get('type')!r}")
-            for r in q.get("rewards", []):
-                rtype = r.get("type")
-                if rtype not in VALID_REWARD_TYPES:
-                    errors.append(f"[PACK] Quest {qid!r} has unsupported reward type {rtype!r}")
-                if rtype == "loot_crate" and r.get("table_id") not in reward_tables:
-                    errors.append(
-                        f"[PACK] Quest {qid!r} loot_crate references unknown table_id {r.get('table_id')!r}"
-                    )
-
-    for cid in sorted(declared_chapters - loaded_chapters):
-        errors.append(f"[PACK] chapter_groups.json declares missing chapter {cid!r}")
-
-    # Missing dependency check
-    for qid, qdeps in deps.items():
-        for dep in qdeps:
-            if dep not in quests:
-                errors.append(f"[DAG] Quest {qid!r} depends on missing quest {dep!r}")
-            if dep == qid:
-                errors.append(f"[DAG] Quest {qid!r} depends on itself")
-
-    # Cycle detection (DFS 3-color)
-    state: dict[str, int] = {}  # 0=unvisited, 1=visiting, 2=done
-
-    def dfs(node: str, stack: list[str]) -> None:
-        state[node] = 1
-        stack.append(node)
-        for dep in deps.get(node, []):
-            if dep not in quests:
-                continue
-            st = state.get(dep, 0)
-            if st == 1:
-                cycle = " -> ".join(stack[stack.index(dep) :] + [dep])
-                errors.append(f"[DAG] Dependency cycle detected: {cycle}")
-            elif st == 0:
-                dfs(dep, stack)
-        stack.pop()
-        state[node] = 2
-
-    for qid in sorted(quests):
-        if state.get(qid, 0) == 0:
-            dfs(qid, [])
-
-    return tr_keys
+@cache
+def schema(name):
+    return json.loads((ROOT / 'schemas' / name).read_text(encoding='utf-8'))
 
 
-def strip_lua_comments_and_strings(line: str) -> str:
-    # Remove single-line Lua comments and quoted string literals for heuristic checks
-    no_str = re.sub(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'', '""', line)
-    return no_str.split("--", 1)[0]
+def enforce(val, rule, source, path):
+    """The subset of Draft 2020-12 used by our checked-in schemas. Resolve local refs only."""
+    if '$ref' in rule:
+        file, pointer = rule['$ref'].split('#')
+        target = schema(file or source)
+        for key in pointer.split('/')[1:]:
+            target = target[key]
+        enforce(val, target, file or source, path)
+    kind = {dict:'object', list:'array', str:'string', bool:'boolean', int:'integer', float:'number'}.get(type(val))
+    expected = rule.get('type')
+    if expected and kind != expected and not (expected == 'number' and kind == 'integer'):
+        raise ValueError(f'{path}: expected {expected}')
+    if ('enum' in rule and val not in rule['enum']) or ('const' in rule and val != rule['const']):
+        raise ValueError(f'{path}: invalid value {val!r}')
+    if isinstance(val, dict):
+        required = set(rule.get('required', []))
+        for key, deps in rule.get('dependentRequired', {}).items():
+            if key in val:
+                required.update(deps)
+        if missing := required - val.keys():
+            raise ValueError(f'{path}: missing {sorted(missing)}')
+        for key, item in val.items():
+            sub = rule.get('properties', {}).get(key, rule.get('additionalProperties', True))
+            if sub is False:
+                raise ValueError(f'{path}: unknown property {key}')
+            if sub is not True:
+                enforce(item, sub, source, f'{path}.{key}')
+    elif isinstance(val, list):
+        for i, item in enumerate(val):
+            enforce(item, rule.get('items', {}), source, f'{path}[{i}]')
+        if len(val) < rule.get('minItems', 0) or (rule.get('uniqueItems') and len(set(val)) != len(val)):
+            raise ValueError(f'{path}: empty or duplicate entries')
+    elif isinstance(val, str):
+        if len(val) < rule.get('minLength', 0) or not re.search(rule.get('pattern', ''), val):
+            raise ValueError(f'{path}: invalid string {val!r}')
+    elif kind in ('integer', 'number'):
+        if not (rule.get('minimum', -3.4e38) <= val <= rule.get('maximum', 3.4e38) and val > rule.get('exclusiveMinimum', -math.inf)):
+            raise ValueError(f'{path}: number out of bounds')
+
+
+def document(path, name):
+    obj = json.loads(path.read_text(encoding='utf-8'))
+    file = name + '.schema.json'
+    enforce(obj, schema(file), file, path.name)
+    return obj
+
+
+def validate_pack(pack_dir, errors, registry=None):
+    keys = set()
+    registry = {} if registry is None else registry
+
+    def collect(obj):
+        if isinstance(obj, dict):
+            for key, value in obj.items():
+                if key.endswith('Key') and isinstance(value, str):
+                    keys.add(value)
+                collect(value)
+        elif isinstance(obj, list):
+            for item in obj:
+                collect(item)
+
+    def unique(rows, kind=None):
+        result = {r['id']: r for r in rows}
+        if len(rows) != len(result):
+            raise ValueError(f'duplicate {kind or "local"} id')
+        if kind:
+            seen = registry.setdefault(kind, set())
+            if duplicate := seen.intersection(result):
+                raise ValueError(f'duplicate {kind} across packs: {sorted(duplicate)}')
+            seen.update(result)
+        return result
+
+    def rewards(rows):
+        for r in rows:
+            kind = r['type']
+            if kind in ('CHOICE','RANDOM','LOOT_CRATE','ALL_TABLE'):
+                if r.get('tableId') not in tables:
+                    raise ValueError(f'{kind}: unknown reward table')
+            elif kind == 'XP':
+                if not {'amount','perk'} <= r.keys():
+                    raise ValueError('XP requires perk and amount')
+            elif ('item' if kind == 'ITEM' else 'labelKey') not in r:
+                raise ValueError(f'incomplete reward: {kind}')
+
+    try:
+        manifest = document(pack_dir / 'pack.json', 'pack')
+        if manifest['id'] != pack_dir.name:
+            raise ValueError('manifest id must match directory')
+        groups = unique(document(pack_dir / 'chapter_groups.json','chapter_group')['groups'], 'group')
+        tables = unique([document(p,'reward_table') for p in sorted((pack_dir / 'reward_tables').glob('*.json'))], 'table')
+        chapters = unique([document(p,'chapter') for p in sorted((pack_dir / 'chapters').glob('*.json'))], 'chapter')
+        if not chapters:
+            raise ValueError('missing chapters')
+        quests = unique([q for ch in chapters.values() for q in ch['quests']], 'quest')
+        for table in tables.values():
+            rewards(table['entries'])
+        for cid, ch in chapters.items():
+            if ch['groupId'] not in groups:
+                raise ValueError(f'{cid}: unknown group')
+            unique(ch.get('zones', []))
+            links = [link['questId'] for link in ch.get('quest_links', [])]
+            if len(set(links)) != len(links) or set(links) - (quests.keys() - unique(ch['quests']).keys()):
+                raise ValueError(f'{cid}: invalid cross-chapter link')
+            for q in ch['quests']:
+                deps = q.get('dependencies', [])
+                if q.get('chapterId',cid) != cid or set(deps) - quests.keys() or q.get('minRequiredDependencies',0) > len(deps):
+                    raise ValueError(f"{q['id']}: invalid chapter, dependency or threshold")
+                unique(q['tasks'])
+                if any(t['type'] == 'CHECKMARK' and t.get('count',1) != 1 for t in q['tasks']):
+                    raise ValueError('CHECKMARK count must be 1')
+                unique(q.get('rewards', []))
+                rewards(q.get('rewards', []))
+        graphlib.TopologicalSorter({k:q.get('dependencies', []) for k,q in quests.items()}).prepare()
+        collect([manifest, *groups.values(), *tables.values(), *chapters.values()])
+    except (ValueError, KeyError, OSError) as exc:
+        errors.append(f'[PACK] {pack_dir.name}: {exc}')
+    return keys
 
 
 def check_lua_files(errors: list[str]) -> None:
@@ -356,8 +306,13 @@ def check_lua_files(errors: list[str]) -> None:
                 errors.append(f"[LUA-ASCII] Non-ASCII byte 0x{b:02X} at offset {idx} in {rel(p)}")
                 break
         text = raw.decode("utf-8", errors="replace")
-        for lineno, line in enumerate(text.splitlines(), 1):
-            code = strip_lua_comments_and_strings(line)
+        clean = re.sub(r'''(?:--)?\[(=*)\[.*?\]\1\]|--[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*' ''',
+                       lambda m: ' ' + '\n' * m.group().count('\n'), text, flags=re.S | re.X)
+        for match in re.finditer(r'\bnext\s*\(', clean):
+            if not clean[:match.start()].rstrip().endswith(('.', ':')):
+                line = clean.count('\n', 0, match.start()) + 1
+                errors.append(f'[KAHLUA] Bare next() at {rel(p)}:{line}')
+        for lineno, code in enumerate(clean.splitlines(), 1):
             if "//" in code:
                 errors.append(f"[LUA-5.1] Lua 5.3 floor-div '//' at {rel(p)}:{lineno}")
             if re.search(r"\bgoto\b", code):
@@ -494,12 +449,17 @@ def main() -> int:
     check_json_and_schemas(errors)
     check_mod_info(errors)
 
-    example_pack = ROOT / "mod" / "42" / "media" / "data" / "example_pack"
-    pack_keys = validate_pack(example_pack, errors)
+    packs = ROOT / 'mod/42/media/data/packs'
+    registry, pack_keys = {}, set()
+    if not (packs / 'example_pack').is_dir():
+        errors.append('[PACK] Missing packs/example_pack')
+    for folder in sorted(p for p in packs.glob('*') if p.is_dir()):
+        pack_keys.update(validate_pack(folder, errors, registry))
     if args.pack_dir:
         validate_pack(args.pack_dir.resolve(), errors)
 
-    check_translations(pack_keys, errors)
+    if not any(err.startswith('[JSON]') for err in errors):
+        check_translations(pack_keys, errors)
     check_lua_files(errors)
     check_secrets_and_binaries(errors)
     check_or_update_map(args.update_map, errors)

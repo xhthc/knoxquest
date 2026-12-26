@@ -18,8 +18,8 @@ import imgui.gl3.ImGuiImplGl3;
 import imgui.internal.ImGuiContext;
 import io.github.xhthc.knoxquest.core.GraphCamera;
 import io.github.xhthc.knoxquest.core.QuestModel;
-import io.github.xhthc.knoxquest.core.QuestModel.ChapterData;
-import io.github.xhthc.knoxquest.core.QuestModel.QuestNode;
+import io.github.xhthc.knoxquest.core.QuestModel.Chapter;
+import io.github.xhthc.knoxquest.core.QuestModel.Node;
 import io.github.xhthc.knoxquest.core.QuestModel.QuestState;
 import io.github.xhthc.knoxquest.core.QuestModel.RenderSnapshot;
 import io.github.xhthc.knoxquest.core.QuestModel.RewardSpec;
@@ -278,8 +278,8 @@ public final class KnoxQuestOverlay {
     private static RenderSnapshot reloadData() {
         Path modRoot = ModPathResolver.resolveModRoot();
         TEX_CACHE.clear();
-        RenderSnapshot snap = STORE.reloadFromDisk(modRoot);
-        if (!snap.chapters.isEmpty() && selectedChapterIdx >= snap.chapters.size()) {
+        RenderSnapshot snap = STORE.reloadFromDisk(modRoot, ModPathResolver.activeMods());
+        if (!snap.book().chapters().isEmpty() && selectedChapterIdx >= snap.book().chapters().size()) {
             selectedChapterIdx = 0;
         }
         return snap;
@@ -340,7 +340,7 @@ public final class KnoxQuestOverlay {
                         0
                 });
                 short[] ranges = builder.buildRanges();
-                float sizePx = snap != null ? Math.max(12f, Math.min(28f, snap.theme.baseSizePx)) : 15f;
+                float sizePx = snap != null ? Math.max(12f, Math.min(28f, snap.book().theme().baseSizePx())) : 15f;
                 cfg.setOversampleH(2);
                 cfg.setOversampleV(1);
                 loadedFont = atlas.addFontFromFileTTF(ttf.toAbsolutePath().toString(), sizePx, cfg, ranges);
@@ -362,16 +362,16 @@ public final class KnoxQuestOverlay {
     }
 
     private static Path findFontFile(RenderSnapshot snap) {
-        if (snap == null || snap.modRoot == null) {
+        if (snap == null || snap.book().root() == null) {
             return null;
         }
-        if (snap.theme != null && snap.theme.fontFile != null && !snap.theme.fontFile.isEmpty()) {
-            Path direct = snap.modRoot.resolve(snap.theme.fontFile);
+        if (snap.book().theme() != null && snap.book().theme().fontFile() != null && !snap.book().theme().fontFile().isEmpty()) {
+            Path direct = snap.book().root().resolve(snap.book().theme().fontFile());
             if (Files.isRegularFile(direct)) {
                 return direct;
             }
         }
-        Path fontsDir = snap.modRoot.resolve("media").resolve("fonts");
+        Path fontsDir = snap.book().root().resolve("media").resolve("fonts");
         if (!Files.isDirectory(fontsDir)) {
             return null;
         }
@@ -510,7 +510,7 @@ public final class KnoxQuestOverlay {
     }
 
     private static void drawOverlayWindow(RenderSnapshot snap, float scrollY) {
-        ThemeData theme = snap.theme;
+        ThemeData theme = snap.book().theme();
         float dispW = ImGui.getIO().getDisplaySizeX();
         float dispH = ImGui.getIO().getDisplaySizeY();
         float winW = Math.max(760f, dispW * 0.84f);
@@ -519,13 +519,13 @@ public final class KnoxQuestOverlay {
         ImGui.setNextWindowPos((dispW - winW) * 0.5f, (dispH - winH) * 0.5f, ImGuiCond.FirstUseEver);
         ImGui.setNextWindowSize(winW, winH, ImGuiCond.FirstUseEver);
 
-        ImGui.pushStyleColor(ImGuiCol.WindowBg, theme.panelBg);
-        ImGui.pushStyleColor(ImGuiCol.ChildBg, theme.panelElevated);
-        ImGui.pushStyleColor(ImGuiCol.Border, theme.borderSubtle);
-        ImGui.pushStyleColor(ImGuiCol.Text, theme.textPrimary);
-        ImGui.pushStyleColor(ImGuiCol.Button, theme.panelElevated);
-        ImGui.pushStyleColor(ImGuiCol.ButtonHovered, theme.borderStrong);
-        ImGui.pushStyleColor(ImGuiCol.ButtonActive, theme.accentPrimary);
+        ImGui.pushStyleColor(ImGuiCol.WindowBg, theme.color("panel_bg"));
+        ImGui.pushStyleColor(ImGuiCol.ChildBg, theme.color("panel_elevated"));
+        ImGui.pushStyleColor(ImGuiCol.Border, theme.color("border_subtle"));
+        ImGui.pushStyleColor(ImGuiCol.Text, theme.color("text_primary"));
+        ImGui.pushStyleColor(ImGuiCol.Button, theme.color("panel_elevated"));
+        ImGui.pushStyleColor(ImGuiCol.ButtonHovered, theme.color("border_strong"));
+        ImGui.pushStyleColor(ImGuiCol.ButtonActive, theme.color("accent_primary"));
         ImGui.pushStyleVar(ImGuiStyleVar.WindowRounding, 8.0f);
         ImGui.pushStyleVar(ImGuiStyleVar.FrameRounding, 5.0f);
         ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 12.0f, 10.0f);
@@ -542,11 +542,11 @@ public final class KnoxQuestOverlay {
 
             // 2. Non-fatal status/warning banners (font missing or JSON/DAG errors)
             if (!cyrillicFontLoaded) {
-                ImGui.textColored(theme.stateInProgress,
+                ImGui.textColored(theme.color("state_in_progress"),
                         "Font notice: No TTF found in mod/42/media/fonts/ — using ASCII fallback. Place Inter-Regular.ttf (OFL-1.1) for Cyrillic.");
             }
-            if (!snap.errors.isEmpty()) {
-                ImGui.textColored(0xFF5555FF, "Reload errors (" + snap.errors.size() + "): " + snap.errors.get(0));
+            if (!snap.errors().isEmpty()) {
+                ImGui.textColored(0xFF5555FF, "Reload errors (" + snap.errors().size() + "): " + snap.errors().get(0));
             }
             ImGui.separator();
 
@@ -556,18 +556,14 @@ public final class KnoxQuestOverlay {
             float drawerW = Math.min(340f, Math.max(260f, availW * 0.30f));
             float canvasW = Math.max(300f, availW - drawerW - 10.0f);
 
-            ChapterData activeChapter = snap.chapters.isEmpty()
+            Chapter activeChapter = snap.book().chapters().isEmpty()
                     ? null
-                    : snap.chapters.get(Math.min(selectedChapterIdx, snap.chapters.size() - 1));
+                    : snap.book().chapters().get(Math.min(selectedChapterIdx, snap.book().chapters().size() - 1));
 
             if (activeChapter != null && !cameraCenteredOnce) {
                 centerCameraOnChapter(activeChapter);
                 cameraCenteredOnce = true;
             }
-            if (activeChapter != null && (selectedQuestId == null || !activeChapter.questById.containsKey(selectedQuestId))) {
-                selectedQuestId = activeChapter.quests.isEmpty() ? null : activeChapter.quests.get(0).id;
-            }
-
             drawGraphCanvas(snap, activeChapter, canvasW, availH, scrollY);
             ImGui.sameLine(0.0f, 10.0f);
             drawDetailDrawer(snap, activeChapter, drawerW, availH);
@@ -580,16 +576,16 @@ public final class KnoxQuestOverlay {
     }
 
     private static void drawHeaderBar(RenderSnapshot snap, ThemeData theme) {
-        String title = snap.tr("IGUI_KnoxQuest_Title", "KnoxQuest", useRussian);
-        ImGui.textColored(theme.accentPrimary, title);
+        String title = snap.book().tr("IGUI_KnoxQuest_Title", useRussian);
+        ImGui.textColored(theme.color("accent_primary"), title);
         ImGui.sameLine(0.0f, 14.0f);
 
-        for (int i = 0; i < snap.chapters.size(); i++) {
-            ChapterData ch = snap.chapters.get(i);
-            String label = snap.tr(ch.titleKey, ch.titleFallback, useRussian);
+        for (int i = 0; i < snap.book().chapters().size(); i++) {
+            Chapter ch = snap.book().chapters().get(i);
+            String label = snap.book().tr(ch.titleKey(), useRussian);
             boolean active = (i == selectedChapterIdx);
             if (active) {
-                ImGui.pushStyleColor(ImGuiCol.Button, theme.accentPrimary);
+                ImGui.pushStyleColor(ImGuiCol.Button, theme.color("accent_primary"));
                 ImGui.pushStyleColor(ImGuiCol.Text, 0xFF11151C);
             }
             if (ImGui.button(label + "##ch_" + i)) {
@@ -616,9 +612,9 @@ public final class KnoxQuestOverlay {
             cameraCenteredOnce = false;
         }
         ImGui.sameLine(0.0f, 10.0f);
-        ImGui.textColored(theme.textSecondary, String.format("Zoom: %.0f%%", CAMERA.getZoom() * 100f));
+        ImGui.textColored(theme.color("text_secondary"), String.format("Zoom: %.0f%%", CAMERA.getZoom() * 100f));
         ImGui.sameLine(0.0f, 10.0f);
-        ImGui.textColored(cyrillicFontLoaded ? theme.stateCompleted : theme.stateInProgress,
+        ImGui.textColored(cyrillicFontLoaded ? theme.color("state_completed") : theme.color("state_in_progress"),
                 cyrillicFontLoaded ? ("Font: " + loadedFontName) : "Font: ASCII Fallback");
 
         ImGui.sameLine(0.0f, 12.0f);
@@ -631,26 +627,26 @@ public final class KnoxQuestOverlay {
         }
     }
 
-    private static void centerCameraOnChapter(ChapterData chapter) {
-        if (chapter == null || chapter.quests.isEmpty()) {
+    private static void centerCameraOnChapter(Chapter chapter) {
+        if (chapter == null || chapter.nodes().isEmpty()) {
             CAMERA.reset(0f, 0f);
             return;
         }
         float minX = Float.MAX_VALUE, maxX = -Float.MAX_VALUE;
         float minY = Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
-        for (QuestNode q : chapter.quests) {
-            minX = Math.min(minX, q.x);
-            maxX = Math.max(maxX, q.x);
-            minY = Math.min(minY, q.y);
-            maxY = Math.max(maxY, q.y);
+        for (Node q : chapter.nodes()) {
+            minX = Math.min(minX, q.x());
+            maxX = Math.max(maxX, q.x());
+            minY = Math.min(minY, q.y());
+            maxY = Math.max(maxY, q.y());
         }
         CAMERA.reset((minX + maxX) * 0.5f, (minY + maxY) * 0.5f);
     }
 
     private static void drawGraphCanvas(
-            RenderSnapshot snap, ChapterData chapter, float width, float height, float scrollY) {
-        ThemeData theme = snap.theme;
-        ImGui.pushStyleColor(ImGuiCol.ChildBg, theme.canvasBg);
+            RenderSnapshot snap, Chapter chapter, float width, float height, float scrollY) {
+        ThemeData theme = snap.book().theme();
+        ImGui.pushStyleColor(ImGuiCol.ChildBg, theme.color("canvas_bg"));
         int childFlags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
         ImGui.beginChild("##kq_canvas", width, height, true, childFlags);
         try {
@@ -676,7 +672,7 @@ public final class KnoxQuestOverlay {
             }
 
             // Detect node hover before handling background drag
-            QuestNode hoveredNode = null;
+            Node hoveredNode = null;
             if (chapter != null && canvasHovered) {
                 hoveredNode = findHoveredNode(chapter, theme, mx, my, centerX, centerY);
             }
@@ -686,7 +682,7 @@ public final class KnoxQuestOverlay {
             boolean leftClicked = canvasHovered && ImGui.isMouseClicked(ImGuiMouseButton.Left);
 
             if (leftClicked && hoveredNode != null) {
-                selectedQuestId = hoveredNode.id;
+                selectedQuestId = hoveredNode.quest().id();
                 draggingCanvas = false;
             } else if (canvasHovered && (ImGui.isMouseClicked(ImGuiMouseButton.Middle)
                     || (leftClicked && hoveredNode == null))) {
@@ -712,43 +708,27 @@ public final class KnoxQuestOverlay {
                 lastDrawnNodes = 0;
 
                 if (chapter == null) {
-                    dl.addText(originX + 20f, originY + 20f, theme.textSecondary,
-                            "No chapters loaded. Check mod/42/media/data/example_pack/ and press Ctrl+R.");
+                    dl.addText(originX + 20f, originY + 20f, theme.color("text_secondary"),
+                            "No chapters loaded. Check mod/42/media/data/packs/ and press Ctrl+R.");
                 } else {
-                    SnapshotStore.LocalProgress progress = STORE.getProgress();
-
-                    // 1. Dependency edges with directional arrowheads
-                    for (QuestNode q : chapter.quests) {
-                        float x2 = CAMERA.worldToScreenX(q.x, centerX);
-                        float y2 = CAMERA.worldToScreenY(q.y, centerY);
-                        float r2 = nodeRadiusPx(q, theme);
-                        for (String depId : q.dependencies) {
-                            QuestNode dep = chapter.questById.get(depId);
-                            if (dep == null) {
-                                continue;
-                            }
-                            float x1 = CAMERA.worldToScreenX(dep.x, centerX);
-                            float y1 = CAMERA.worldToScreenY(dep.y, centerY);
-                            float r1 = nodeRadiusPx(dep, theme);
-                            QuestState depState = SnapshotStore.evaluateState(chapter, dep, progress);
-                            int edgeCol = edgeColor(depState, theme);
-                            drawDirectedEdge(dl, x1, y1, r1, x2, y2, r2, edgeCol,
-                                    Math.max(1.5f, theme.edgeThicknessPx * CAMERA.getZoom()));
-                        }
+                    for (var edge : chapter.edges()) {
+                        Node a = edge.from(), b = edge.to();
+                        drawDirectedEdge(dl, CAMERA.worldToScreenX(a.x(), centerX), CAMERA.worldToScreenY(a.y(), centerY), nodeRadiusPx(a,theme),
+                                CAMERA.worldToScreenX(b.x(), centerX), CAMERA.worldToScreenY(b.y(), centerY), nodeRadiusPx(b,theme),
+                                edgeColor(snap.state(a.quest().id()),theme),theme.edgeThicknessPx());
                     }
-
                     // 2. Quest nodes with frustum culling
-                    for (QuestNode q : chapter.quests) {
-                        float sx = CAMERA.worldToScreenX(q.x, centerX);
-                        float sy = CAMERA.worldToScreenY(q.y, centerY);
+                    for (Node q : chapter.nodes()) {
+                        float sx = CAMERA.worldToScreenX(q.x(), centerX);
+                        float sy = CAMERA.worldToScreenY(q.y(), centerY);
                         float radius = nodeRadiusPx(q, theme);
                         if (!GraphCamera.isNodeVisible(sx, sy, radius + 36f, originX, originY, maxX, maxY)) {
                             continue;
                         }
                         lastDrawnNodes++;
-                        boolean hovered = hoveredNode != null && hoveredNode.id.equals(q.id);
-                        boolean selected = q.id.equals(selectedQuestId);
-                        QuestState state = SnapshotStore.evaluateState(chapter, q, progress);
+                        boolean hovered = hoveredNode != null && hoveredNode.quest().id().equals(q.quest().id());
+                        boolean selected = q.quest().id().equals(selectedQuestId);
+                        QuestState state = snap.state(q.quest().id());
                         drawNode(dl, snap, theme, q, state, sx, sy, radius, hovered, selected);
                     }
                 }
@@ -769,24 +749,24 @@ public final class KnoxQuestOverlay {
         float offX = (centerX + CAMERA.getPanX()) % step;
         float offY = (centerY + CAMERA.getPanY()) % step;
         for (float x = minX + ((offX - minX) % step + step) % step; x <= maxX; x += step) {
-            dl.addLine(x, minY, x, maxY, theme.canvasGrid, 1.0f);
+            dl.addLine(x, minY, x, maxY, theme.color("canvas_grid"), 1.0f);
         }
         for (float y = minY + ((offY - minY) % step + step) % step; y <= maxY; y += step) {
-            dl.addLine(minX, y, maxX, y, theme.canvasGrid, 1.0f);
+            dl.addLine(minX, y, maxX, y, theme.color("canvas_grid"), 1.0f);
         }
     }
 
-    private static float nodeRadiusPx(QuestNode q, ThemeData theme) {
-        return (theme.baseNodeSizePx * 0.5f) * q.size * CAMERA.getZoom();
+    private static float nodeRadiusPx(Node q, ThemeData theme) {
+        return (theme.baseNodeSizePx() * 0.5f) * q.quest().scale() * CAMERA.getZoom();
     }
 
-    private static QuestNode findHoveredNode(
-            ChapterData chapter, ThemeData theme,
+    private static Node findHoveredNode(
+            Chapter chapter, ThemeData theme,
             float mx, float my, float centerX, float centerY) {
-        for (int i = chapter.quests.size() - 1; i >= 0; i--) {
-            QuestNode q = chapter.quests.get(i);
-            float sx = CAMERA.worldToScreenX(q.x, centerX);
-            float sy = CAMERA.worldToScreenY(q.y, centerY);
+        for (int i = chapter.nodes().size() - 1; i >= 0; i--) {
+            Node q = chapter.nodes().get(i);
+            float sx = CAMERA.worldToScreenX(q.x(), centerX);
+            float sy = CAMERA.worldToScreenY(q.y(), centerY);
             float r = nodeRadiusPx(q, theme) * 1.05f;
             float dx = mx - sx;
             float dy = my - sy;
@@ -832,25 +812,26 @@ public final class KnoxQuestOverlay {
     }
 
     private static void drawNode(
-            ImDrawList dl, RenderSnapshot snap, ThemeData theme, QuestNode q, QuestState state,
+            ImDrawList dl, RenderSnapshot snap, ThemeData theme, Node q, QuestState state,
             float cx, float cy, float baseRadius, boolean hovered, boolean selected) {
-        float r = hovered ? baseRadius * theme.hoverScale : baseRadius;
+        float r = hovered ? baseRadius * theme.hoverScale() : baseRadius;
         int stateCol = stateColor(state, theme);
         int fillCol = state == QuestState.LOCKED
-                ? QuestModel.withAlpha(theme.panelBg, 210)
-                : theme.panelElevated;
-        float borderThick = Math.max(1.5f, theme.borderThicknessPx * CAMERA.getZoom()) + (selected ? 1.5f : 0f);
+                ? QuestModel.withAlpha(theme.color("panel_bg"), 210)
+                : theme.color("panel_elevated");
+        float borderThick = Math.max(1.5f, theme.borderThicknessPx() * CAMERA.getZoom()) + (selected ? 1.5f : 0f);
 
         if (selected || hovered) {
-            drawNodeShape(dl, q.shape, cx, cy, r + 4.5f,
+            drawNodeShape(dl, q.quest().shape(), cx, cy, r + 4.5f,
                     QuestModel.withAlpha(stateCol, selected ? 70 : 45),
                     QuestModel.withAlpha(stateCol, selected ? 200 : 120), 1.5f);
         }
-        drawNodeShape(dl, q.shape, cx, cy, r, fillCol, stateCol, borderThick);
+        drawNodeShape(dl, q.quest().shape(), cx, cy, r, fillCol, stateCol, borderThick);
 
         // Item icon via cached Texture.getID() or clean '?' fallback
-        float iconHalf = r * 0.58f;
-        IconTex icon = TEX_CACHE.get(q.icon);
+        float iconHalf = r * 0.42f;
+        dl.addRectFilled(cx-r*.5f,cy-r*.5f,cx+r*.5f,cy+r*.5f,theme.color("canvas_bg"),4f);
+        IconTex icon = TEX_CACHE.get(q.quest().icon());
         if (icon != null && icon.texId > 0) {
             int tint = state == QuestState.LOCKED ? 0x88FFFFFF : 0xFFFFFFFF;
             dl.addImage(icon.texId, cx - iconHalf, cy - iconHalf, cx + iconHalf, cy + iconHalf,
@@ -860,18 +841,18 @@ public final class KnoxQuestOverlay {
             dl.addText(cx - qSize.x * 0.5f, cy - qSize.y * 0.5f, stateCol, "?");
         }
 
-        // Small state checkmark dot on top-right when COMPLETE or CLAIMED
-        if (state == QuestState.COMPLETE || state == QuestState.CLAIMED) {
+        // Small state checkmark dot on top-right when COMPLETE_UNCLAIMED or CLAIMED
+        if (state == QuestState.COMPLETE_UNCLAIMED || state == QuestState.CLAIMED) {
             float br = Math.max(5f, r * 0.24f);
             dl.addCircleFilled(cx + r * 0.68f, cy - r * 0.68f, br, stateCol, 16);
-            dl.addCircle(cx + r * 0.68f, cy - r * 0.68f, br, theme.canvasBg, 16, 1.5f);
+            dl.addCircle(cx + r * 0.68f, cy - r * 0.68f, br, theme.color("canvas_bg"), 16, 1.5f);
         }
 
         // Centered title below node when zoom is readable
         if (CAMERA.getZoom() >= 0.45f) {
-            String label = snap.tr(q.titleKey, q.id, useRussian);
+            String label = snap.book().tr(q.quest().titleKey(), useRussian);
             ImVec2 tSize = ImGui.calcTextSize(label);
-            int txtCol = state == QuestState.LOCKED ? theme.textMuted : theme.textPrimary;
+            int txtCol = state == QuestState.LOCKED ? theme.color("text_muted") : theme.color("text_primary");
             dl.addText(cx - tSize.x * 0.5f, cy + r + 5f, txtCol, label);
         }
     }
@@ -911,67 +892,47 @@ public final class KnoxQuestOverlay {
         }
     }
 
-    private static void drawDetailDrawer(RenderSnapshot snap, ChapterData chapter, float width, float height) {
-        ThemeData theme = snap.theme;
+    private static void drawDetailDrawer(RenderSnapshot snap, Chapter chapter, float width, float height) {
+        ThemeData theme = snap.book().theme();
         ImGui.beginChild("##kq_drawer", width, height, true);
         try {
-            if (chapter == null || selectedQuestId == null || !chapter.questById.containsKey(selectedQuestId)) {
-                ImGui.textColored(theme.textSecondary, "Select a quest node on the canvas.");
+            if (chapter == null || selectedQuestId == null || !snap.book().quests().containsKey(selectedQuestId)) {
+                ImGui.textColored(theme.color("text_secondary"), "Select a quest node on the canvas.");
                 return;
             }
-            QuestNode q = chapter.questById.get(selectedQuestId);
-            QuestState state = STORE.evaluateState(chapter, q);
+            var q = snap.book().quests().get(selectedQuestId);
+            QuestState state = snap.state(q.id());
 
-            ImGui.textColored(theme.textPrimary, snap.tr(q.titleKey, q.id, useRussian));
+            ImGui.textColored(theme.color("text_primary"), snap.book().tr(q.titleKey(), useRussian));
             ImGui.textColored(stateColor(state, theme), "State: " + state.name());
-            ImGui.textColored(theme.textMuted, "ID: " + q.id + "  |  Shape: " + q.shape);
+            ImGui.textColored(theme.color("text_muted"), "ID: " + q.id() + "  |  Shape: " + q.shape());
             ImGui.separator();
 
-            ImGui.textWrapped(snap.tr(q.descKey, "", useRussian));
+            ImGui.textWrapped(snap.book().tr(q.descKey(), useRussian));
             ImGui.dummy(0f, 8f);
 
-            ImGui.textColored(theme.accentPrimary, "Tasks");
-            for (TaskSpec t : q.tasks) {
-                ImGui.textWrapped("- [" + t.type + "] " + t.summary);
+            ImGui.textColored(theme.color("accent_primary"), "Tasks");
+            for (TaskSpec t : q.tasks()) {
+                ImGui.textWrapped("- [" + t.type() + "] " + t.icon());
             }
 
             ImGui.dummy(0f, 6f);
-            ImGui.textColored(theme.accentPrimary, "Rewards");
-            for (RewardSpec r : q.rewards) {
-                ImGui.textWrapped("- [" + r.type + "] " + r.summary);
+            ImGui.textColored(theme.color("accent_primary"), "Rewards");
+            for (RewardSpec r : q.rewards()) {
+                ImGui.textWrapped("- [" + r.type() + "] " + r.icon());
             }
 
             ImGui.dummy(0f, 10f);
             ImGui.separator();
-            ImGui.textColored(theme.textSecondary, "Phase 1 Local State Demo:");
-
-            if (state == QuestState.LOCKED) {
-                ImGui.textColored(theme.textMuted, "Complete prerequisites first:");
-                for (String dep : q.dependencies) {
-                    ImGui.textColored(theme.textMuted, "  * " + dep);
+            if (state != QuestState.LOCKED && state != QuestState.CLAIMED) {
+                for (var task : q.tasks()) if (task.type() == QuestModel.TaskType.CHECKMARK && ImGui.button("Check##"+task.id())) STORE.toggleCheck(q.id(),task.id());
+                for (var r : q.rewards()) if (r.type() == QuestModel.RewardType.CHOICE) {
+                    var entries = snap.book().tables().get(r.tableId()).entries();
+                    for (int i=0; i<entries.size(); i++) if (ImGui.button(entries.get(i).icon())) STORE.choose(q.id(),r.id(),i);
                 }
-            } else if (state == QuestState.AVAILABLE) {
-                if (ImGui.button("Complete (Mock Checkmark)##kq_btn_complete", -1f, 30f)) {
-                    STORE.markComplete(q.id);
-                }
-            } else if (state == QuestState.COMPLETE) {
-                ImGui.pushStyleColor(ImGuiCol.Button, theme.stateClaimable);
-                ImGui.pushStyleColor(ImGuiCol.Text, 0xFF11151C);
-                if (ImGui.button("Claim Reward (Mock)##kq_btn_claim", -1f, 30f)) {
-                    STORE.markClaimed(q.id);
-                }
-                ImGui.popStyleColor(2);
-            } else if (state == QuestState.CLAIMED) {
-                ImGui.textColored(theme.stateCompleted, "Claimed!");
-                if (ImGui.button("Reset Node##kq_btn_reset_one", -1f, 26f)) {
-                    STORE.resetQuest(q.id);
-                }
+                if (state == QuestState.COMPLETE_UNCLAIMED && ImGui.button("Claim")) STORE.claim(q.id());
             }
-
-            ImGui.dummy(0f, 6f);
-            if (ImGui.button("Reset All Demo States##kq_btn_reset_all", -1f, 24f)) {
-                STORE.resetAllProgress();
-            }
+            if (showDiagnostics && ImGui.button("[DEV] Toggle")) STORE.preview(q.id());
         } finally {
             ImGui.endChild();
         }
@@ -983,35 +944,35 @@ public final class KnoxQuestOverlay {
         int flags = ImGuiWindowFlags.NoCollapse;
         if (ImGui.begin("KnoxQuest Diagnostics (Ctrl+Shift+D)##kq_diag_win", flags)) {
             ImGui.text(String.format("ImGui Frame Time: %.3f ms", lastFrameMs));
-            ImGui.text("Nodes (drawn / total): " + lastDrawnNodes + " / " + snap.totalNodes
-                    + " (DAG depth " + snap.maxDagDepth + ")");
+            ImGui.text("Nodes (drawn / total): " + lastDrawnNodes + " / " + snap.book().quests().size()
+                    + " (DAG depth " + snap.book().depth() + ")");
             ImGui.text("FBO before / after: " + lastFboBefore + " / " + lastFboAfter);
             ImGui.text("Viewpoint detected: " + ViewpointCompat.isViewpointDetected());
             ImGui.text("Font: " + loadedFontName + " (cyrillic=" + cyrillicFontLoaded + ")");
-            ImGui.text("Snapshot rev: #" + snap.revision + " | Errors: " + snap.errors.size());
-            ImGui.textWrapped("Mod root: " + (snap.modRoot != null ? snap.modRoot.toString() : "<unresolved>"));
+            ImGui.text("Snapshot rev: #" + snap.revision() + " | Errors: " + snap.errors().size());
+            ImGui.textWrapped("Mod root: " + (snap.book().root() != null ? snap.book().root().toString() : "<unresolved>"));
         }
         ImGui.end();
     }
 
     private static int stateColor(QuestState state, ThemeData theme) {
         switch (state) {
-            case AVAILABLE: return theme.stateAvailable;
-            case COMPLETE: return theme.stateClaimable;
-            case CLAIMED: return theme.stateCompleted;
+            case AVAILABLE: return theme.color("state_available");
+            case COMPLETE_UNCLAIMED: return theme.color("state_claimable");
+            case CLAIMED: return theme.color("state_completed");
             case LOCKED:
-            default: return theme.stateLocked;
+            default: return theme.color("state_locked");
         }
     }
 
     private static int edgeColor(QuestState depState, ThemeData theme) {
-        if (depState == QuestState.COMPLETE || depState == QuestState.CLAIMED) {
-            return theme.edgeCompleted;
+        if (depState == QuestState.COMPLETE_UNCLAIMED || depState == QuestState.CLAIMED) {
+            return theme.color("edge_completed");
         }
         if (depState == QuestState.AVAILABLE) {
-            return theme.edgeUnlocked;
+            return theme.color("edge_unlocked");
         }
-        return theme.edgeLocked;
+        return theme.color("edge_locked");
     }
 
     private static void logOnce(String key, Throwable t) {

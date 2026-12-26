@@ -1,0 +1,8 @@
+{
+  "id": "example_pack",
+  "nameKey": "IGUI_KnoxQuest_Title",
+  "author": "KnoxQuest",
+  "version": "2.0",
+  "priority": 0,
+  "requiresMods": []
+}

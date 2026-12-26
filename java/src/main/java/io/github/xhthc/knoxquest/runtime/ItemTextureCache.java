@@ -28,11 +28,12 @@ public final class ItemTextureCache {
         }
     }
 
-    private static final IconTex MISSING = new IconTex(-1, 0f, 0f, 1f, 1f);
+    private final Map<String, Long> retryAfter = new ConcurrentHashMap<>();
     private final Map<String, IconTex> cache = new ConcurrentHashMap<>();
 
     public void clear() {
         cache.clear();
+        retryAfter.clear();
     }
 
     /**
@@ -44,10 +45,17 @@ public final class ItemTextureCache {
         }
         IconTex cached = cache.get(itemId);
         if (cached != null) {
-            return cached == MISSING ? null : cached;
+            return cached;
         }
+        long now = System.nanoTime();
+        Long retry = retryAfter.get(itemId);
+        if (retry != null && now - retry < 0) return null;
         IconTex resolved = resolve(itemId);
-        cache.put(itemId, resolved != null ? resolved : MISSING);
+        if (resolved == null) retryAfter.put(itemId, now + 750_000_000L);
+        else {
+            retryAfter.remove(itemId);
+            cache.put(itemId, resolved);
+        }
         return resolved;
     }
 
@@ -71,7 +79,7 @@ public final class ItemTextureCache {
                 String shortName = dot >= 0 ? itemId.substring(dot + 1) : itemId;
                 tex = Texture.getSharedTexture("Item_" + shortName);
             }
-            if (tex != null && tex.getID() > 0 && tex.getWidth() > 0 && tex.getHeight() > 0) {
+            if (tex != null && tex.isReady() && tex.getID() > 0 && tex.getWidth() > 0 && tex.getHeight() > 0) {
                 return new IconTex(tex.getID(), tex.getXStart(), tex.getYStart(), tex.getXEnd(), tex.getYEnd());
             }
         } catch (Throwable ignored) {

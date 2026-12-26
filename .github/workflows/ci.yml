@@ -24,7 +24,9 @@ jobs:
           python-version: "3.12"
 
       - name: Run validate_all.py (open-source safe, no PZ JARs)
-        run: python scripts/validate_all.py
+        run: |
+          python scripts/test_validate.py
+          python scripts/validate_all.py
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4

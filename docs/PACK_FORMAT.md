@@ -1,68 +1,36 @@
-# KnoxQuest External Pack Format
+# External quest packs
 
-KnoxQuest separates the **public quest engine** from **quest content packs**. Any server or modpack can ship its own quests as pure JSON + `Translate/<LANG>/IG_UI.json` files without touching Java or altering `KnoxQuest_Client.jar`'s SHA-256.
+## Installation [OFFLINE-VERIFIED]
 
-## 1. Directory Structure of a Quest Pack
-
-```text
-<your_pack_mod>/42/media/
-├── data/
-│   └── <pack_id>/
-│       ├── chapter_groups.json
-│       ├── chapters/
-│       │   └── <chapter_id>.json
-│       └── reward_tables/
-│           └── <table_id>.json
-└── lua/shared/Translate/
-    ├── EN/IG_UI.json
-    └── RU/IG_UI.json
-```
-
-All JSON files conform to the JSON Schemas in [`schemas/`](../schemas/):
-- `schemas/chapter_group.schema.json`
-- `schemas/chapter.schema.json`
-- `schemas/reward_table.schema.json`
-- `schemas/theme.schema.json` (optional theme override)
-
-## 2. Walkthrough: Built-in `example_pack`
-
-`mod/42/media/data/example_pack/` demonstrates a minimal valid 1-chapter, 4-node DAG using strictly vanilla Project Zomboid items:
+Place one directory per pack in `mod/42/media/data/packs/`. The loader reads that directory on first open and on Ctrl+R. The shared `theme.json` sits beside `packs/`. Put UI strings in `media/lua/shared/Translate/{EN,RU}/IG_UI.json`. The JAR contains no content or preferences. Phase 2 reads this mod root only.
 
 ```text
-[ex_welcome] (hexagon, checkmark -> Base.Bandage x2)
-     ├──> [ex_water] (rounded_square, keep Base.WaterBottle -> PlantScavenging XP)
-     └──> [ex_tools] (rounded_square, keep Base.Hammer -> choice: Base.Saw | Base.Screwdriver)
-               └──> [ex_first_shelter] (diamond, depends on BOTH ex_water & ex_tools,
-                                        build ANY x1 -> loot_crate: starter_crate)
+packs/example_pack/
+  pack.json
+  chapter_groups.json
+  chapters/getting_started.json
+  reward_tables/tools.json
+  reward_tables/starter_crate.json
 ```
 
-Validate any pack before shipping using:
-```bash
-python scripts/validate_all.py
+## Discovery and filters [OFFLINE-VERIFIED]
+
+`pack.json` declares `id` (directory name), `nameKey`, `author`, `version` (string), `priority` (integer) and optional `requiresMods`. Higher priority comes first; ties sort by ID. Groups and chapters sort by ascending `order`, then ID. Prefix your IDs: each kind (group, chapter, quest, table) must be unique across packs. References stay inside their pack. A failed reload keeps the previous book and reports the error.
+
+Example manifest for a separate, normally disabled demo directory `optional_demo/`:
+
+```json
+{"id":"optional_demo","nameKey":"IGUI_Demo_Title","author":"Example","version":"1","priority":10,"requiresMods":["ExampleDependency"]}
 ```
 
-The validator verifies:
-- JSON syntax & required fields against schema rules
-- Unique quest/chapter/group/reward-table IDs
-- Valid dependency references (no missing quest IDs)
-- Acyclic DAG (topological cycle detection across chapters)
-- Valid `loot_crate` -> `reward_table` references
-- EN/RU translation key parity
+`ExampleDependency` is a placeholder. Replace it with the exact active mod ID. Every listed ID must be active. A missing requirement skips the pack before reading its content. Groups, chapters and quests can add their own requirements. Unreachable dependents disappear; an alternative branch stays visible if it can meet the original threshold. Links never contribute to totals or store progress. Validate even disabled packs before shipping.
 
-## 3. Private Content-Pack Migration Notes (Future `CoopPack_QuestPack`)
+## Authoring [OFFLINE-VERIFIED]
 
-> **Important:** Private/modpack-specific quests are **never** stored in the public `KnoxQuest` repository. They will live in a separate companion pack mod (`CoopPack_QuestPack`).
+See [manifest](../schemas/pack.schema.json), [groups](../schemas/chapter_group.schema.json), [chapters](../schemas/chapter.schema.json), [tables](../schemas/reward_table.schema.json) and [theme](../schemas/theme.schema.json) for the complete fields and enums. Phase 1 authors must move loose packs into `packs/`, add a manifest, use camelCase fields and uppercase types, replace `rounded_square` with `rsquare`, and move inline choices to a table. Use `dependencyMode: "one"` for the former `one_completed` rule.
 
-Audit notes recorded during Phase 0 for the future converter script (migrating legacy `build_ftb_quests.py` + `CoopPack_FTBQuests.lua` + `IGUI_CoopFTB_*`):
-
-- **Legacy source layout:**
-  - Generator script builds `CoopPack_FTBQuests.lua` (pure 7-bit ASCII) with `IGUI_CoopFTB_camp_*`, `IGUI_CoopFTB_ch_*`, `IGUI_CoopFTB_t_<id>`, `IGUI_CoopFTB_d_<id>`, and `IGUI_CoopFTB_rwt_*` keys written to `Translate/{RU,EN}/IG_UI.json`.
-  - Quest rows map cleanly to KnoxQuest JSON:
-    - `campaign` -> `chapter_groups.json` group
-    - `chain` (`chapter:step`) -> `chapters/<id>.json` + auto-grid `(x, y)` layout
-    - `req` (`a+b`) -> `dependencies: ["a", "b"]`, `dependency_requirement: "all_completed"`
-    - `obj` (`COLLECT`, `SKILL`, `KILL`, `CRAFT`, `BUILD`, `EAT`, `READ`, `LOOT`, `ANIMAL`, `REPAIR`) -> KnoxQuest `tasks[]`
-    - `rew` / `choice` (`ITEM`, `XP`, `TITLE`) -> KnoxQuest `rewards[]` (with `team_reward: false`)
-- **Broken Legacy Item ID Replacements (Verified against `UnifiedCarts` Workshop `3841311674`):**
-  - `coop42_015` reward `Base.FTZ_Wheelbarrow` -> replace with **`UnifiedCarts.Wheelbarrow`** (metal wheelbarrow, `DisplayName = Wheelbarrow`) or **`UnifiedCarts.WoodenWheelbarrow`** (craftable wooden wheelbarrow, `DisplayName = Wooden Wheelbarrow`).
-  - `coop42_077` reward `Base.FTZ_GardenCart` -> replace with **`UnifiedCarts.GardenCart`** (`DisplayName = Garden Cart`).
+- `chapter_groups.json` contains `groups`. A chapter references one `groupId`. Each quest inherits its enclosing `chapterId`, `defaultSize` and `defaultShape`. Supply both `x` and `y` or omit both for automatic placement. One world unit is 108 logical pixels at 100%. `zones` use the top-left origin and positive `w`, `h` in the same units. `quest_links` entries use `questId`, `x`, `y` and must reference another chapter.
+- `dependencies` names prerequisites anywhere in the pack. `all` is the default, `one` accepts any completed prerequisite. A positive `minRequiredDependencies` overrides the mode. Both completed and claimed quests unlock children. Optional quests do not count toward chapter completion. A hidden dependency line changes presentation only.
+- Tasks have local IDs. Use `labelKey` for a specific instruction, `icon` or `item` for the slot, and a positive integer `count`, `level` or `amount` for the target. Additional task and reward parameters are retained for trackers. `CHECKMARK` toggles one step. Optional tasks never block required steps.
+- Rewards have local IDs and default to `teamReward: false`. `ITEM` needs `item`, `XP` needs `perk` and `amount`. `CHOICE`, `RANDOM`, `ALL_TABLE` and `LOOT_CRATE` reference a `tableId` with nonempty weighted leaf entries. Other reward kinds require `labelKey`. Claim All and `autoClaim` skip choices. Choose one entry per CHOICE before a single claim.
+- Local preview only: no inventory changes, random rolls, payouts, repeat resets or server writes. Ctrl+Shift+D exposes preview completion. Reload preserves unchanged definitions. Run `python scripts/validate_all.py` to check the whole tree, or add `--pack-dir PATH` to check a standalone pack's structure. Only installed packs participate in shared translation checks.

@@ -1,0 +1,31 @@
+{
+  "id": "getting_started", "groupId": "basics", "order": 10,
+  "titleKey": "IGUI_KnoxQuest_Example_Ch_GettingStarted", "icon": "Base.Hammer",
+  "defaultShape": "rsquare",
+  "quests": [
+    {
+      "id": "ex_welcome", "titleKey": "IGUI_KnoxQuest_Example_Q_Welcome_Title", "descKey": "IGUI_KnoxQuest_Example_Q_Welcome_Desc",
+      "icon": "Base.Notebook", "shape": "hexagon", "tier": "key",
+      "tasks": [{"id":"t_read_intro", "type":"CHECKMARK"}],
+      "rewards": [{"id":"r_bandage", "type":"ITEM", "item":"Base.Bandage", "count":2}]
+    },
+    {
+      "id": "ex_water", "titleKey": "IGUI_KnoxQuest_Example_Q_Water_Title", "descKey": "IGUI_KnoxQuest_Example_Q_Water_Desc",
+      "icon": "Base.WaterBottle", "dependencies": ["ex_welcome"],
+      "tasks": [{"id":"t_bottle", "type":"ITEM", "item":"Base.WaterBottle"}],
+      "rewards": [{"id":"r_xp_forage", "type":"XP", "perk":"PlantScavenging", "amount":100}]
+    },
+    {
+      "id": "ex_tools", "titleKey": "IGUI_KnoxQuest_Example_Q_Tools_Title", "descKey": "IGUI_KnoxQuest_Example_Q_Tools_Desc",
+      "icon": "Base.Hammer", "dependencies": ["ex_welcome"],
+      "tasks": [{"id":"t_hammer", "type":"ITEM", "item":"Base.Hammer"}],
+      "rewards": [{"id":"r_choice_tool", "type":"CHOICE", "tableId":"tools"}]
+    },
+    {
+      "id": "ex_first_shelter", "titleKey": "IGUI_KnoxQuest_Example_Q_Shelter_Title", "descKey": "IGUI_KnoxQuest_Example_Q_Shelter_Desc",
+      "icon": "Base.NailsBox", "shape": "diamond", "tier": "milestone", "dependencies": ["ex_water", "ex_tools"],
+      "tasks": [{"id":"t_build_barricade", "type":"BUILD", "target":"ANY"}],
+      "rewards": [{"id":"r_starter_crate", "type":"LOOT_CRATE", "tableId":"starter_crate"}]
+    }
+  ]
+}

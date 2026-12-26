@@ -1,0 +1,5 @@
+{
+  "groups": [
+    {"id":"basics", "titleKey":"IGUI_KnoxQuest_Example_Group_Basics", "icon":"Base.Hammer", "order":10}
+  ]
+}

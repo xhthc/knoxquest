@@ -1,0 +1,8 @@
+{
+  "id": "tools",
+  "titleKey": "IGUI_KnoxQuest_Example_Q_Tools_Title",
+  "entries": [
+    {"type":"ITEM", "item":"Base.Saw", "weight":1},
+    {"type":"ITEM", "item":"Base.Screwdriver", "weight":1}
+  ]
+}

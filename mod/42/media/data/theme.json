@@ -29,11 +29,11 @@
     "cyrillic_range": true
   },
   "nodes": {
-    "default_shape": "rounded_square",
+    "default_shape": "rsquare",
     "base_size_px": 48,
     "border_thickness_px": 2.0,
     "edge_thickness_px": 2.5,
-    "shapes": ["circle", "rounded_square", "square", "hexagon", "diamond", "gear"]
+    "shapes": ["circle", "square", "rsquare", "diamond", "pentagon", "hexagon", "octagon", "heart", "gear", "none"]
   },
   "motion": {
     "reduced_motion_default": false,

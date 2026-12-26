@@ -1,130 +1,187 @@
 package io.github.xhthc.knoxquest.core;
 
-import io.github.xhthc.knoxquest.core.QuestModel.ChapterData;
-import io.github.xhthc.knoxquest.core.QuestModel.QuestNode;
-import io.github.xhthc.knoxquest.core.QuestModel.QuestState;
-import io.github.xhthc.knoxquest.core.QuestModel.RenderSnapshot;
-
 import java.nio.file.Path;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.Set;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
+import static io.github.xhthc.knoxquest.core.QuestModel.*;
+import static io.github.xhthc.knoxquest.core.QuestModel.QuestState.*;
 
-/**
- * Thread-safe snapshot publisher ({@link AtomicReference}) plus local Phase 1 mock state machine
- * (Locked -> Available -> Complete -> Claimed). Authoritative Lua server replaces local state in Phase 2.
- */
-public final class SnapshotStore {
-    private final AtomicReference<RenderSnapshot> snapshotRef = new AtomicReference<>();
-    private final AtomicLong revisionCounter = new AtomicLong(0);
+/** Single RenderThread writer, immutable snapshots for readers. No gameplay or inventory writes. */
+public final class SnapshotStore implements ProgressStore {
+    private final AtomicReference<RenderSnapshot> published = new AtomicReference<>();
+    private final Set<String> claimed = new HashSet<>(), pins = new LinkedHashSet<>();
+    private final Map<String,Integer> progress = new HashMap<>(), choices = new HashMap<>();
+    private final Map<String,Camera> cameras = new HashMap<>();
+    private final Deque<Toast> toasts = new ArrayDeque<>();
+    private Book book;
+    private long revision;
+    private List<String> errors = List.of();
+    private Filter filter = Filter.ALL;
+    private String query = "";
 
-    // Local Phase 1 demo state (immutable sets swapped atomically so RenderThread never mutates shared maps)
-    private final AtomicReference<LocalProgress> progressRef = new AtomicReference<>(LocalProgress.EMPTY);
+    public RenderSnapshot getSnapshot() { return published.get(); }
 
-    public static final class LocalProgress {
-        public static final LocalProgress EMPTY = new LocalProgress(Collections.emptySet(), Collections.emptySet());
-        public final Set<String> completed;
-        public final Set<String> claimed;
+    public RenderSnapshot reloadFromDisk(Path root, Set<String> mods) {
+        try {
+            var next = new PackLoader(mods).load(root);
+            if (book != null) {
+                for (var q : book.quests().values()) {
+                    var replacement = next.quests().get(q.id());
+                    if (!q.equals(replacement) || q.rewards().stream().anyMatch(r -> !Objects.equals(
+                            book.tables().get(r.tableId()), next.tables().get(r.tableId())))) clear(q);
+                }
+            }
+            book = next;
+            pins.retainAll(book.quests().keySet());
+            errors = List.of();
+            revision++;
+        } catch (Exception ex) {
+            errors = List.of(ex.toString());
+            if (book == null) book = new Book(root, PackLoader.theme(Map.of()), List.of(), List.of(), List.of(),
+                    Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), 0);
+        }
+        return publish(false);
+    }
 
-        public LocalProgress(Set<String> completed, Set<String> claimed) {
-            this.completed = Collections.unmodifiableSet(completed);
-            this.claimed = Collections.unmodifiableSet(claimed);
+    private void clear(Quest q) {
+        claimed.remove(q.id());
+        for (var t : q.tasks()) progress.remove(q.id()+":"+t.id());
+        for (var r : q.rewards()) choices.remove(q.id()+":"+r.id());
+        toasts.removeIf(t -> t.questId().equals(q.id()));
+    }
+
+    public void toggleCheck(String id, String task) {
+        Quest q = book.quests().get(id);
+        if (getSnapshot().state(id) == LOCKED || claimed.contains(id)) return;
+        for (var t : q.tasks()) if (t.type() == TaskType.CHECKMARK && t.id().equals(task)) {
+            String key = id+":"+task;
+            if (progress.remove(key) == null) progress.put(key,1);
+            publish(true);
         }
     }
-
-    public RenderSnapshot getSnapshot() {
-        return snapshotRef.get();
+    public void preview(String id) {
+        if (getSnapshot().state(id) == LOCKED) return;
+        Quest q = book.quests().get(id);
+        if (getSnapshot().state(id).done()) clear(q);
+        else for (var t : q.tasks()) progress.put(id+":"+t.id(), t.target());
+        publish(true);
     }
-
-    public RenderSnapshot reloadFromDisk(Path modRoot) {
-        long rev = revisionCounter.incrementAndGet();
-        RenderSnapshot next = PackLoader.loadFromModRoot(modRoot, rev);
-        snapshotRef.set(next);
-        return next;
-    }
-
-    public void setSnapshotForTest(RenderSnapshot snapshot) {
-        snapshotRef.set(snapshot);
-    }
-
-    public LocalProgress getProgress() {
-        return progressRef.get();
-    }
-
-    public QuestState evaluateState(ChapterData chapter, QuestNode node) {
-        return evaluateState(chapter, node, progressRef.get());
-    }
-
-    public static QuestState evaluateState(ChapterData chapter, QuestNode node, LocalProgress progress) {
-        if (progress.claimed.contains(node.id)) {
-            return QuestState.CLAIMED;
+    public void choose(String id, String reward, int index) {
+        if (getSnapshot().state(id) != COMPLETE_UNCLAIMED) return;
+        for (var r : book.quests().get(id).rewards()) if (r.id().equals(reward) && r.type() == RewardType.CHOICE
+                && index >= 0 && index < book.tables().get(r.tableId()).entries().size()) {
+            choices.put(id+":"+reward, index);
+            publish(false);
         }
-        if (progress.completed.contains(node.id)) {
-            return QuestState.COMPLETE;
+    }
+    public void claim(String id) {
+        var s = getSnapshot();
+        if (s.state(id) != COMPLETE_UNCLAIMED) return;
+        Quest q = book.quests().get(id);
+        for (var r : q.rewards()) if (r.type() == RewardType.CHOICE && s.choice(q,r) < 0) return;
+        claimed.add(id);
+        publish(false);
+    }
+    public void claimAll() {
+        var s = getSnapshot();
+        for (var q : book.quests().values()) if (s.state(q.id()) == COMPLETE_UNCLAIMED && !q.choice()) claimed.add(q.id());
+        publish(false);
+    }
+    public void pin(String id) {
+        if (book.quests().containsKey(id) && !pins.remove(id)) pins.add(id);
+        publish(false);
+    }
+    public void search(Filter next, String input) {
+        if (filter == next && query.equals(input)) return;
+        filter = next; query = input;
+        publish(false);
+    }
+    public void remember(String chapter, Camera camera) {
+        if (camera.equals(cameras.put(chapter,camera))) return;
+        var s = getSnapshot();
+        published.set(new RenderSnapshot(revision,book,errors,s.states(),s.progress(),s.choices(),s.counts(),s.claimable(),
+                s.pinnedQuestIds(),s.toasts(),Map.copyOf(cameras),filter,query,s.results(),s.visible()));
+    }
+
+    private RenderSnapshot publish(boolean notify) {
+        var states = new HashMap<String,QuestState>();
+        int claimable = 0;
+        for (var q : book.quests().values()) {
+            String id = q.id();
+            int done = 0;
+            for (String parent : q.dependencies()) if (states.getOrDefault(parent,LOCKED).done()) done++;
+            QuestState state = LOCKED;
+            if (done < q.needed()) clear(q);
+            else {
+                boolean started = false, complete = true;
+                for (TaskSpec t : q.tasks()) {
+                    int n = progress.getOrDefault(id+":"+t.id(),0);
+                    started |= n > 0;
+                    if (!t.optional() && n < t.target()) complete = false;
+                }
+                if (complete && started) {
+                    if (q.autoClaim() && !q.choice()) claimed.add(id);
+                    state = claimed.contains(id) ? CLAIMED : COMPLETE_UNCLAIMED;
+                    if (state == COMPLETE_UNCLAIMED && !q.choice()) claimable++;
+                    if (notify && !getSnapshot().state(id).done()) {
+                        if (toasts.size() >= 4) toasts.removeFirst();
+                        toasts.add(new Toast(id,System.nanoTime(),state == COMPLETE_UNCLAIMED));
+                    }
+                } else state = started ? IN_PROGRESS : AVAILABLE;
+            }
+            states.put(id,state);
         }
-        if (node.dependencies.isEmpty()) {
-            return QuestState.AVAILABLE;
-        }
-        boolean anyDone = false;
-        boolean allDone = true;
-        for (String depId : node.dependencies) {
-            boolean depDone = progress.completed.contains(depId) || progress.claimed.contains(depId);
-            if (depDone) {
-                anyDone = true;
-            } else {
-                allDone = false;
+        toasts.removeIf(t -> !states.getOrDefault(t.questId(),LOCKED).done());
+        var results = new ArrayList<String>();
+        var visible = new HashSet<String>();
+        var counts = new HashMap<String,Count>();
+        for (var c : book.chapters()) {
+            int done = 0, total = 0, ready = 0;
+            boolean unlocked = !c.hideUntilUnlocked();
+            for (Node node : c.nodes()) if (!node.link()) {
+                var q = node.quest();
+                var state = states.get(q.id());
+                unlocked |= state != LOCKED;
+                if (!q.optional()) { total++; if (state.done()) done++; }
+                if (state == COMPLETE_UNCLAIMED) ready++;
+            }
+            counts.put(c.id(),new Count(done,total,ready));
+            if (!unlocked) continue;
+            for (Node node : c.nodes()) if (!node.link()) {
+                var q = node.quest();
+                var state = states.get(q.id());
+                if (q.hideUntilDepsComplete() && state == LOCKED) continue;
+                visible.add(q.id());
+                boolean hit = switch (filter) {
+                    case ALL -> true;
+                    case READY -> state == COMPLETE_UNCLAIMED;
+                    case ACTIVE -> state == AVAILABLE || state == IN_PROGRESS;
+                    case OPTIONAL -> q.optional();
+                };
+                if (hit && (query.isBlank() || matches(c,q))) results.add(q.id());
             }
         }
-        boolean unlocked = "one_completed".equals(node.dependencyRequirement) ? anyDone : allDone;
-        return unlocked ? QuestState.AVAILABLE : QuestState.LOCKED;
+        var s = new RenderSnapshot(revision,book,errors,Map.copyOf(states),Map.copyOf(progress),Map.copyOf(choices),
+                Map.copyOf(counts),claimable,List.copyOf(pins),List.copyOf(toasts),Map.copyOf(cameras),filter,query,
+                List.copyOf(results),Set.copyOf(visible));
+        published.set(s);
+        return s;
     }
 
-    public void markComplete(String questId) {
-        while (true) {
-            LocalProgress cur = progressRef.get();
-            if (cur.completed.contains(questId) || cur.claimed.contains(questId)) {
-                return;
-            }
-            Set<String> nextComp = new HashSet<>(cur.completed);
-            nextComp.add(questId);
-            if (progressRef.compareAndSet(cur, new LocalProgress(nextComp, cur.claimed))) {
-                return;
-            }
+    private boolean matches(Chapter c, Quest q) {
+        if (key(c.titleKey()) || key(q.titleKey()) || key(q.subtitleKey()) || fuzzy(q.icon())) return true;
+        for (var t : q.tasks()) if (key(t.labelKey()) || key("IGUI_KnoxQuest_"+t.type()) || fuzzy(t.icon()) || fuzzy(t.type().name())) return true;
+        for (var r : q.rewards()) {
+            if (key(r.labelKey()) || fuzzy(r.icon())) return true;
+            if (!r.tableId().isEmpty()) for (var e : book.tables().get(r.tableId()).entries()) if (fuzzy(e.icon()) || key(e.labelKey())) return true;
         }
+        return false;
     }
-
-    public void markClaimed(String questId) {
-        while (true) {
-            LocalProgress cur = progressRef.get();
-            if (cur.claimed.contains(questId)) {
-                return;
-            }
-            Set<String> nextComp = new HashSet<>(cur.completed);
-            nextComp.add(questId);
-            Set<String> nextClaim = new HashSet<>(cur.claimed);
-            nextClaim.add(questId);
-            if (progressRef.compareAndSet(cur, new LocalProgress(nextComp, nextClaim))) {
-                return;
-            }
-        }
-    }
-
-    public void resetQuest(String questId) {
-        while (true) {
-            LocalProgress cur = progressRef.get();
-            Set<String> nextComp = new HashSet<>(cur.completed);
-            nextComp.remove(questId);
-            Set<String> nextClaim = new HashSet<>(cur.claimed);
-            nextClaim.remove(questId);
-            if (progressRef.compareAndSet(cur, new LocalProgress(nextComp, nextClaim))) {
-                return;
-            }
-        }
-    }
-
-    public void resetAllProgress() {
-        progressRef.set(LocalProgress.EMPTY);
+    private boolean key(String k) { return fuzzy(book.tr(k,false)) || fuzzy(book.tr(k,true)); }
+    private boolean fuzzy(String text) {
+        String needle = query.strip().toLowerCase(Locale.ROOT);
+        int i = 0;
+        for (int j = 0; j < text.length(); j++) if (Character.toLowerCase(text.charAt(j)) == needle.charAt(i) && ++i == needle.length()) return true;
+        return false;
     }
 }
