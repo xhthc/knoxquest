@@ -9,6 +9,7 @@ import static io.github.xhthc.knoxquest.core.QuestModel.*;
 public final class PackLoader {
     private final Set<String> mods;
     private final List<Pack> packs = new ArrayList<>();
+    private final List<EmergencyItem> emergency=new ArrayList<>();
     private final List<Group> groups = new ArrayList<>();
     private final List<Chapter> chapters = new ArrayList<>();
     private final Map<String,Quest> quests = new LinkedHashMap<>();
@@ -49,10 +50,17 @@ public final class PackLoader {
         Path tr = root.resolve("media/lua/shared/Translate");
         return new Book(root, theme, List.copyOf(packs), List.copyOf(groups), List.copyOf(chapters),
                 Collections.unmodifiableMap(new LinkedHashMap<>(quests)), Map.copyOf(tables), Map.copyOf(children),
-                translations(tr.resolve("EN/IG_UI.json")), translations(tr.resolve("RU/IG_UI.json")), longest);
+                translations(tr.resolve("EN/IG_UI.json")), translations(tr.resolve("RU/IG_UI.json")), longest,List.copyOf(emergency));
     }
 
     private void loadPack(Path dir, Pack pack, ThemeData theme) throws IOException {
+        Path items=dir.resolve("emergency_items.json");
+        if (Files.exists(items)) {
+            Set<String> ids=new HashSet<>();
+            for (var m:objects(read(items),"items")) emergency.add(new EmergencyItem(pack.id(),unique(ids,m),
+                    text(m,"item"),text(m,"labelKey"),positive(m,"count",1),positive(m,"cooldownSeconds",0)));
+            require(!ids.isEmpty(),"Empty emergency_items.json");
+        }
         var localGroups = new HashMap<String,Group>();
         for (var m : objects(read(dir.resolve("chapter_groups.json")), "groups")) {
             String id = unique(groupIds, m);
@@ -108,6 +116,8 @@ public final class PackLoader {
             if (!enabled.contains(cid) || !byChapter.containsKey(cid)) continue;
             nodes.addAll(byChapter.get(cid));
             var placed = DagLayout.place(nodes, theme.baseNodeSizePx());
+            if (!objects(m,"zones").isEmpty() && nodes.stream().anyMatch(n -> Float.isNaN(n.x())))
+                System.err.println("[KnoxQuest] "+cid+": explicit zones with automatic x/y; verify node positions after layout");
             var index = new HashMap<String,Node>();
             for (var n : placed) index.put(n.quest().id(), n);
             var edges = new ArrayList<Edge>();
@@ -119,7 +129,10 @@ public final class PackLoader {
                 String id = unique(zoneIds, z);
                 float w = number(z,"w",0), h = number(z,"h",0);
                 require(w > 0 && h > 0 && z.containsKey("tintHex"), "Bad zone bounds or tint: " + id);
-                zones.add(new Zone(id, text(z,"labelKey"), coord(z,"x"), coord(z,"y"), w,h,color(z,"tintHex",0)));
+                String unlock=str(z,"unlockQuestId","");
+                boolean hide=z.containsKey("hideUntilUnlocked")?flag(z,"hideUntilUnlocked"):!unlock.isEmpty();
+                require(unlock.isEmpty() ? !hide : local.containsKey(unlock),"Invalid zone unlock: "+id);
+                zones.add(new Zone(id, text(z,"labelKey"), coord(z,"x"), coord(z,"y"), w,h,color(z,"tintHex",0),unlock,hide));
             }
             active.add(new Chapter(cid, text(m,"groupId"), text(m,"titleKey"), text(m,"icon"), integer(m,"order",0),
                     shape(m,"defaultShape",theme.defaultShape()), size(m,"defaultSize",1), color(m,"bgTint",0),
@@ -149,16 +162,25 @@ public final class PackLoader {
             TaskType type = TaskType.valueOf(text(t,"type"));
             int count = positive(t,"count",positive(t,"level",positive(t,"amount",1)));
             require(type != TaskType.CHECKMARK || count == 1, "CHECKMARK count must be 1");
+            var bonuses=new ArrayList<RewardSpec>();
+            for (var r:objects(t,"bonusRewards")) {
+                require(flag(t,"optional"),"Bonus requires optional task: "+id);
+                unique(rewardIds,r); bonuses.add(reward(r,false,tables));
+            }
             tasks.add(new TaskSpec(unique(taskIds,t), type, str(t,"labelKey",""), str(t,"icon",str(t,"item","")),
-                    count, flag(t,"consume"), flag(t,"optional"), t));
+                    count, flag(t,"consume"), flag(t,"optional"), List.copyOf(bonuses), t));
         }
         require(!tasks.isEmpty(), "Missing tasks: " + id);
         var rewards = new ArrayList<RewardSpec>();
         for (var r : objects(m,"rewards")) { unique(rewardIds,r); rewards.add(reward(r,false,tables)); }
+        int cooldown=integer(m,"cooldownSeconds",0);
+        String schedule=str(m,"schedule","none");
+        require(cooldown>=0 && Set.of("none","daily","weekly").contains(schedule),"Invalid repeat settings: "+id);
         return new Quest(id, cid, text(m,"titleKey"), str(m,"subtitleKey",""), text(m,"descKey"), size(m,"size",size),
                 shape(m,"shape",shape), text(m,"icon"), flag(m,"optional"), tier, deps, mode, min,
                 flag(m,"hideUntilDepsComplete"), flag(m,"hideDependencyLines"), flag(m,"hideLockIcon"),
-                flag(m,"autoClaim"), flag(m,"repeatable"), strings(m,"requiresMods"), List.copyOf(tasks), List.copyOf(rewards));
+                flag(m,"autoClaim"), flag(m,"repeatable") || cooldown>0 || !schedule.equals("none"), cooldown,schedule,
+                strings(m,"requiresMods"), List.copyOf(tasks), List.copyOf(rewards));
     }
 
     private static RewardSpec reward(Map<String,Object> m, boolean entry, Set<String> tables) {
@@ -180,6 +202,14 @@ public final class PackLoader {
         var colors = new HashMap<String,Integer>();
         var palette = map(m.getOrDefault("palette",Map.of()));
         for (String key : palette.keySet()) colors.put(key, color(palette,key,0));
+        var presets=new HashMap<String,Map<String,Integer>>();
+        var overrides=map(m.getOrDefault("presets",Map.of()));
+        for (String name:ClientPrefs.THEMES) {
+            var values=map(overrides.getOrDefault(name,Map.of()));
+            var preset=new HashMap<>(colors);
+            for (String key:values.keySet()) preset.put(key,color(values,key,0));
+            presets.put(name,Map.copyOf(preset));
+        }
         var t = map(m.getOrDefault("typography",Map.of()));
         var n = map(m.getOrDefault("nodes",Map.of()));
         var a = map(m.getOrDefault("motion",Map.of()));
@@ -187,10 +217,10 @@ public final class PackLoader {
         require(Set.of("bezier","orthogonal","straight").contains(edge), "Invalid edgeStyle");
         float diameter = number(n,"base_size_px",64);
         require(diameter >= 24 && diameter <= 96, "Invalid node diameter");
-        return new ThemeData(Map.copyOf(colors), str(t,"font_file","media/fonts/Inter-Regular.ttf"),
+        return new ThemeData(presets.get("ftb_classic"), str(t,"font_file","media/fonts/Inter-Regular.ttf"),
                 number(t,"base_size_px",15), number(t,"title_size_px",20), number(t,"label_size_px",13),
                 shape(n,"default_shape","rsquare"), diameter, number(n,"border_thickness_px",2), number(n,"edge_thickness_px",2),
-                edge, flag(a,"reduced_motion_default"), number(a,"hover_scale",1.06f), number(a,"claimable_pulse_hz",1.2f));
+                edge, flag(a,"reduced_motion_default"), number(a,"hover_scale",1.06f), number(a,"claimable_pulse_hz",1.2f),Map.copyOf(presets));
     }
 
     private static Map<String,String> translations(Path p) throws IOException {

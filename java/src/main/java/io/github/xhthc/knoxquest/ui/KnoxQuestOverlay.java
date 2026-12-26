@@ -15,6 +15,7 @@ import io.github.xhthc.knoxquest.runtime.ModPathResolver;
 import io.github.xhthc.knoxquest.runtime.ViewpointCompat;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWCharCallback;
+import org.lwjgl.glfw.GLFWMouseButtonCallback;
 import org.lwjgl.glfw.GLFWScrollCallback;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
@@ -72,6 +73,9 @@ public final class KnoxQuestOverlay {
     private static GLFWCharCallback prevCharCallback;
     private static GLFWScrollCallback scrollCallback;
     private static GLFWScrollCallback prevScrollCallback;
+    private static GLFWMouseButtonCallback mouseCallback, prevMouseCallback;
+    private record Press(int button,float x,float y) {}
+    private static final java.util.concurrent.ArrayBlockingQueue<Press> presses=new java.util.concurrent.ArrayBlockingQueue<>(32);
     private static final ConcurrentLinkedQueue<Integer> TYPED_CHARS = new ConcurrentLinkedQueue<>();
     private static final Object SCROLL_LOCK = new Object();
     private static double pendingScrollY;
@@ -173,6 +177,8 @@ public final class KnoxQuestOverlay {
 
             pollHotkeys(window);
             if (!open) {
+                presses.clear();
+                TYPED_CHARS.clear();
                 ATLAS.dragging = false;
                 if (!ATLAS.hasOverlay(STORE.getSnapshot())) return;
             }
@@ -261,9 +267,9 @@ public final class KnoxQuestOverlay {
         if (search && !prevSearch) ATLAS.find();
         if (back && !prevBack) ATLAS.backspace();
         if (enter && !prevEnter) ATLAS.enter();
-        if (home && !prevHome) ATLAS.fit = true;
+        if (home && !prevHome && ATLAS.canPan()) ATLAS.fit = true;
         prevSearch = search; prevBack = back; prevEnter = enter; prevHome = home;
-        if (!ctrl && !ATLAS.searching) {
+        if (!ctrl && ATLAS.canPan()) {
             int dx = (down(window, GLFW.GLFW_KEY_A) || down(window, GLFW.GLFW_KEY_LEFT) ? 1 : 0)
                     - (down(window, GLFW.GLFW_KEY_D) || down(window, GLFW.GLFW_KEY_RIGHT) ? 1 : 0);
             int dy = (down(window, GLFW.GLFW_KEY_W) || down(window, GLFW.GLFW_KEY_UP) ? 1 : 0)
@@ -391,6 +397,19 @@ public final class KnoxQuestOverlay {
     }
 
     private static void installChainedCallbacks(long window) {
+        if (mouseCallback==null) {
+            mouseCallback=GLFWMouseButtonCallback.create((win,button,action,mods) -> {
+                try {
+                    if (isOpen() && action==GLFW.GLFW_PRESS && (button==0 || button==3 || button==4)) {
+                        double[] x=new double[1],y=new double[1];
+                        GLFW.glfwGetCursorPos(win,x,y);
+                        presses.offer(new Press(button,(float)x[0],(float)y[0]));
+                    }
+                } catch (Throwable t) { logOnce("mouse press",t); }
+                finally { if (prevMouseCallback!=null) prevMouseCallback.invoke(win,button,action,mods); }
+            });
+            prevMouseCallback=GLFW.glfwSetMouseButtonCallback(window,mouseCallback);
+        }
         if (charCallback == null) {
             charCallback = GLFWCharCallback.create((win, codepoint) -> {
                 if (open && !disabledByCircuitBreaker) {
@@ -469,8 +488,9 @@ public final class KnoxQuestOverlay {
         GLFW.glfwGetFramebufferSize(window, FB_W, FB_H);
         int ww = Math.max(1, WIN_W[0]);
         int wh = Math.max(1, WIN_H[0]);
-        io.setDisplaySize(ww, wh);
-        io.setDisplayFramebufferScale((float) FB_W[0] / ww, (float) FB_H[0] / wh);
+        float scale=ATLAS.scale();
+        io.setDisplaySize(ww/scale,wh/scale);
+        io.setDisplayFramebufferScale(FB_W[0]*scale/ww, FB_H[0]*scale/wh);
 
         double now = GLFW.glfwGetTime();
         float dt = (float) (now - lastTime);
@@ -484,7 +504,12 @@ public final class KnoxQuestOverlay {
         }
 
         GLFW.glfwGetCursorPos(window, CURSOR_X, CURSOR_Y);
-        io.setMousePos((float) CURSOR_X[0], (float) CURSOR_Y[0]);
+        io.setMousePos((float) CURSOR_X[0]/scale, (float) CURSOR_Y[0]/scale);
+        var press=presses.poll();
+        if (press!=null) {
+            if (press.button()==0) ATLAS.press(press.x()/scale,press.y()/scale);
+            else ATLAS.history(press.button()==4);
+        }
         io.setMouseDown(0, GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS);
         io.setMouseDown(1, GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS);
         io.setMouseDown(2, GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_MIDDLE) == GLFW.GLFW_PRESS);

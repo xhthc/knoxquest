@@ -1,81 +1,42 @@
-# KnoxQuest Specification (MVP to v1)
+# KnoxQuest specification
 
-## 1. Product Vision
+## Phase 2.6 client [OFFLINE-VERIFIED]
 
-**KnoxQuest** is a graph-based progression and survival guide engine for **Project Zomboid Build 42.23.0+** (Singleplayer & Multiplayer). Players open a clean zoomable/pannable node canvas, track chapters and dependencies, submit/complete tasks, and claim rewards. Pack authors ship pure JSON quest packs with zero Java compilation.
+The Project Zomboid 42.23.0 client reads external JSON on first open and Ctrl+R. The preview supports navigation, task checkmarks, choices and local claims. It changes no inventory, map, XP or server data. See [pack format](PACK_FORMAT.md) for examples and [schemas](../schemas/) for field types.
 
-## 2. Core Data Model [OFFLINE-VERIFIED]
+- Groups contain ordered chapters. A chapter supplies `groupId`, `defaultShape`, `defaultSize`, `quests`, optional `zones` and `quest_links`. `hideUntilUnlocked` hides a chapter until a local quest unlocks. A zone can use `unlockQuestId` and `hideUntilUnlocked` to hide its region and enclosed nodes.
+- Quests have `id`, `titleKey`, `descKey`, `icon`, `tasks`, optional `subtitleKey`, `rewards`, `shape`, `size`, `tier` and a pair of coordinates `x`, `y`. Omit both for automatic placement. Shapes: `circle`, `square`, `rsquare`, `diamond`, `pentagon`, `hexagon`, `octagon`, `heart`, `gear`, `none`.
+- `dependencies` form a pack-local DAG. `dependencyMode` is `"all"` or `"one"`; a positive `minRequiredDependencies` takes precedence. `hideUntilDepsComplete`, `hideDependencyLines` and `hideLockIcon` affect presentation. `requiresMods` filters packs, groups, chapters and quests.
+- Quest `optional` excludes the quest from completion totals. Task `optional` excludes the task from required progress. Its `bonusRewards` join the claim when the task reaches its target. `autoClaim` skips choices. `repeatable`, `cooldownSeconds` and `schedule` (`none`, `daily`, `weekly`) describe reset eligibility. The preview runs no timers. `emergency_items.json` lists replacement items for preview only.
+- Descriptions accept line breaks, `**bold**`, `{#RRGGBB}color{}` and `[[quest:quest_id|Label]]`. Chapter visits and quest jumps enter local history. Smart Pin runs once per request in the active chapter. The book keeps pins, progress, choices and cameras in memory. [Client settings](DESIGN_SYSTEM.md) live outside the JAR.
 
-- **Chapter Groups:** Top-level tabs/folders grouping related chapters (`chapter_groups.json`).
-- **Chapters:** Ordered collections of quest nodes placed on a 2D coordinate grid `(x, y)` with directed acyclic dependencies (`chapters/<id>.json`).
-- **Quests (Nodes):**
-  - `id`, `titleKey`, `descKey`, optional `subtitleKey`, `icon` (vanilla/mod item fullType), `shape`, `size`, optional `x`, `y`.
-  - `dependencies`: prerequisite quest IDs; `dependencyMode`: `all` (default) or `one`. See [pack format](PACK_FORMAT.md) for thresholds, filtering, zones and cross-chapter links. The schemas define the Phase 2 enums. Gameplay tracking and grants below are planned [UNVERIFIED].
-  - `repeatable`: boolean (default `false`).
-  - `teamReward`: boolean on each reward (default `false`).
-  - `optional`: boolean (default `false`, excluded from chapter 100% completion if true).
-- **Reward Tables (`reward_tables/<id>.json`):** Weighted loot tables backing Loot Crates.
+## Task types (20) [OFFLINE-VERIFIED]
 
-## 3. Supported Task Types (v1)
+Each task has a local `id`, uppercase `type`, optional `labelKey`, `icon`, `consume`, `optional`, `bonusRewards` and a positive target (`count`, `level` or `amount`; default 1). `CHECKMARK` has target 1. The schema accepts tracker parameters. Live tracking is planned [UNVERIFIED].
 
-| Type | Semantics | Tracking Path |
-| --- | --- | --- |
-| `item` | Hold (`consume: false`) or turn in (`consume: true`) item(s) / OR-list (`items`) | On-demand check / explicit `submit` intent (NEVER `OnPlayerUpdate` scan) |
-| `fluid` | Deliver/hold specified fluid + amount in a `FluidContainer` | On-demand / explicit `submit` intent via B42 `FluidContainer` API |
-| `kill` | Kill zombies (`ANY` or filtered target) | Event-driven (`OnZombieDead`) |
-| `skill` | Reach target perk level (`perk`, `level`) | Event-driven (`AddXP` + login sync) |
-| `craft` | Complete craft recipes (`ANY` or recipe/tag) | Craft completion hook |
-| `build` | Build world objects (`ANY` or target filter) | Build completion hook |
-| `animal` | Animal actions (`KILL`, `BUTCHER`, `PET`, `MILK`, `SHEAR`, `FEED`) | B42 animal action / `IsoAnimal` hooks |
-| `repair` | Repair target (e.g. `GENERATOR`) | Timed action / `IsoGenerator` hook |
-| `eat` | Eat food items (`ANY` or item filter) | Timed action completion (`ISEatFoodAction`) |
-| `read` | Read books/magazines (`ANY` or item filter) | Timed action completion (`ISReadABook`) |
-| `heal` | Apply medical treatment (self/teammate) | Timed action completion (`ISApplyBandage` / `ISDisinfect` / `ISStitch`) |
-| `fish` | Catch fish | Fishing completion hook |
-| `farm` | Plant/water crops | Farming timed action completion |
-| `harvest` | Harvest crops | `ISHarvestPlantAction` completion |
-| `drive` | Enter/drive vehicle distance or time | Vehicle hooks (`OnEnterVehicle` / throttled distance accumulator) |
-| `visit` | Visit map coordinates `(x, y, radius)` | Low-frequency grid check (e.g. `EveryOneMinute`) |
-| `checkmark` | Manual read/acknowledge checkbox | Explicit client `submit` intent |
+| Types | Objective |
+| --- | --- |
+| `CHECKMARK`, `STAGE` | Acknowledge a step; reach a progression stage |
+| `ITEM`, `FLUID`, `LOOT` | Detect or submit items or fluid; collect loot |
+| `SKILL`, `KILL`, `SURVIVE` | Reach a perk level; defeat targets; survive an interval |
+| `CRAFT`, `BUILD`, `REPAIR` | Complete a recipe, construction or repair |
+| `ANIMAL`, `FARM`, `FISH`, `HARVEST` | Handle animals, tend crops, catch fish or harvest |
+| `EAT`, `READ`, `HEAL` | Finish a food, reading or medical action |
+| `DRIVE`, `VISIT` | Travel by vehicle or reach a location |
 
-## 4. Supported Reward Types (v1)
+## Reward types (11) [OFFLINE-VERIFIED]
 
-- `item`: Grant `item` (`count`) into player inventory (or drop safely at feet if full/overweight guard triggered).
-- `xp`: Award `perk` XP (`amount`).
-- `choice`: Player picks exactly 1 option from `choices[]`; server validates choice index and marks claimed atomically.
-- `loot_crate`: Rolls `reward_tables/<table_id>.json` (or grants a physical crate item that rolls on open — server-rolled to prevent client RNG manipulation).
-- `title`: Unlocks a cosmetic survivor title. **Overhead `TITLE` rendering is OFF by default** and strictly opt-in per client setting.
-- `map_reveal`: Reveals a rectangular/cell area on the player's World Map (`WorldMapVisited`).
-- `map_pin`: Places a map symbol/annotation (`WorldMapSymbolsV2`) for points of interest.
+- `ITEM` uses `item` and `count`; `XP` uses `perk` and `amount`.
+- `CHOICE`, `RANDOM`, `ALL_TABLE` and `LOOT_CRATE` use `tableId` to reference weighted leaf entries. Select one entry for each `CHOICE`. Collect All skips quests with outstanding choice rewards, including earned bonuses.
+- `TITLE`, `RECIPE`, `TRAIT`, `MAP_REVEAL` and `STAGE` require `labelKey`. `MAP_REVEAL` represents area discovery. `MAP_PIN` is outside the enum. The map button is a Phase 3 placeholder. Overhead titles remain opt-in [UNVERIFIED].
+- Each reward has a quest-local `id`; `teamReward` defaults to `false`.
 
-## 5. Multiplayer Protocol & Persistence
+## Trackers and multiplayer [UNVERIFIED]
 
-- **Intent-based client -> server commands (`sendClientCommand` -> `OnClientCommand`):**
-  - `request_sync`: Client requests current progress snapshot on join/open.
-  - `submit_task`: `{ quest_id, task_id }` — server verifies task eligibility (inventory/fluid/checkmark) and updates state.
-  - `claim_reward`: `{ quest_id, reward_id, choice_index? }` — server verifies quest completed, reward unclaimed, grants reward atomically, marks claimed, pushes delta.
-  - `claim_all`: Server iterates claimable non-choice rewards for the player atomically.
-  - `toggle_pin`: Client UI pin state (client-local or synced preference).
-  - `draft_save` / `draft_publish` (Admin / Edit Mode only): Server verifies admin/SP authority before saving draft or promoting `draft -> publish`.
-- **Persistence Key:** Player progression is stored in server `ModData` keyed by **`username`** (`player:getUsername()`), surviving character death/recreation unless explicitly reset by admin.
-- **Anti-Dupe Invariants:**
-  - Claim state transitions are strictly monotonic (`unclaimed -> claimed`, unless `repeatable` with server-enforced cooldown/reset).
-  - `team_reward=false` by default prevents duplicate teamwide payouts; when `team_reward=true`, team claim state is tracked separately per team ID.
-  - Consumed items (`consume: true`) are removed server-side **before** marking task complete.
+Phase 3 will add event-driven trackers, explicit inventory checks and throttled travel sampling. Verify the B42 Handcraft/Build completion callback and fish-caught server event before wiring them. Never scan inventories from `OnPlayerUpdate`.
 
-## 6. Edit Mode (`draft -> publish`)
+Phase 4 uses pure Lua on dedicated servers. Proposed intents via `sendClientCommand` / `OnClientCommand`: `requestSync`, `submitTask {questId, taskId}`, `claimReward {questId, rewardId, choiceIndex?}` and `claimAll`. The server validates identity, ownership, prerequisites, inventory, choice bounds and cooldowns. Consume items before completing a task. Roll loot and commit claims atomically. Persist progress in `ModData` by `username` across character deaths. Use a separate team claim key for `teamReward: true`. Only an authorized repeat reset can reopen a claim. Publish deltas to clients.
 
-- Available to Singleplayer users and Multiplayer Admins only.
-- Drag nodes on canvas, edit coordinates `(x, y)`, add/remove dependency edges, edit task/reward properties, and preview layout live.
-- Changes save to a **draft** JSON buffer first (`draft`), run DAG/schema validation, and only become active for players on explicit **`publish`** (broadcasting a pack reload version bump to clients).
+## Authoring and scope [UNVERIFIED]
 
-## 7. Explicit Non-Goals (Out of Scope)
-
-To prevent bloat and maintain crisp focus, KnoxQuest will **NOT** implement:
-- S / A / B / C quest grading or Hunter Rank systems
-- Fail conditions, timed failure penalties, or quest expiration timers
-- 3D character portraits or live animated avatars in the quest window
-- A-Life / NPC quest giver frameworks
-- In-game mail systems
-- Factions / guild territory management
-- Global leaderboards or competitive scoring ladders
+Phase 5 reserves editing for singleplayer and multiplayer admins. Edit node positions, dependencies, tasks and rewards in a draft. Validate schemas and the DAG before publishing a revision. Exclude grading, timed failures, expiration penalties, 3D portraits, NPC quest givers, mail, territory management and leaderboards.

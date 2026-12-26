@@ -42,10 +42,13 @@ java/src/main/java/io/github/xhthc/knoxquest/Patch_DisplayUpdate.java
 java/src/main/java/io/github/xhthc/knoxquest/Patch_KeyboardState.java
 java/src/main/java/io/github/xhthc/knoxquest/Patch_ModalVisible.java
 java/src/main/java/io/github/xhthc/knoxquest/Patch_MouseUpdate.java
+java/src/main/java/io/github/xhthc/knoxquest/core/ClientPrefs.java
 java/src/main/java/io/github/xhthc/knoxquest/core/DagLayout.java
 java/src/main/java/io/github/xhthc/knoxquest/core/GraphCamera.java
-java/src/main/java/io/github/xhthc/knoxquest/core/HudPrefs.java
+java/src/main/java/io/github/xhthc/knoxquest/core/Markup.java
 java/src/main/java/io/github/xhthc/knoxquest/core/MiniJson.java
+java/src/main/java/io/github/xhthc/knoxquest/core/Navigation.java
+java/src/main/java/io/github/xhthc/knoxquest/core/NodeShape.java
 java/src/main/java/io/github/xhthc/knoxquest/core/PackLoader.java
 java/src/main/java/io/github/xhthc/knoxquest/core/ProgressStore.java
 java/src/main/java/io/github/xhthc/knoxquest/core/QuestModel.java
@@ -64,6 +67,7 @@ mod/42/media/data/packs/example_pack/chapters/getting_started.json
 mod/42/media/data/packs/example_pack/chapters/homestead.json
 mod/42/media/data/packs/example_pack/chapters/roads.json
 mod/42/media/data/packs/example_pack/chapters/workshop.json
+mod/42/media/data/packs/example_pack/emergency_items.json
 mod/42/media/data/packs/example_pack/pack.json
 mod/42/media/data/packs/example_pack/reward_tables/aid.json
 mod/42/media/data/packs/example_pack/reward_tables/starter_crate.json
@@ -81,6 +85,7 @@ mod/42/mod.info
 opencode.jsonc
 schemas/chapter.schema.json
 schemas/chapter_group.schema.json
+schemas/emergency_items.schema.json
 schemas/pack.schema.json
 schemas/reward_table.schema.json
 schemas/theme.schema.json

@@ -272,12 +272,20 @@ def validate_pack(pack_dir, errors, registry=None):
         if not chapters:
             raise ValueError('missing chapters')
         quests = unique([q for ch in chapters.values() for q in ch['quests']], 'quest')
+        emergency = pack_dir / 'emergency_items.json'
+        if emergency.exists():
+            items = document(emergency, 'emergency_items')['items']
+            unique(items)
+            collect(items)
         for table in tables.values():
             rewards(table['entries'])
         for cid, ch in chapters.items():
             if ch['groupId'] not in groups:
                 raise ValueError(f'{cid}: unknown group')
             unique(ch.get('zones', []))
+            for z in ch.get('zones', []):
+                if ('unlockQuestId' in z or z.get('hideUntilUnlocked')) and z.get('unlockQuestId') not in quests:
+                    raise ValueError(f'{cid}: invalid zone unlock')
             links = [link['questId'] for link in ch.get('quest_links', [])]
             if len(set(links)) != len(links) or set(links) - (quests.keys() - unique(ch['quests']).keys()):
                 raise ValueError(f'{cid}: invalid cross-chapter link')
@@ -288,8 +296,13 @@ def validate_pack(pack_dir, errors, registry=None):
                 unique(q['tasks'])
                 if any(t['type'] == 'CHECKMARK' and t.get('count',1) != 1 for t in q['tasks']):
                     raise ValueError('CHECKMARK count must be 1')
-                unique(q.get('rewards', []))
-                rewards(q.get('rewards', []))
+                rows = list(q.get('rewards', []))
+                for t in q['tasks']:
+                    if t.get('bonusRewards') and not t.get('optional'):
+                        raise ValueError('bonusRewards requires an optional task')
+                    rows.extend(t.get('bonusRewards', []))
+                unique(rows)
+                rewards(rows)
         graphlib.TopologicalSorter({k:q.get('dependencies', []) for k,q in quests.items()}).prepare()
         collect([manifest, *groups.values(), *tables.values(), *chapters.values()])
     except (ValueError, KeyError, OSError) as exc:

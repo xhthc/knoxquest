@@ -20,6 +20,8 @@
     },
     {
       "id": "exit",
+      "unlockQuestId": "roadkit",
+      "hideUntilUnlocked": true,
       "labelKey": "IGUI_KnoxQuest_Example_roads_exit",
       "x": 3.28,
       "y": -2.0,
@@ -124,6 +126,9 @@
     },
     {
       "id": "signal",
+      "repeatable": true,
+      "cooldownSeconds": 86400,
+      "schedule": "daily",
       "chapterId": "roads",
       "titleKey": "IGUI_KnoxQuest_Example_Q_signal_Title",
       "descKey": "IGUI_KnoxQuest_Example_Q_signal_Desc",

@@ -51,6 +51,11 @@
           "id": "t1",
           "type": "CHECKMARK",
           "labelKey": "IGUI_KnoxQuest_Example_triage_Task1"
+        },
+        {
+          "id": "spare", "type": "CHECKMARK", "optional": true,
+          "icon": "Base.Pencil", "labelKey": "IGUI_KnoxQuest_Example_triage_Spare",
+          "bonusRewards": [{"id":"aid_xp", "type":"XP", "perk":"Doctor", "amount":50, "icon":"Base.Journal"}]
         }
       ],
       "rewards": [

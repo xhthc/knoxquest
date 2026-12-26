@@ -1,0 +1,12 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "type":"object", "required":["items"], "additionalProperties":false,
+  "properties":{"items":{"type":"array","minItems":1,"items":{
+    "type":"object", "additionalProperties":false, "required":["id","item","labelKey","cooldownSeconds"],
+    "properties":{
+      "id":{"$ref":"pack.schema.json#/$defs/id"}, "item":{"$ref":"pack.schema.json#/$defs/text"},
+      "labelKey":{"$ref":"pack.schema.json#/$defs/text"}, "count":{"$ref":"pack.schema.json#/$defs/count"},
+      "cooldownSeconds":{"$ref":"pack.schema.json#/$defs/count"}
+    }
+  }}}
+}

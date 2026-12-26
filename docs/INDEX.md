@@ -16,7 +16,7 @@ Start every session by reading **this file**, [`STATUS.md`](STATUS.md), and [`DE
 
 ## Key Schemas & Scripts
 
-- JSON Schemas: [`schemas/`](../schemas/) (`theme`, `pack`, `chapter_group`, `chapter`, `reward_table`)
+- JSON Schemas: [`schemas/`](../schemas/) (`theme`, `pack`, `chapter_group`, `chapter`, `reward_table`, `emergency_items`)
 - Validation Gate: [`scripts/validate_all.py`](../scripts/validate_all.py)
 - Review Packet Generator: [`scripts/make_review_packet.py`](../scripts/make_review_packet.py)
 - Project Constitution: [`AGENTS.md`](../AGENTS.md)

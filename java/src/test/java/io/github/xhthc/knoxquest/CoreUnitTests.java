@@ -21,6 +21,8 @@ public final class CoreUnitTests {
         eq(0x80332211, QuestModel.parseHexAbgr("#11223380", 0)); passed++;
         camera();
         prefs();
+        navigation();
+        showcase();
         example();
         packs();
         System.out.println("[PASS] CoreUnitTests: " + passed + " assertion groups passed.");
@@ -30,13 +32,69 @@ public final class CoreUnitTests {
         Path dir=Files.createTempDirectory("kq-prefs");
         Path file=dir.resolve("prefs.json");
         try {
-            eq(HudPrefs.DEFAULT,HudPrefs.load(file));
-            var prefs=new HudPrefs(.25f,.75f,false);
-            prefs.save(file); eq(prefs,HudPrefs.load(file));
+            eq("ftb_classic",ClientPrefs.load(file).themePreset);
+            Files.writeString(file,"{\"x\":0.25,\"y\":0.75,\"enabled\":false}");
+            var prefs=ClientPrefs.load(file);
+            eq(5,prefs.autoPinLimit); eq(.25f,prefs.x); eq(false,prefs.pinnedHudVisible);
+            prefs.collapsedGroups.add("basics"); prefs.themePreset="blueprint"; prefs.uiScale=1.25f;
+            prefs.sidebarPinned=false; prefs.showLabelsMode="hover"; prefs.edgeStyle="straight";
+            prefs.reducedMotion=true; prefs.lang="RU"; prefs.autoPinLimit=3;
+            prefs.save(file); var loaded=ClientPrefs.load(file);
+            eq("blueprint",loaded.themePreset); eq(1.25f,loaded.uiScale); eq(false,loaded.sidebarPinned);
+            eq(Set.of("basics"),loaded.collapsedGroups); eq("hover",loaded.showLabelsMode); eq("straight",loaded.edgeStyle);
+            eq(true,loaded.reducedMotion); eq("RU",loaded.lang); eq(3,loaded.autoPinLimit); eq(.75f,loaded.y);
+            eq(false,loaded.pinnedHudVisible); passed++;
             Files.writeString(file,"{\"x\":-2,\"y\":0,\"enabled\":false}");
-            eq(HudPrefs.DEFAULT,HudPrefs.load(file));
-            Files.writeString(file,"{"); eq(HudPrefs.DEFAULT,HudPrefs.load(file)); passed++;
+            eq(.98f,ClientPrefs.load(file).x);
+            Files.writeString(file,"{\"uiScale\":0}"); eq(1f,ClientPrefs.load(file).uiScale);
+            Files.writeString(file,"{"); eq(5,ClientPrefs.load(file).autoPinLimit); passed++;
         } finally { Files.deleteIfExists(file); Files.delete(dir); }
+    }
+
+    private static void navigation() {
+        var history=new Navigation();
+        history.visit("a",null); history.visit("a","q"); history.visit("b","r"); history.visit("b","r");
+        eq("q",history.goBack().quest()); eq(null,history.goBack().quest()); eq(false,history.canBack());
+        eq("q",history.goForward().quest()); history.visit("b",null); eq(false,history.canForward()); passed++;
+        var spans=Markup.parse("**Bold**{#112233}ink{}\n[[quest:ex_water|Water reserve]]");
+        eq(true,spans.getFirst().bold()); eq(0xff332211,spans.get(1).color()); eq("\n",spans.get(2).text());
+        eq("ex_water",spans.getLast().quest()); eq("Water reserve",spans.getLast().text());
+        eq("[[quest:bad",Markup.parse("[[quest:bad").getFirst().text()); passed++;
+        eq(true,GraphCamera.canPan(false,false)); eq(false,GraphCamera.canPan(true,false));
+        eq(false,GraphCamera.canPan(false,true)); eq(108f,GraphCamera.WORLD_UNIT_PX); passed++;
+        eq(1f,NodeShape.rim("diamond",1,0));
+        eq(true,Math.abs(NodeShape.rim("hexagon",1,0)-.866f)<.001f);
+        eq(true,NodeShape.rim("heart",0,-1)<.6f); eq(true,NodeShape.rim("gear",1,0)>.79f); passed++;
+    }
+
+    private static void showcase() {
+        var store=new SnapshotStore(); var s=store.reloadFromDisk(ROOT,Set.of()); eq(List.of(),s.errors());
+        var book=s.book(); var theme=book.theme();
+        eq(3,theme.presets().size()); eq(theme.palette(),theme.presets().get("ftb_classic"));
+        eq(3,theme.presets().values().stream().map(p -> p.get("canvas_bg")).distinct().toList().size()); passed++;
+        eq("Base.Pencil",book.emergency().getFirst().item()); eq(3600,book.emergency().getFirst().cooldownSeconds());
+        var daily=book.quests().get("signal"); eq("daily",daily.schedule()); eq(86400,daily.cooldownSeconds());
+        var zone=book.chapters().getLast().zones().getLast(); eq(false,s.shown(zone)); eq(false,s.visible().contains("visit"));
+        store.toggleCheck("ex_welcome","t_read_intro"); store.smartPin(book.chapters().getFirst(),1);
+        store.smartPin(book.chapters().getFirst(),1); eq(1,store.getSnapshot().pinnedQuestIds().size());
+        store.smartPin(book.chapters().getFirst(),5); eq(Set.of("ex_water","ex_tools"),Set.copyOf(store.getSnapshot().pinnedQuestIds())); passed++;
+        store.preview("ex_tools"); store.preview("roadkit"); eq(true,store.getSnapshot().shown(zone));
+        store.search(Filter.REPEATABLE,""); eq(true,store.getSnapshot().results().contains("signal")); passed++;
+        Quest q=book.quests().get("triage"); store.toggleCheck(q.id(),"t0"); store.toggleCheck(q.id(),"t1");
+        eq(COMPLETE_UNCLAIMED,store.getSnapshot().state(q.id())); eq(1,store.getSnapshot().rewards(q).size());
+        store.toggleCheck(q.id(),"spare"); eq(2,store.getSnapshot().rewards(q).size());
+        eq(RewardType.XP,q.tasks().getLast().bonusRewards().getFirst().type()); passed++;
+        var nodes=new ArrayList<Node>(); var edges=new ArrayList<Edge>();
+        for (int i=0;i<625;i++) {
+            Node n=new Node(q,2*(i%25),2*(i/25),false); nodes.add(n);
+            if (i%25>0) edges.add(new Edge(nodes.get(i-1),n));
+            if (i>=25) edges.add(new Edge(nodes.get(i-25),n));
+        }
+        eq(1200,edges.size()); var camera=new GraphCamera();
+        camera.approach(GraphCamera.fit(nodes,List.of(),1060,620),1);
+        eq(true,GraphCamera.compact(theme.baseNodeSizePx()*.5f*q.scale()*camera.getZoom())); eq(false,GraphCamera.compact(12));
+        for (var n:nodes) eq(true,GraphCamera.isNodeVisible(camera.worldToScreenX(n.x(),530),camera.worldToScreenY(n.y(),310),0,0,0,1060,620));
+        passed++;
     }
 
     private static void camera() {

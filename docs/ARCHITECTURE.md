@@ -42,7 +42,7 @@
 +---------------------------------------------------------+
 ```
 
-## 2. Why This Split Works
+## 2. Client boundaries [OFFLINE-VERIFIED]
 
 1. **Zero Java on Dedicated Server:** ZombieBuddy `2.3.4` (`JavaModInfo.validateAndCreate`) automatically skips `media/java/client/*` on dedicated servers. Server owners do not need ZombieBuddy or JAR approvals on headless Linux/Windows servers.
 2. **Zero Approval Churn (`mod_approvals.json`):** `KnoxQuest_Client.jar` contains **only engine code**. All quest graphs, reward tables, layouts, and `theme.json` live in external files under `media/data/` (and in third-party Quest Pack mods). Editing quests never changes the client JAR SHA-256.
@@ -56,9 +56,15 @@
    - `KnoxQuest/42/media/data/packs/*/pack.json` in descending priority, then ID. See [pack format](PACK_FORMAT.md) for active mod requirements and ID scope.
 2. **Hot-Reload Flow (Dev & Edit Mode):**
    - [OFFLINE-VERIFIED] Ctrl+R reloads JSON and palette tokens. Font atlas changes require a restart.
-   - Pack hot-reload (`draft -> publish`): Admin edits graph in Edit Mode -> saves draft JSON -> validates DAG (acyclic, valid refs) -> publishes -> server increments `packRevision` and broadcasts `pack_reloaded` to connected clients.
+    - [UNVERIFIED] Publication will validate the draft and DAG before broadcasting `packRevision` to clients.
 
-## 4. Threading & Lifecycle Discipline
+### Phase 3 external discovery [UNVERIFIED]
+
+Take a snapshot of `ZomboidFileSystem.getModIDs()` and resolve each active mod's own directory with `getModDir`. Enumerate `<modDir>/42/media/data/knoxquest_packs/<pack_id>/pack.json` alongside the built-in registry at load and explicit reload. Keep manifest priority, unique IDs, pack-local references and transactional publication. Resolve optional pack-local `lang/{EN,RU}.json` before engine fallback as specified in [pack format](PACK_FORMAT.md). Workshop packs and the private 624-quest `CoopPack_QuestPack` own their content and translations. They require no writes to the engine directory or its `IG_UI.json`.
+
+[OFFLINE-VERIFIED] Phase 2.6 uses active IDs only for `requiresMods`. `ClientPrefs` reads `<cache>/KnoxQuest/prefs.json`. Pins, history, camera memory and progress last for the session. A chained GLFW callback records press coordinates between frames. The RenderThread processes chapter input before drawing the graph. The isolated ImGui host maps window input and framebuffer scale to the same logical coordinates.
+
+## 4. Planned multiplayer threading [UNVERIFIED]
 
 - **MainThread (PZ Simulation / Lua):** Handles `OnClientCommand`, `OnServerCommand`, task events, `Core.EndFrameUI()`, and pushes immutable UI snapshots into a thread-safe atomic reference for the renderer.
 - **RenderThread (OpenGL Context Owner):** Reads the latest immutable UI snapshot, renders `ImGui` onto FBO `0` inside `Display.update` `@OnEnter`, and enqueues user intents (`claim`, `submit`, `close`, `draft_edit`) back into a lock-free queue drained by MainThread on the next tick.

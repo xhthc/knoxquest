@@ -1,6 +1,27 @@
 {
   "schema_version": 1,
-  "name": "Knox Field Atlas",
+  "name": "KnoxQuest",
+  "presets": {
+    "ftb_classic": {
+      "canvas_bg":"#14181F", "canvas_center":"#202833", "canvas_grid":"#455263",
+      "panel_bg":"#1C222C", "panel_elevated":"#293340", "border_subtle":"#384452", "border_strong":"#57697D",
+      "text_primary":"#FAFCFF", "text_secondary":"#CED8E6", "text_muted":"#A6B4C4",
+      "accent_primary":"#FFD16B", "state_claimable":"#FFC34C", "state_completed":"#45DB98",
+      "state_available":"#83BAF6", "state_in_progress":"#55CBF6", "state_locked":"#8897AA",
+      "edge_locked":"#6F8095", "edge_unlocked":"#83BAF6", "edge_completed":"#45DB98"
+    },
+    "knox_atlas": {
+      "canvas_bg":"#101310", "canvas_center":"#242920", "canvas_grid":"#5E634C",
+      "panel_bg":"#1C201B", "panel_elevated":"#30362A", "border_subtle":"#434935", "border_strong":"#74785B",
+      "text_secondary":"#D3CFBB", "text_muted":"#B1B39A", "state_available":"#AFCA8F", "edge_unlocked":"#AFCA8F"
+    },
+    "blueprint": {
+      "canvas_bg":"#071B33", "canvas_center":"#0A3054", "canvas_grid":"#448ACA",
+      "panel_bg":"#0C253F", "panel_elevated":"#133D61", "border_subtle":"#25557B", "border_strong":"#4B8BBF",
+      "text_primary":"#F3FAFF", "text_secondary":"#BCE1FF", "text_muted":"#93BADA", "accent_primary":"#7CDBFF",
+      "state_available":"#7CDBFF", "edge_unlocked":"#7CDBFF", "edge_locked":"#618AB3", "state_locked":"#83A5C7"
+    }
+  },
   "edgeStyle": "bezier",
   "palette": {
     "canvas_bg": "#0E1115",

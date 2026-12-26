@@ -9,6 +9,13 @@
     "schema_version": { "type": "integer", "const": 1 },
     "name": { "type": "string", "minLength": 1 },
     "edgeStyle": { "enum": ["bezier", "orthogonal", "straight"] },
+    "presets": {
+      "type":"object", "required":["ftb_classic","knox_atlas","blueprint"], "additionalProperties":false,
+      "properties":{
+        "ftb_classic":{"$ref":"#/$defs/overrides"}, "knox_atlas":{"$ref":"#/$defs/overrides"},
+        "blueprint":{"$ref":"#/$defs/overrides"}
+      }
+    },
     "palette": {
       "type": "object",
       "required": [
@@ -70,5 +77,6 @@
         "hover_scale": { "type": "number", "minimum": 1.0, "maximum": 1.25 }
       }
     }
-  }
+  },
+  "$defs":{"overrides":{"type":"object","additionalProperties":{"$ref":"pack.schema.json#/$defs/color"}}}
 }

@@ -57,3 +57,7 @@ Phase 2 reads every eligible `media/data/packs/*/pack.json`. Priority controls o
 ## ADR-008: MP modal signal [OFFLINE-VERIFIED]
 
 Extend ADR-006 with a gated `UIManager.isModalVisible()Z` exit patch. The vanilla caller audit and exact ASM check are recorded in [the API contract](API_CONTRACT_ZB_B4223.md#5-phase-2-client-only-mp-cursor-decision). Keep the Lua popup anchor. SP, closed overlays, clients without Viewpoint and sessions without a player preserve the vanilla result. Cursor recapture in live MP remains [UNVERIFIED].
+
+## ADR-009: Chapter input and client settings [OFFLINE-VERIFIED]
+
+Record press coordinates in a bounded queue and forward the original GLFW mouse callback. Poll held state only for dragging and visual feedback. Keep the four existing patches. Store display preferences in the cache, preserving legacy HUD coordinates. Leave progress, camera memory, pins and history session-local. Timer metadata and emergency items remain previews until authoritative checks exist [UNVERIFIED].

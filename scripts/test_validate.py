@@ -2,6 +2,8 @@ import unittest
 from unittest.mock import patch
 from pathlib import Path
 import tempfile
+import json
+import shutil
 import validate_all as v
 
 
@@ -19,8 +21,6 @@ class ValidationTests(unittest.TestCase):
                     self.assertEqual(bool(errors), bad, code)
 
     def test_contract(self):
-        import json
-        import shutil
         with tempfile.TemporaryDirectory() as tmp:
             pack = Path(tmp) / 'example_pack'
             shutil.copytree(v.ROOT / 'mod/42/media/data/packs/example_pack', pack)
@@ -34,6 +34,26 @@ class ValidationTests(unittest.TestCase):
                 errors = []
                 v.validate_pack(pack, errors)
                 self.assertTrue(errors, change)
+
+    def test_extensions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pack = Path(tmp) / 'example_pack'
+            shutil.copytree(v.ROOT / 'mod/42/media/data/packs/example_pack', pack)
+            path = pack / 'chapters/getting_started.json'
+            for key, bad in [('schedule','hourly'), ('cooldownSeconds',-1), ('zone','missing'), ('bonus','missing'), ('emergency',0)]:
+                ch = json.loads((v.ROOT / 'mod/42/media/data/packs/example_pack/chapters/getting_started.json').read_text(encoding='utf-8'))
+                if key == 'zone':
+                    ch['zones'][0]['unlockQuestId'] = bad
+                elif key == 'bonus':
+                    ch['quests'][0]['tasks'][0].update(optional=True, bonusRewards=[dict(id='extra',type='CHOICE',tableId=bad)])
+                elif key == 'emergency':
+                    (pack / 'emergency_items.json').write_text(json.dumps(dict(items=[dict(id='a', item='Base.Pencil', labelKey='k', cooldownSeconds=bad)])))
+                else:
+                    ch['quests'][0][key] = bad
+                path.write_text(json.dumps(ch), encoding='utf-8')
+                errors = []
+                v.validate_pack(pack, errors)
+                self.assertTrue(errors, key)
 
 
 if __name__ == '__main__':

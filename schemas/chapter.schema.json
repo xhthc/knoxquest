@@ -11,7 +11,8 @@
         "labelKey":{"$ref":"pack.schema.json#/$defs/text"}, "icon":{"$ref":"pack.schema.json#/$defs/text"},
         "item":{"$ref":"pack.schema.json#/$defs/text"}, "count":{"$ref":"pack.schema.json#/$defs/count"},
         "level":{"$ref":"pack.schema.json#/$defs/count"}, "amount":{"$ref":"pack.schema.json#/$defs/count"},
-        "consume":{"type":"boolean"}, "optional":{"type":"boolean"}
+        "consume":{"type":"boolean"}, "optional":{"type":"boolean"},
+        "bonusRewards":{"type":"array","items":{"$ref":"reward_table.schema.json#/$defs/reward","required":["id"]}}
       }
     },
     "quest":{
@@ -27,6 +28,7 @@
         "dependencyMode":{"enum":["all","one"]}, "minRequiredDependencies":{"type":"integer","minimum":0},
         "hideUntilDepsComplete":{"type":"boolean"}, "hideDependencyLines":{"type":"boolean"}, "hideLockIcon":{"type":"boolean"},
         "autoClaim":{"type":"boolean"}, "repeatable":{"type":"boolean"}, "requiresMods":{"$ref":"pack.schema.json#/$defs/mods"},
+        "cooldownSeconds":{"type":"integer","minimum":0,"maximum":2147483647}, "schedule":{"enum":["none","daily","weekly"]},
         "tasks":{"type":"array","minItems":1,"items":{"$ref":"#/$defs/task"}},
         "rewards":{"type":"array","items":{"$ref":"reward_table.schema.json#/$defs/reward","required":["id"]}}
       }
@@ -41,6 +43,7 @@
     "zones":{"type":"array","items":{
       "type":"object", "additionalProperties":false, "required":["id","labelKey","x","y","w","h","tintHex"],
       "properties":{"id":{"$ref":"pack.schema.json#/$defs/id"}, "labelKey":{"$ref":"pack.schema.json#/$defs/text"},
+        "unlockQuestId":{"$ref":"pack.schema.json#/$defs/id"}, "hideUntilUnlocked":{"type":"boolean"},
         "x":{"type":"number"}, "y":{"type":"number"}, "w":{"type":"number","exclusiveMinimum":0},
         "h":{"type":"number","exclusiveMinimum":0}, "tintHex":{"$ref":"pack.schema.json#/$defs/color"}}
     }},

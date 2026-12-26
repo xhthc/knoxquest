@@ -1,5 +1,8 @@
 package io.github.xhthc.knoxquest.core;
 
+import java.util.List;
+import static java.lang.Math.*;
+
 /**
  * Pure 2D graph camera supporting smooth pan, zoom-to-cursor and frustum culling.
  */
@@ -7,6 +10,23 @@ public final class GraphCamera {
     public static final float MIN_ZOOM = 0.005f;
     public static final float MAX_ZOOM = 3.0f;
     public static final float WORLD_UNIT_PX = 108.0f;
+
+    public static boolean canPan(boolean textInput, boolean searchOpen) { return !textInput && !searchOpen; }
+    public static boolean compact(float radius) { return radius<12; }
+    public static QuestModel.Camera fit(List<QuestModel.Node> nodes,List<QuestModel.Zone> zones,float width,float height) {
+        float x0=Float.MAX_VALUE,x1=-x0,y0=x0,y1=-x0;
+        for (var n:nodes) {
+            float r=max(.8f,n.quest().scale()*.45f);
+            x0=min(x0,n.x()-r); x1=max(x1,n.x()+r); y0=min(y0,n.y()-r); y1=max(y1,n.y()+r+.2f);
+        }
+        for (var z:zones) {
+            x0=min(x0,z.x()); x1=max(x1,z.x()+z.w()); y0=min(y0,z.y()); y1=max(y1,z.y()+z.h());
+        }
+        if (x1<x0) return new QuestModel.Camera(0,0,1);
+        float zoom=clamp(min((width-68)/(x1-x0),(height-112)/(y1-y0))/WORLD_UNIT_PX,MIN_ZOOM,1.4f);
+        float scale=-WORLD_UNIT_PX*zoom/2;
+        return new QuestModel.Camera((x0+x1)*scale,(y0+y1)*scale,zoom);
+    }
 
     private float panX;
     private float panY;
