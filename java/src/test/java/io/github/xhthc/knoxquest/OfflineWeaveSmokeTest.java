@@ -7,6 +7,9 @@ import net.bytebuddy.jar.asm.ClassReader;
 import net.bytebuddy.jar.asm.ClassVisitor;
 import net.bytebuddy.jar.asm.MethodVisitor;
 import net.bytebuddy.jar.asm.Opcodes;
+import se.krka.kahlua.vm.JavaFunction;
+import se.krka.kahlua.vm.KahluaTable;
+import zombie.Lua.LuaManager;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
@@ -55,12 +58,6 @@ public final class OfflineWeaveSmokeTest {
     public static void main(String[] args) throws Exception {
         if (!"KnoxQuest".equals(KnoxQuestMarker.MOD_ID)) {
             throw new AssertionError("Unexpected MOD_ID: " + KnoxQuestMarker.MOD_ID);
-        }
-
-        // Verify @Exposer.LuaClass metadata on KnoxQuestBridge
-        Exposer.LuaClass luaMeta = KnoxQuestBridge.class.getAnnotation(Exposer.LuaClass.class);
-        if (luaMeta == null || !"KnoxQuestBridge".equals(luaMeta.name())) {
-            throw new AssertionError("KnoxQuestBridge missing @Exposer.LuaClass(name=\"KnoxQuestBridge\")");
         }
 
         Instrumentation inst = TestAgent.INSTRUMENTATION;
@@ -173,6 +170,23 @@ public final class OfflineWeaveSmokeTest {
         System.out.println("  - zombie.input.KeyboardState.isKeyDown(I)Z -> KnoxQuestOverlay.shouldSwallowInput()Z");
         System.out.println("  - zombie.ui.UIManager.isModalVisible()Z -> KnoxQuestOverlay.needsModalCursor()Z");
         System.out.println("[PASS] Offline ZombieBuddy 2.3.4 weaving verified cleanly for all 4 targets (0 errors).");
+        verifyBridge();
+    }
+
+    private static void verifyBridge() {
+        LuaManager.env = LuaManager.platform.newTable();
+        LuaManager.exposer = new LuaManager.Exposer(LuaManager.converterManager, LuaManager.platform, LuaManager.env);
+        // applyPatches already queued the annotated classes. Replay the game's registration callback.
+        Exposer.afterExposeAll();
+        if (!(LuaManager.env.rawget("KnoxQuestBridge") instanceof KahluaTable bridge)) {
+            throw new AssertionError("KnoxQuestBridge missing from Lua globals after ZombieBuddy registration");
+        }
+        for (String method : List.of("pollIntent", "receive", "isOverlayOpen")) {
+            if (!(bridge.rawget(method) instanceof JavaFunction)) throw new AssertionError("Missing bridge method: " + method);
+        }
+        var luaMeta = KnoxQuestBridge.class.getAnnotation(Exposer.LuaClass.class);
+        if (luaMeta == null || !luaMeta.name().isEmpty()) throw new AssertionError("Use @Exposer.LuaClass without an alias");
+        System.out.println("[PASS] ZombieBuddy registered global KnoxQuestBridge with pollIntent, receive and isOverlayOpen");
     }
 
     private static boolean isTrackedTarget(String internalName) {

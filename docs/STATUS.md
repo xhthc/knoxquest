@@ -1,6 +1,6 @@
 # KnoxQuest Project Status
 
-**Current Phase:** Phase 5 visual editor, draft publication and vanilla survival guide installed on PC #1 [OFFLINE-VERIFIED].
+**Current Phase:** Phase 5.1 Lua bridge and quest book hotfix [OFFLINE-VERIFIED].
 **Next Milestone:** SP acceptance, then a dedicated MP test with two clients [UNVERIFIED].
 
 > **Evidence Tags:** `[LIVE-VERIFIED]` (in-game PZ 42.23.0 + logs), `[TESTER-CLAIM]` (tester report awaiting log repro), `[OFFLINE-VERIFIED]` (`javap`/unit tests/offline `PatchEngine.applyPatches`), `[UNVERIFIED]` (untested runtime behavior).
@@ -8,6 +8,14 @@
 ---
 
 ## Active Baton
+
+- [LIVE-VERIFIED] Phase 5 on PC #1 ran in single-player on 42.23.0. ZombieBuddy 2.3.4 logged `Exposing class to Lua: KnoxQuestBridge as KnoxQuestBridge`. The save contained tracked progress but lacked the preference written by `request_sync`.
+- [OFFLINE-VERIFIED] Phase 5.1 starts at `22e61f4`. The real `Exposer.afterExposeAll()` regression test rejected the Phase 5 JAR and retained the global and three callable methods with the empty alias. See [ADR-006](DECISIONS.md). Kahlua tested one warning on a missing bridge, recovery, SP sync and editor access.
+- [OFFLINE-VERIFIED] Two Java 21 builds matched byte for byte. All 61 core groups, four ASM targets, eight Python tests, pack validation and vanilla resource checks passed. `Display.update()V` stays untouched. EN and RU each have 388 UI keys and 536 pack keys. All 11 Lua files and the harness are ASCII with no bare `next` or `OnPlayerUpdate`.
+- [OFFLINE-VERIFIED] Native Arc B580 captures in `build/phase51/1920x1080/` use the packaged JAR, installed fonts and simulated replies. SP and MP banner pixels matched with the quest window open and closed in both languages. All 12 titles fit with room for a gift. PT Sans Narrow heading digits went from 14 to 10 px. The four labels on the two vertical links matched frames without edges, including an 8 px vertical margin, in `auto` and `always`. The synced checkmark queued `submit_task:v_first_page:step_1` and the pencil opened the editor.
+- [UNVERIFIED] Retest sync in an existing SP save, submit the first checkmark, claim once, open the editor and reload the save. Then test a dedicated server with two clients and a server without KnoxQuest.
+
+## Phase 5 history
 
 - [OFFLINE-VERIFIED] Phase 5 starts at `7b0a2cc`. `d9637fd` adds the isolated editor model, history, validation and file writer. `b32c807` ships `vanilla_b42` and moves the demo into `tests/packs/example_pack`. See [ADR-013](DECISIONS.md) and [the authoring guide](PACK_FORMAT.md).
 - [OFFLINE-VERIFIED] `bf421bc` adds the visual editor and server publication protocol. Independent read-only review approved the guarded PC #1 install after the fixes, including accepted and unacknowledged SP saves at disconnect. The main session ran the commands. Two `--release 21` builds matched byte for byte: SHA-256 `ffd871e37d4b578e504453026106be29abe7472d4cff3934d5ccd17248997be0`. All 61 Java groups, Kahlua, eight Python tests and four exact ASM targets passed. `Display.update()V` stays untouched. The 11 mod Lua files and test harness are ASCII with no bare `next` or `OnPlayerUpdate`. JDK 25 warns about Byte Buddy's `Unsafe` calls and the Windows-only file lock test's `ExtendedOpenOption`.
@@ -139,3 +147,4 @@
 | 2026-12-26 | Phase 4.6.2 | `KnoxQuest_Client.jar` | `8caab419c618620ec29db9c752e19d2dd714580724f6d58c2c27a5cf28e324c7` | 156,607 bytes; 59 classes, 44 core groups, Kahlua, 4 ASM targets, zero JSON [OFFLINE-VERIFIED] |
 | 2026-12-26 | Phase 4.6 review fixes | `KnoxQuest_Client.jar` | `5b2f1cc1c1ffe0a195275496707aa9cf37e661ec1476fef9e23574e91b55d244` | 156,894 bytes; 59 classes, 44 core groups, Kahlua, 4 ASM targets, zero JSON [OFFLINE-VERIFIED] |
 | 2026-12-27 | Phase 5 editor and publication | `KnoxQuest_Client.jar` | `ffd871e37d4b578e504453026106be29abe7472d4cff3934d5ccd17248997be0` | 224,435 bytes; 68 classes, 61 core groups, Kahlua, 4 ASM targets, zero JSON [OFFLINE-VERIFIED] |
+| 2026-12-27 | Phase 5.1 bridge and quest book | `KnoxQuest_Client.jar` | `0b1bf25d9e7235a8a7ff7645fb52732cabb9d72511e00c28a42d6cef72820d2e` | 224,536 bytes; 68 classes, 61 core groups, Kahlua, real Exposer, 4 ASM targets, zero JSON [OFFLINE-VERIFIED] |

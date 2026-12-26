@@ -189,6 +189,17 @@ KnoxQuestBridge={isOverlayOpen=function() return false end, disconnect=function(
 function getSpecificPlayer() return p end
 load('client/KnoxQuest_Bridge')
 local clientTick=Events.OnTick.fire
+do
+    local bridge,log,warnings=KnoxQuestBridge,print,0
+    print=function(message) if message=='[KnoxQuest] Bridge unavailable' then warnings=warnings+1 end end
+    Events.OnGameStart.fire()
+    assert(warnings==0,'healthy bridge warning')
+    KnoxQuestBridge=nil
+    Events.OnGameStart.fire()
+    clientTick(); clientTick()
+    assert(warnings==1,'missing or repeated bridge warning')
+    KnoxQuestBridge,print=bridge,log
+end
 p=player('local')
 Events.OnTick.fire()
 assert(replies.admin_snapshot and replies.reward_claimed=='c:ex_welcome:r0=1' and #p:getInventory().items==2)

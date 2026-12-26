@@ -346,15 +346,17 @@ public final class KnoxQuestOverlay {
         } catch (Exception | LinkageError e) { logOnce("font: "+name,e); return null; }
     }
 
-    private static ImFont bake(ImFontAtlas atlas,byte[] data,float size) {
+    private static ImFont bake(ImFontAtlas atlas,byte[] data,float size,boolean tabular) {
         var cfg=new ImFontConfig();
         try {
             cfg.setOversampleH(3); cfg.setOversampleV(2); cfg.setPixelSnapH(true);
             ImFont face=atlas.addFontFromMemoryTTF(data,size,cfg,RANGES);
             if (face==null || face.isNotValidPtr()) throw new IllegalStateException("Invalid font handle");
-            // ImGui has no OpenType tnum switch. Merge only the digits with equal advances.
+            // Headings keep the face's natural digit widths. Only counters need equal advances.
             cfg.setMergeMode(true);
-            cfg.setGlyphMinAdvanceX(Math.round(size*.52f)); cfg.setGlyphMaxAdvanceX(Math.round(size*.52f));
+            if (tabular) {
+                cfg.setGlyphMinAdvanceX(Math.round(size*.52f)); cfg.setGlyphMaxAdvanceX(Math.round(size*.52f));
+            }
             if (atlas.addFontFromMemoryTTF(data,size,cfg,DIGITS).isNotValidPtr()) throw new IllegalStateException("Invalid digits");
             return face;
         } finally { cfg.destroy(); }
@@ -374,18 +376,18 @@ public final class KnoxQuestOverlay {
                     byte[] body=readFont(dir,f.body());
                     if (body==null || Arrays.equals(body,bold)) return null;
                     byte[] heading=f.heading().equals(f.bold())?bold:readFont(dir,f.heading());
-                    return new Faces(bake(atlas,heading==null?bold:heading,theme.titleSizePx()),
-                            bake(atlas,body,theme.baseSizePx()),bake(atlas,bold,theme.baseSizePx()),
-                            bake(atlas,body,theme.labelSizePx()),f.body());
+                    return new Faces(bake(atlas,heading==null?bold:heading,theme.titleSizePx(),false),
+                            bake(atlas,body,theme.baseSizePx(),true),bake(atlas,bold,theme.baseSizePx(),true),
+                            bake(atlas,body,theme.labelSizePx(),true),f.body());
                 });
                 if (faces!=null) result.put(preset,faces);
             }
             if (result.isEmpty()) {
                 byte[] legacy=readFont(dir,"Inter-Regular.ttf");
                 if (legacy!=null) {
-                    ImFont body=bake(atlas,legacy,theme.baseSizePx());
-                    result.put(ClientPrefs.THEMES.getFirst(),new Faces(bake(atlas,legacy,theme.titleSizePx()),body,body,
-                            bake(atlas,legacy,theme.labelSizePx()),"Inter-Regular.ttf"));
+                    ImFont body=bake(atlas,legacy,theme.baseSizePx(),true);
+                    result.put(ClientPrefs.THEMES.getFirst(),new Faces(bake(atlas,legacy,theme.titleSizePx(),false),body,body,
+                            bake(atlas,legacy,theme.labelSizePx(),true),"Inter-Regular.ttf"));
                 }
             }
             if (!result.isEmpty() && atlas.build()) {

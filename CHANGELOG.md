@@ -2,7 +2,14 @@
 
 All notable changes to **KnoxQuest** are documented in this file.
 
-## [Unreleased] - Phase 5 / 2026-12-27
+## [Unreleased] - Phase 5.1 / 2026-12-27
+
+- [OFFLINE-VERIFIED] Fixed the ZombieBuddy 2.3.4 registration error that prevented quest sync and hid the editor pencil. The smoke test now checks the Lua global and its methods after registration.
+- [OFFLINE-VERIFIED] The quest window explains why quests are read-only in single-player and multiplayer. A missing bridge produces one warning at game start.
+- [OFFLINE-VERIFIED] Shortened chapter and group names, restored natural digit widths in headings and widened the opaque background behind node labels.
+- [UNVERIFIED] Confirm the first checkmark, reward and editor access in a live world.
+
+## Phase 5 / 2026-12-27
 
 - [OFFLINE-VERIFIED] Open the pencil to edit a pack, select and move nodes, import inventory, edit translations and inspect tasks and rewards. Undo and redo retain 100 changes. SP saves sorted JSON with per-file backups.
 - [OFFLINE-VERIFIED] Admins can grant Questmaster access. MP drafts stay separate from the live world until publication. See [the editor guide](docs/PACK_FORMAT.md).

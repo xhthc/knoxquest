@@ -268,16 +268,16 @@ final class FieldAtlas {
             blocked=covered || selected!=null || mx<railWidth || mx>=right;
             if (chapter != null) graph();
             else text(left+30,30,readable(sub,bg),ui("Empty"));
-            boolean syncing=store instanceof LiveProgressStore live && !live.ready();
-            if (syncing || fonts.isEmpty() || !store.active() && zombie.network.GameClient.client) {
-                String warning=ui(syncing?"EditorSync":fonts.isEmpty()?"MissingFont":"ServerMissing");
-                float span=min(right-left-16,width(label,warning)+28);
-                box(cx-span/2,8,span,29,panel,rim);
-                small(cx-span/2+14,14,brass,shorten(label,warning,span-26));
-            }
             d.channelsMerge();
             blocked=covered || mx>=right;
             if (selected!=null) modal(book.quests().get(selected));
+            String syncWarning=null;
+            if (store instanceof LiveProgressStore live) {
+                if (!live.active()) syncWarning=zombie.network.GameClient.client?"ServerMissing":"LocalSyncMissing";
+                else if (!live.ready()) syncWarning="EditorSync";
+            }
+            if (syncWarning!=null) warning(syncWarning,8);
+            if (fonts.isEmpty()) warning("MissingFont",syncWarning==null?8:41);
             blocked=editHud;
             commands();
             if (searching) searchBox();
@@ -295,6 +295,12 @@ final class FieldAtlas {
         } finally { context=false; ImGui.end(); }
     }
 
+    private void warning(String key,float y) {
+        String text=ui(key);
+        float span=min(right-left-16,width(label,text)+28);
+        box(cx-span/2,y,span,29,panel,rim);
+        small(cx-span/2+14,y+6,brass,shorten(label,text,span-26));
+    }
     private int color(String token) { return palette.getOrDefault(token,0xff808080); }
     String tr(String key) {
         String text=book.tr(key,russian);
@@ -1240,8 +1246,9 @@ final class FieldAtlas {
                 else title=first;
             }
             float half=max(width(bold,title)+prefix,width(bold,second))/2;
-            float top=y+max(r+(active||large?5:0),q.optional()?r+10:state==IN_PROGRESS?r+6:0)+10;
-            d.addRectFilled(x-half-3,top-2,x+half+3,top+size*(second.isEmpty()?1:2)+2,bg);
+            float top=round(y+max(r+(active||large?5:0),q.optional()?r+10:state==IN_PROGRESS?r+6:0)+15);
+            // Leave room for the 9 px arrowhead, then mask the link around both text lines.
+            d.addRectFilled(x-half-6,top-6,x+half+6,top+size*(second.isEmpty()?1:2)+8,withAlpha(bg,255));
             int color=active?brass:tint;
             if (!active && state==AVAILABLE) for (String tag:q.tags()) if (theme.tagColors().containsKey(tag)) {
                 color=readable(theme.tagColors().get(tag),bg); break;

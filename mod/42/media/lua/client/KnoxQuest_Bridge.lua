@@ -129,7 +129,10 @@ local function disconnect()
     KnoxQuestLootActive=false
 end
 Events.OnDisconnect.Add(disconnect)
-Events.OnGameStart.Add(disconnect)
+Events.OnGameStart.Add(function()
+    disconnect()
+    if not KnoxQuestBridge then print('[KnoxQuest] Bridge unavailable') end
+end)
 Events.OnMainMenuEnter.Add(disconnect)
 
 local function editorIntent(cmd,value,revision)

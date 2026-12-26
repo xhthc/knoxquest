@@ -50,6 +50,8 @@ All major architectural choices are recorded here. Do not silently reverse an AD
   3. Use a tiny transparent Lua `ISPanel` anchor (`mod/42/media/lua/client/KnoxQuest_Bridge.lua`, `Type = "ISLiteratureUI"`) toggled from `KnoxQuestBridge.isOverlayOpen()` to unlock/relock Viewpoint's FPS cursor cleanly without touching `Viewpoint.jar` (note: in MP servers without `KnoxQuest` in `Mods=`, client Lua is skipped; a pure-Java MainThread fallback is tracked for post-F9 live verification).
 - **Consequences:** Clean offline weaving (`3/3` targets, `0` errors), zero Viewpoint bytecode coupling, and clean separation between pure-Java core (CI-testable without PZ JARs) and PZ runtime glue.
 
+**Phase 5.1 note [OFFLINE-VERIFIED]:** Keep the bridge in the root package and use `@Exposer.LuaClass` without an alias. ZombieBuddy 2.3.4 `Exposer.exposeClassNow` treats the explicit simple name as a rename and removes the very same Lua key. Check the global and its methods after `Exposer.afterExposeAll()` in the offline smoke test. See [the bytecode and regression check](API_CONTRACT_ZB_B4223.md#2-zombiebuddy-234-modinfo-package-discovery--server-skip-contract-offline-verified).
+
 ## ADR-007: Pack registry and preview [OFFLINE-VERIFIED]
 
 Phase 2 reads every eligible `media/data/packs/*/pack.json`. Priority controls order only. Unique IDs prevent collisions in progress and camera memory. Dependencies and links target quests within one pack. `SnapshotStore` implements `ProgressStore` for local preview and publishes immutable snapshots on the RenderThread. Phase 3 adds trackers; Phase 4 owns server validation and grants [UNVERIFIED].
