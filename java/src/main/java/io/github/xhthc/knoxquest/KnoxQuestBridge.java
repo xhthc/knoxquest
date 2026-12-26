@@ -1,6 +1,8 @@
 package io.github.xhthc.knoxquest;
 
 import io.github.xhthc.knoxquest.ui.KnoxQuestOverlay;
+import io.github.xhthc.knoxquest.core.PackLoader;
+import io.github.xhthc.knoxquest.runtime.ModPathResolver;
 import me.zed_0xff.zombie_buddy.Exposer;
 
 /**
@@ -25,6 +27,11 @@ public final class KnoxQuestBridge {
     }
 
     public static String pollIntent() { return KnoxQuestOverlay.STORE.poll(); }
+    public static String packFolders() {
+        try {
+            return PackLoader.folderHints(ModPathResolver.resolveModRoot(),ModPathResolver.activeRoots(ModPathResolver.activeMods()));
+        } catch (java.io.IOException | RuntimeException unavailable) { return ""; }
+    }
     public static void receive(String command, String data) { KnoxQuestOverlay.STORE.receive(command,data); }
     public static void disconnect() { KnoxQuestOverlay.STORE.disconnect(); }
 }

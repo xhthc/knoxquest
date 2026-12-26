@@ -8,6 +8,9 @@ import static io.github.xhthc.knoxquest.core.QuestModel.*;
 /** One transaction per reload. All IDs are data, never paths. */
 public final class PackLoader {
     private final Set<String> mods;
+    private final Map<String,Path> roots;
+    private final Map<String,Path> directories=new HashMap<>();
+    private final Map<String,String> localKeys=new HashMap<>();
     private final List<Pack> packs = new ArrayList<>();
     private final List<EmergencyItem> emergency=new ArrayList<>();
     private final List<Group> groups = new ArrayList<>();
@@ -16,27 +19,70 @@ public final class PackLoader {
     private final Map<String,RewardTable> tables = new LinkedHashMap<>();
     private final Set<String> groupIds = new HashSet<>(), chapterIds = new HashSet<>(), questIds = new HashSet<>();
 
-    public PackLoader(Set<String> mods) { this.mods = Set.copyOf(mods); }
+    public PackLoader(Set<String> mods) { this(mods,Map.of()); }
+    public PackLoader(Set<String> mods, Map<String,Path> roots) {
+        this.mods=Set.copyOf(mods);
+        this.roots=Map.copyOf(roots);
+    }
+
+    private static List<Path> folders(Path dir) throws IOException {
+        if (!Files.isDirectory(dir)) return List.of();
+        try (var stream = Files.list(dir)) {
+            return stream.filter(p -> Files.isRegularFile(p.resolve("pack.json"))).sorted().toList();
+        }
+    }
+
+    /** B42 Lua lists files but omits directories. Send names only, never paths or definitions. */
+    public static String folderHints(Path root,Map<String,Path> roots) throws IOException {
+        var hints=new StringBuilder();
+        if (root!=null) for (Path p:folders(root.resolve("media/data/packs")))
+            hints.append("KnoxQuest:").append(p.getFileName()).append(';');
+        for (var mod:roots.entrySet()) for (Path p:folders(mod.getValue().resolve("media/data/knoxquest_packs")))
+            hints.append(mod.getKey()).append(':').append(p.getFileName()).append(';');
+        return hints.toString();
+    }
+
+    private void discover(Path dir) throws IOException {
+        for (Path path:folders(dir)) {
+            var m = read(path.resolve("pack.json"));
+            String id = id(m);
+            require(path.getFileName().toString().equals(id), "Pack folder mismatch: " + id);
+            var pack = new Pack(id, text(m,"nameKey"), text(m,"author"), text(m,"version"),
+                    integer(m,"priority",0), strings(m,"requiresMods"));
+            if (!mods.containsAll(pack.requiresMods())) continue;
+            require(directories.putIfAbsent(id,path)==null,"Duplicate pack: "+id);
+            packs.add(pack);
+        }
+    }
 
     public Book load(Path root) throws IOException {
         require(root != null, "Missing mod root");
-        Path data = root.resolve("media/data"), dir = data.resolve("packs");
+        Path data=root.resolve("media/data");
         ThemeData theme = theme(read(data.resolve("theme.json")));
-        try (var stream = Files.list(dir)) {
-            for (Path path : stream.filter(Files::isDirectory).sorted().toList()) {
-                var m = read(path.resolve("pack.json"));
-                String id = id(m);
-                require(path.getFileName().toString().equals(id), "Pack folder mismatch: " + id);
-                var pack = new Pack(id, text(m,"nameKey"), text(m,"author"), text(m,"version"),
-                        integer(m,"priority",0), strings(m,"requiresMods"));
-                if (mods.containsAll(pack.requiresMods())) packs.add(pack);
-            }
-        }
+        discover(data.resolve("packs"));
+        for (String id:mods) if (roots.containsKey(id)) discover(roots.get(id).resolve("media/data/knoxquest_packs"));
         packs.sort(Comparator.comparingInt(Pack::priority).reversed().thenComparing(Pack::id));
         Path tr = root.resolve("media/lua/shared/Translate");
-        var en=translations(tr.resolve("EN/IG_UI.json"));
-        var ru=translations(tr.resolve("RU/IG_UI.json"));
-        for (Pack pack : packs) loadPack(dir.resolve(pack.id()), pack, theme,List.of(en,ru));
+        var en=new HashMap<>(translations(tr.resolve("EN/IG_UI.json")));
+        var ru=new HashMap<>(translations(tr.resolve("RU/IG_UI.json")));
+        for (int i=0;i<packs.size();i++) {
+            Pack pack=packs.get(i);
+            Path dir=directories.get(pack.id());
+            localKeys.clear();
+            for (String lang:List.of("EN","RU")) {
+                Path path=dir.resolve("lang/"+lang+".json");
+                if (!Files.isRegularFile(path)) continue;
+                for (var entry:translations(path).entrySet()) {
+                    String key=entry.getKey(), scoped=pack.id()+":"+key;
+                    localKeys.put(key,scoped);
+                    if (lang.equals("EN")) en.put(scoped,entry.getValue());
+                    else en.putIfAbsent(scoped,en.getOrDefault(key,key));
+                    ru.put(scoped,entry.getValue());
+                }
+            }
+            packs.set(i,new Pack(pack.id(),key(pack.nameKey()),pack.author(),pack.version(),pack.priority(),pack.requiresMods()));
+            loadPack(dir,pack,theme,List.of(en,ru));
+        }
         var children = new HashMap<String,List<String>>();
         var depth = new HashMap<String,Integer>();
         int longest = 0;
@@ -52,21 +98,23 @@ public final class PackLoader {
         children.replaceAll((id, list) -> List.copyOf(list));
         return new Book(root, theme, List.copyOf(packs), List.copyOf(groups), List.copyOf(chapters),
                 Collections.unmodifiableMap(new LinkedHashMap<>(quests)), Map.copyOf(tables), Map.copyOf(children),
-                en,ru,longest,List.copyOf(emergency));
+                Map.copyOf(en),Map.copyOf(ru),longest,List.copyOf(emergency));
     }
+
+    private String key(String raw) { return localKeys.getOrDefault(raw,raw); }
 
     private void loadPack(Path dir, Pack pack, ThemeData theme,List<Map<String,String>> locales) throws IOException {
         Path items=dir.resolve("emergency_items.json");
         if (Files.exists(items)) {
             Set<String> ids=new HashSet<>();
             for (var m:objects(read(items),"items")) emergency.add(new EmergencyItem(pack.id(),unique(ids,m),
-                    text(m,"item"),text(m,"labelKey"),positive(m,"count",1),positive(m,"cooldownSeconds",0)));
+                    text(m,"item"),key(text(m,"labelKey")),positive(m,"count",1),positive(m,"cooldownSeconds",0)));
             require(!ids.isEmpty(),"Empty emergency_items.json");
         }
         var localGroups = new HashMap<String,Group>();
         for (var m : objects(read(dir.resolve("chapter_groups.json")), "groups")) {
             String id = unique(groupIds, m);
-            localGroups.put(id, new Group(id, pack.id(), text(m,"titleKey"), integer(m,"order",0), text(m,"icon"),
+            localGroups.put(id, new Group(id, pack.id(), key(text(m,"titleKey")), integer(m,"order",0), text(m,"icon"),
                     color(m,"accentHex",theme.color("text_secondary")), flag(m,"defaultCollapsed"), strings(m,"requiresMods")));
         }
         Set<String> tableIds = new HashSet<>();
@@ -75,7 +123,7 @@ public final class PackLoader {
             require(!tables.containsKey(id), "Duplicate table: " + id);
             var entries = objects(m,"entries").stream().map(e -> reward(e, true, tableIds)).toList();
             require(!entries.isEmpty(), "Empty reward table " + id);
-            tables.put(id, new RewardTable(id, text(m,"titleKey"), positive(m,"rolls",1), entries));
+            tables.put(id, new RewardTable(id, key(text(m,"titleKey")), positive(m,"rolls",1), entries));
         }
         var raw = new LinkedHashMap<String,Map<String,Object>>();
         var local = new LinkedHashMap<String,Quest>();
@@ -140,9 +188,9 @@ public final class PackLoader {
                 String unlock=str(z,"unlockQuestId","");
                 boolean hide=z.containsKey("hideUntilUnlocked")?flag(z,"hideUntilUnlocked"):!unlock.isEmpty();
                 require(unlock.isEmpty() ? !hide : local.containsKey(unlock),"Invalid zone unlock: "+id);
-                zones.add(new Zone(id, text(z,"labelKey"), coord(z,"x"), coord(z,"y"), w,h,color(z,"tintHex",0),unlock,hide));
+                zones.add(new Zone(id, key(text(z,"labelKey")), coord(z,"x"), coord(z,"y"), w,h,color(z,"tintHex",0),unlock,hide));
             }
-            active.add(new Chapter(cid, text(m,"groupId"), text(m,"titleKey"), text(m,"icon"), integer(m,"order",0),
+            active.add(new Chapter(cid, text(m,"groupId"), key(text(m,"titleKey")), text(m,"icon"), integer(m,"order",0),
                     shape(m,"defaultShape",theme.defaultShape()), size(m,"defaultSize",1), color(m,"bgTint",0),
                     flag(m,"hideUntilUnlocked"), strings(m,"requiresMods"), List.copyOf(zones), placed, List.copyOf(edges)));
         }
@@ -158,7 +206,7 @@ public final class PackLoader {
         return new Node(q, coord(m,"x"), coord(m,"y"), link);
     }
 
-    private static Quest quest(Map<String,Object> m, String cid, String shape, float size, Set<String> tables) {
+    private Quest quest(Map<String,Object> m, String cid, String shape, float size, Set<String> tables) {
         String id = id(m), tier = str(m,"tier","standard"), mode = str(m,"dependencyMode","all");
         var deps = strings(m,"dependencies");
         int min = integer(m,"minRequiredDependencies",0);
@@ -175,7 +223,7 @@ public final class PackLoader {
                 require(flag(t,"optional"),"Bonus requires optional task: "+id);
                 unique(rewardIds,r); bonuses.add(reward(r,false,tables));
             }
-            tasks.add(new TaskSpec(unique(taskIds,t), type, str(t,"labelKey",""), str(t,"icon",str(t,"item","")),
+            tasks.add(new TaskSpec(unique(taskIds,t), type, key(str(t,"labelKey","")), str(t,"icon",str(t,"item","")),
                     count, flag(t,"consume"), flag(t,"optional"), List.copyOf(bonuses), t));
         }
         require(!tasks.isEmpty(), "Missing tasks: " + id);
@@ -184,14 +232,14 @@ public final class PackLoader {
         int cooldown=integer(m,"cooldownSeconds",0);
         String schedule=str(m,"schedule","none");
         require(cooldown>=0 && Set.of("none","daily","weekly").contains(schedule),"Invalid repeat settings: "+id);
-        return new Quest(id, cid, text(m,"titleKey"), str(m,"subtitleKey",""), text(m,"descKey"), size(m,"size",size),
+        return new Quest(id, cid, key(text(m,"titleKey")), key(str(m,"subtitleKey","")), key(text(m,"descKey")), size(m,"size",size),
                 shape(m,"shape",shape), text(m,"icon"), flag(m,"optional"), tier, deps, mode, min,
                 flag(m,"hideUntilDepsComplete"), flag(m,"hideDependencyLines"), flag(m,"hideLockIcon"),
                 flag(m,"autoClaim"), flag(m,"repeatable") || cooldown>0 || !schedule.equals("none"), cooldown,schedule,
                 strings(m,"requiresMods"), List.copyOf(tasks), List.copyOf(rewards));
     }
 
-    private static RewardSpec reward(Map<String,Object> m, boolean entry, Set<String> tables) {
+    private RewardSpec reward(Map<String,Object> m, boolean entry, Set<String> tables) {
         var type = RewardType.valueOf(text(m,"type"));
         String table = str(m,"tableId","");
         switch (type) {
@@ -202,7 +250,7 @@ public final class PackLoader {
         }
         float weight = number(m,"weight",entry ? 0 : 1);
         require(weight > 0, "Invalid weight");
-        return new RewardSpec(entry ? "" : id(m), type, str(m,"labelKey",""), str(m,"icon",str(m,"item","")),
+        return new RewardSpec(entry ? "" : id(m), type, key(str(m,"labelKey","")), str(m,"icon",str(m,"item","")),
                 positive(m,"count",positive(m,"amount",1)), table, flag(m,"teamReward"), weight, m);
     }
 

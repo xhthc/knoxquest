@@ -79,10 +79,12 @@ mod/42/media/fonts/.gitkeep
 mod/42/media/fonts/README.md
 mod/42/media/lua/client/.gitkeep
 mod/42/media/lua/client/KnoxQuest_Bridge.lua
+mod/42/media/lua/client/KnoxQuest_ClientTrackers.lua
 mod/42/media/lua/client/KnoxQuest_LootCrates.lua
 mod/42/media/lua/server/.gitkeep
 mod/42/media/lua/server/KnoxQuest_ServerNet.lua
 mod/42/media/lua/server/KnoxQuest_ServerState.lua
+mod/42/media/lua/server/KnoxQuest_Trackers.lua
 mod/42/media/lua/shared/.gitkeep
 mod/42/media/lua/shared/KnoxQuest_Data.lua
 mod/42/media/lua/shared/KnoxQuest_Shared.lua

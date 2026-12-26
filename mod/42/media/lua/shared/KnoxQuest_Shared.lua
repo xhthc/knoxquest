@@ -96,11 +96,15 @@ function K.weighted(entries, fraction)
     return entries[#entries]
 end
 
-function K.trait(player, name)
+function K.trait(player, name, planned)
     local trait = CharacterTrait.get(ResourceLocation.of(name))
     local def = trait and CharacterTraitDefinition.getCharacterTraitDefinition(trait)
     if not def then return end
     local conflicts = def:getMutuallyExclusiveTraits()
-    for i=0,conflicts:size()-1 do if player:hasTrait(conflicts:get(i)) then return end end
+    for i=0,conflicts:size()-1 do
+        local conflict=conflicts:get(i)
+        if planned[conflict] or player:hasTrait(conflict) then return end
+    end
+    planned[trait]=true
     return trait
 end

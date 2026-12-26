@@ -30,9 +30,12 @@ public class SnapshotStore implements ProgressStore {
     public void map(int x,int y) {}
 
     public RenderSnapshot reloadFromDisk(Path root, Set<String> mods) {
+        return reloadFromDisk(root,mods,Map.of());
+    }
+    public RenderSnapshot reloadFromDisk(Path root, Set<String> mods, Map<String,Path> roots) {
         try {
-            var next = new PackLoader(mods).load(root);
-            if (book != null) {
+            var next = new PackLoader(mods,roots).load(root);
+            if (book != null && previewOnly()) {
                 for (var q : book.quests().values()) {
                     var replacement = next.quests().get(q.id());
                     if (!q.equals(replacement) || q.earned(progress).stream().anyMatch(r -> !Objects.equals(

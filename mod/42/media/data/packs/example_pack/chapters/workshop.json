@@ -104,7 +104,7 @@
           "id": "t0",
           "type": "CRAFT",
           "labelKey": "IGUI_KnoxQuest_Example_sawing_Task0",
-          "target": "Plank"
+          "target": "SawLogs"
         }
       ],
       "rewards": [
@@ -145,7 +145,7 @@
           "type": "RECIPE",
           "labelKey": "IGUI_KnoxQuest_Example_Reward_RECIPE",
           "icon": "Base.Notebook",
-          "recipe": "WoodenCrate",
+          "recipe": "MakeWoodenBoxTrap",
           "id": "r0"
         }
       ],
@@ -169,7 +169,7 @@
           "id": "t0",
           "type": "BUILD",
           "labelKey": "IGUI_KnoxQuest_Example_storehouse_Task0",
-          "target": "WoodenCrate"
+          "target": "Wood_Crate_Lvl1"
         }
       ],
       "rewards": [

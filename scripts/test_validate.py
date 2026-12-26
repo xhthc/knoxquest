@@ -63,6 +63,29 @@ class ValidationTests(unittest.TestCase):
             v.validate_pack(pack, errors, translations={'EN':{'IGUI_KnoxQuest_Example_Q_Welcome_Desc':'[[quest:missing|Go]]'}})
             self.assertTrue(errors)
 
+    def test_pack_locale_and_reward_fields(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pack = Path(tmp) / 'example_pack'
+            shutil.copytree(v.ROOT / 'mod/42/media/data/packs/example_pack', pack)
+            lang = pack / 'lang/EN.json'
+            lang.parent.mkdir()
+            key = 'IGUI_KnoxQuest_Example_Q_Welcome_Desc'
+            lang.write_text(json.dumps({key: 'Local text'}), encoding='utf-8')
+            errors = []
+            self.assertNotIn(key, v.validate_pack(pack, errors))
+            self.assertFalse(errors)
+            lang.write_text(json.dumps({key: '[[quest:missing|Go]]'}), encoding='utf-8')
+            v.validate_pack(pack, errors)
+            self.assertTrue(errors)
+            lang.unlink()
+            chapter = pack / 'chapters/roads.json'
+            data = json.loads(chapter.read_text(encoding='utf-8'))
+            del data['quests'][2]['rewards'][0]['w']
+            chapter.write_text(json.dumps(data), encoding='utf-8')
+            errors = []
+            v.validate_pack(pack, errors)
+            self.assertTrue(errors)
+
 
 if __name__ == '__main__':
     unittest.main()

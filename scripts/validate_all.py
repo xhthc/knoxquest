@@ -261,8 +261,21 @@ def validate_pack(pack_dir, errors, registry=None, translations=None):
                     raise ValueError('XP requires perk and amount')
             elif ('item' if kind == 'ITEM' else 'labelKey') not in r:
                 raise ValueError(f'incomplete reward: {kind}')
+            if kind in ('TITLE','STAGE','TRAIT','RECIPE') and kind.lower() not in r:
+                raise ValueError(f'{kind} requires {kind.lower()}')
+            if kind == 'MAP_REVEAL' and not {'x','y','w','h'} <= r.keys():
+                raise ValueError('MAP_REVEAL requires x, y, w and h')
 
     try:
+        locales = {}
+        for language in ('EN','RU'):
+            path = pack_dir / 'lang' / f'{language}.json'
+            values = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
+            if not isinstance(values, dict) or not all(isinstance(v, str) for v in values.values()):
+                raise ValueError(f'lang/{language}.json: expected a string dictionary')
+            locales[language] = values
+        translations = {lang: (translations or {}).get(lang, {}) | locales['EN'] | values
+                        for lang, values in locales.items()}
         manifest = document(pack_dir / 'pack.json', 'pack')
         if manifest['id'] != pack_dir.name:
             raise ValueError('manifest id must match directory')
@@ -303,6 +316,11 @@ def validate_pack(pack_dir, errors, registry=None, translations=None):
                     raise ValueError('CHECKMARK count must be 1')
                 rows = list(q.get('rewards', []))
                 for t in q['tasks']:
+                    required = {'ITEM': {'item'}, 'FLUID': {'fluid'}, 'SKILL': {'perk'}, 'VISIT': {'x','y'}}
+                    if missing := required.get(t['type'], set()) - t.keys():
+                        raise ValueError(f"{q['id']}: missing task fields {sorted(missing)}")
+                    if t.get('consume') and t['type'] not in ('ITEM','FLUID'):
+                        raise ValueError('Only ITEM and FLUID can be consumed')
                     if t.get('bonusRewards') and not t.get('optional'):
                         raise ValueError('bonusRewards requires an optional task')
                     rows.extend(t.get('bonusRewards', []))
@@ -310,6 +328,7 @@ def validate_pack(pack_dir, errors, registry=None, translations=None):
                 rewards(rows)
         graphlib.TopologicalSorter({k:q.get('dependencies', []) for k,q in quests.items()}).prepare()
         collect([manifest, *groups.values(), *tables.values(), *chapters.values()])
+        keys.difference_update(locales['EN'])
     except (ValueError, KeyError, OSError) as exc:
         errors.append(f'[PACK] {pack_dir.name}: {exc}')
     return keys

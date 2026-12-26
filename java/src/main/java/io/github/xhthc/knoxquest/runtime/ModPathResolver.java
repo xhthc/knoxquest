@@ -10,6 +10,8 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.CodeSource;
 import java.util.Set;
+import java.util.Map;
+import java.util.HashMap;
 
 /**
  * Resolves the KnoxQuest Build 42 mod root directory containing {@code media/data/}
@@ -25,6 +27,17 @@ public final class ModPathResolver {
         } catch (Throwable unavailable) {
             return Set.of();
         }
+    }
+
+    public static Map<String,Path> activeRoots(Set<String> mods) {
+        var roots=new HashMap<String,Path>();
+        for (String id:mods) {
+            try {
+                var mod=zombie.gameStates.ChooseGameInfo.getModDetails(id);
+                if (mod!=null && mod.getVersionDir()!=null) roots.put(id,Path.of(mod.getVersionDir()));
+            } catch (RuntimeException ex) { System.err.println("[KnoxQuest] Cannot resolve active mod: "+id); }
+        }
+        return roots;
     }
 
     public static Path resolveModRoot() {

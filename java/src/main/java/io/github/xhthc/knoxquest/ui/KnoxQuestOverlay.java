@@ -177,7 +177,7 @@ public final class KnoxQuestOverlay {
 
             pollHotkeys(window);
             if (STORE.pending()) {
-                if (STORE.getSnapshot()==null) reloadData();
+                if (STORE.needsBook()) reloadData();
                 STORE.drain();
             }
             if (!open) {
@@ -287,8 +287,8 @@ public final class KnoxQuestOverlay {
     static RenderSnapshot reloadData() {
         Path modRoot = ModPathResolver.resolveModRoot();
         TEX_CACHE.clear();
-        RenderSnapshot snap = STORE.reloadFromDisk(modRoot, ModPathResolver.activeMods());
-        return snap;
+        var mods=ModPathResolver.activeMods();
+        return STORE.reloadFromDisk(modRoot,mods,ModPathResolver.activeRoots(mods));
     }
 
     private static void initHost(long window) {

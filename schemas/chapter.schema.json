@@ -11,6 +11,9 @@
         "labelKey":{"$ref":"pack.schema.json#/$defs/text"}, "icon":{"$ref":"pack.schema.json#/$defs/text"},
         "item":{"$ref":"pack.schema.json#/$defs/text"}, "count":{"$ref":"pack.schema.json#/$defs/count"},
         "level":{"$ref":"pack.schema.json#/$defs/count"}, "amount":{"$ref":"pack.schema.json#/$defs/count"},
+        "perk":{"$ref":"pack.schema.json#/$defs/text"}, "fluid":{"$ref":"pack.schema.json#/$defs/text"},
+        "stage":{"$ref":"pack.schema.json#/$defs/text"}, "action":{"$ref":"pack.schema.json#/$defs/text"},
+        "x":{"type":"number"}, "y":{"type":"number"}, "z":{"type":"integer"}, "radius":{"type":"number","minimum":0},
         "consume":{"type":"boolean"}, "optional":{"type":"boolean"},
         "bonusRewards":{"type":"array","items":{"$ref":"reward_table.schema.json#/$defs/reward","required":["id"]}}
       }

@@ -10,7 +10,10 @@
         "tableId":{"$ref":"pack.schema.json#/$defs/id"}, "count":{"$ref":"pack.schema.json#/$defs/count"},
         "amount":{"$ref":"pack.schema.json#/$defs/count"}, "perk":{"$ref":"pack.schema.json#/$defs/text"},
         "labelKey":{"$ref":"pack.schema.json#/$defs/text"}, "icon":{"$ref":"pack.schema.json#/$defs/text"},
-        "item":{"$ref":"pack.schema.json#/$defs/text"}
+        "item":{"$ref":"pack.schema.json#/$defs/text"}, "recipe":{"$ref":"pack.schema.json#/$defs/text"},
+        "title":{"$ref":"pack.schema.json#/$defs/text"}, "stage":{"$ref":"pack.schema.json#/$defs/text"},
+        "trait":{"$ref":"pack.schema.json#/$defs/text"}, "x":{"type":"number"}, "y":{"type":"number"},
+        "w":{"$ref":"pack.schema.json#/$defs/count"}, "h":{"$ref":"pack.schema.json#/$defs/count"}
       }
     }
   },

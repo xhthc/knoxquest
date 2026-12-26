@@ -1,13 +1,22 @@
 # KnoxQuest Project Status
 
-**Current Phase:** Phase 2.6.2 fullscreen quest book [OFFLINE-VERIFIED].
-**Next Milestone:** Phase 3 event-driven trackers and external companion packs [UNVERIFIED].
+**Current Phase:** Phase 3.3 gameplay engine installed on PC #1 [OFFLINE-VERIFIED].
+**Next Milestone:** SP acceptance, then a dedicated MP test with two clients [UNVERIFIED].
 
 > **Evidence Tags:** `[LIVE-VERIFIED]` (in-game PZ 42.23.0 + logs), `[TESTER-CLAIM]` (tester report awaiting log repro), `[OFFLINE-VERIFIED]` (`javap`/unit tests/offline `PatchEngine.applyPatches`), `[UNVERIFIED]` (untested runtime behavior).
 
 ---
 
 ## Active Baton
+
+- [OFFLINE-VERIFIED] Phase 3.1 `d5d4122` records the [B42.23.0 audit](API_CONTRACT_ZB_B4223.md#6-phase-3-server-and-transport-audit-offline-verified). Phase 3.2 `838d6a2` adds Lua authority, per-username claims, physical crates, a Kahlua harness and a session-scoped bridge. Phase 3.3 adds trackers, active mod discovery, local translations, native player field sync and book controls.
+- [OFFLINE-VERIFIED] Two Java 21 builds were byte-identical: 134,146 bytes, SHA-256 `0d0e4f3e4f66b53245269bc66a73f0147e0f41213e7b04ca1d314589f5a00632`, 55 classes, zero JSON. All 28 core groups and 4 exact ASM targets passed. `Display.update()V` stays untouched. The bundled Byte Buddy emitted a JDK 25 `sun.misc.Unsafe` deprecation warning.
+- [OFFLINE-VERIFIED] Build runs `scripts/test_server.lua` through the installed Kahlua VM with mock game objects. Checks cover all 20 task types, 11 reward types, admin rejection, item and fluid preflight, double claims, partial grant failure, forged crates, replacement characters and companion pack lookup. Removing the duplicate claim guard in a temporary copy caused the replay test to fail. A separate generated 624-quest fixture loaded, including a 602-node chain.
+- [OFFLINE-VERIFIED] `validate_all.py --update-map` returned zero errors. Five Python tests passed. Eight engine Lua files: zero non-ASCII bytes, bare `next` calls or `OnPlayerUpdate` references. EN and RU each have 214 UI keys. Native Arc B580 ImGui captures in `build/phase3/{nails,preview,visit}.png` used test icons and Inter at 1366x768. Checked the missing-server banner, disabled submit, pin, short tooltip, empty wing hit area and map intent.
+- [OFFLINE-VERIFIED] PC #1: three stop checks returned zero. `Zomboid/backups/knoxquest-phase3-20261227-002013/` contains the 24 previous files and approvals. All 31 release files match the installed copy. Inter and OFL match the backup. The owner confirmed the installed Phase 2.6.2 hash as the replacement condition. Only `mods[256].jar_hash` changed; all other bytes match. Installed pack validation, core and Kahlua tests passed.
+- [UNVERIFIED] First use a disposable SP world. Check the workbench auto-grant, fluid, consumption, crate opening, recipe history, fishing and skill/kill credit. Save, reload and replace the character. Then test a dedicated Lua-only server, concurrent clicks, disconnect/reconnect, role gates, map discovery, overflow and companion packs. Check preview on a server without the mod. No game session or remote deployment took place. Engine exceptions can leave partial side effects and reserved keys. Team rewards and automatic repeat resets remain disabled.
+
+## Earlier client evidence
 
 - [LIVE-VERIFIED] PC #1 recording, Phase 2.3: F9 filled the screen over the hotbar, inventory and minimap. Inter Regular rendered crisp Cyrillic. Vanilla item atlas UVs, chain highlighting and chapter changes rendered.
 - [TESTER-CLAIM] Intermittent missed first clicks and stale quest details on the recorded build. The recording does not identify event timing.
@@ -17,8 +26,6 @@
 - [OFFLINE-VERIFIED] Local GL3 framebuffer captures: `build/phase26/{1366x768,1920x1080}/` (11 views each), plus `1280x720/` RU scale checks. Used the installed Inter Regular font and original test textures. Fit drew all 625 nodes of a 1,200-edge fixture. A separate 34-chapter fixture exercised scrolling and filtering. The renderer reported Intel Arc B580; these tests did not run the game.
 - [OFFLINE-VERIFIED] PC #1 deployment: three process checks returned zero. Backup `Zomboid/backups/knoxquest-phase26-20261226-224422/` contains the previous mod and approvals. All 22 source files match the installation. Inter and OFL match the backup. Only the active KnoxQuest hash changed; the other 256 entries and file formatting remained byte-identical. Installed pack validation and all 24 core groups passed.
 - [UNVERIFIED] Retest first clicks, SP and MP cursor release/recapture with and without client Lua, PinnedHUD click-through, FrameGen ordering and Arc B580 frame times. GTX 1060 testing is pending. See [cursor audit](API_CONTRACT_ZB_B4223.md#5-phase-2-client-only-mp-cursor-decision).
-- [UNVERIFIED] B42.23.0 Phase 3 hooks: Handcraft/Build UI completion callback and Fishing catch event.
-- [UNVERIFIED] Phase 3: connect event-driven trackers through `ProgressStore`. Start the private `CoopPack_QuestPack` migration outside this repository. Phase 4: authoritative Lua intents, persistence by username and anti-duplication tests. Never ship preview actions as grants.
 
 ---
 
@@ -52,8 +59,8 @@
   - [x] 2.3: pinned HUD, notifications, vanilla showcase, MP modal guard and weaving
   - [x] 2.6.1: input, shapes, history, client preferences, presets, markup, bonuses, conditional zones, schedules and emergency items
   - [x] 2.6.2: sliding rail, icon strip, quest modal, dependency lists, search, settings, guide and HUD
-- [ ] **Phase 3: Live trackers and external pack migration** [UNVERIFIED]
-- [ ] **Phase 4: Authoritative Lua server, validation and MP sync** [UNVERIFIED]
+- [x] **Phase 3: Lua authority, intent bridge, gameplay trackers and external pack discovery** [OFFLINE-VERIFIED]
+- [ ] **Phase 4: SP and dedicated MP acceptance, team distribution and repeat rules** [UNVERIFIED]
 - [ ] **Phase 5: Authoring, draft publication, dedicated server soak and release** [UNVERIFIED]
 
 ---
@@ -81,3 +88,4 @@
 | 2026-12-26 | Phase 2.6.1 | `KnoxQuest_Client.jar` | `3aa87eaf14c3d80212c7b5fc936d2f74b3451712ab83e58ce45f60034e94656f` | 115,543 bytes; 22 core groups, 4 ASM targets [OFFLINE-VERIFIED] |
 | 2026-12-26 | Phase 2.6.2 | `KnoxQuest_Client.jar` | `2ab0365419e39be4d4a1d3747d242260b6e54d2a54909cdb0abbb9292c14c561` | 125,469 bytes; 24 core groups, 4 ASM targets [OFFLINE-VERIFIED] |
 | 2026-12-26 | Phase 3.2 | `KnoxQuest_Client.jar` | `744f1dd9dec9f24603a08582ce352b97970a33777427c849898b813aba612fb0` | 131,359 bytes; 26 core groups, Kahlua, 4 ASM targets [OFFLINE-VERIFIED] |
+| 2026-12-27 | Phase 3.3 | `KnoxQuest_Client.jar` | `0d0e4f3e4f66b53245269bc66a73f0147e0f41213e7b04ca1d314589f5a00632` | 134,146 bytes; 28 core groups, Kahlua, 4 ASM targets; PC #1 [OFFLINE-VERIFIED] |

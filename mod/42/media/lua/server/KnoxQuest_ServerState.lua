@@ -27,14 +27,14 @@ function S.context(p, reset)
     end
     local c=sessions[name]
     if not c or c.state~=root[name] then
-        c={state=root[name],have={}}
+        c={state=root[name]}
         sessions[name]=c
     end
     return c
 end
 
 function S.index(c)
-    if c.active then return c.active end
+    if c.active and c.order==D.order then return c.active end
     local active,state={},c.state
     for _,q in ipairs(D.order) do
         if K.unlocked(q,state.done) then
@@ -48,7 +48,7 @@ function S.index(c)
             end
         end
     end
-    c.active=active
+    c.active,c.order=active,D.order
     return active
 end
 
@@ -92,7 +92,8 @@ local function plan(p, batch, r, choice)
         if not grant.perk or grant.perk==Perks.MAX or grant.perk==Perks.None then return false end
     elseif kind=='TRAIT' then
         if not text(r.trait) then return false end
-        grant.trait=K.trait(p,r.trait)
+        batch.traits=batch.traits or {}
+        grant.trait=K.trait(p,r.trait,batch.traits)
         if not grant.trait then return false end
     elseif kind=='RECIPE' then
         if not text(r.recipe) or not (getScriptManager():getCraftRecipe(r.recipe) or getScriptManager():getRecipe(r.recipe)) then return false end
@@ -118,13 +119,13 @@ local function apply(p,c,batch)
                 Actions.addOrDropItem(p,item)
             end
         elseif g.perk then
-            p:getXp():AddXP(g.perk,r.amount,false,false,true,false)
+            addXpNoMultiplier(p,g.perk,r.amount)
         elseif g.trait then
             if not p:hasTrait(g.trait) then p:getCharacterTraits():add(g.trait) end
-            if isServer() then S.send(p,'grant_trait',{id=r.trait}) end
+            sendSyncPlayerFields(p,2)
         elseif r.type=='RECIPE' then
             p:learnRecipe(r.recipe)
-            if isServer() then S.send(p,'grant_recipe',{id=r.recipe}) end
+            sendSyncPlayerFields(p,1)
         elseif r.type=='MAP_REVEAL' then
             local x,y=math.floor(r.x-r.w/2),math.floor(r.y-r.h/2)
             if isServer() then WorldMapVisitedServer.getInstance():setKnownInSquares(p,x,y,x+r.w-1,y+r.h-1) end
@@ -137,6 +138,7 @@ end
 local function remove(p,item)
     local container=item:getContainer()
     container:Remove(item)
+    assert(not container:contains(item),'Item removal failed')
     sendRemoveItemFromContainer(container,item)
 end
 
@@ -182,11 +184,14 @@ function S.claim(p,c,quests,rewardId,choice)
     -- A failed engine call may already have mutated the world. Keep uncertain grants reserved.
     for _,key in ipairs(keys) do state.pending[key]=true end
     apply(p,c,batch)
+    local data=''
     for _,key in ipairs(keys) do
         state.claims[key]=true
         state.pending[key]=nil
-        S.delta(p,'reward_claimed','c:'..key,1)
+        if #data>6000 then S.send(p,'reward_claimed',{data=data}); data='' end
+        data=data..(data=='' and '' or ';')..'c:'..key..'=1'
     end
+    S.send(p,'reward_claimed',{data=data})
     return true
 end
 
@@ -228,7 +233,8 @@ local function check(p,c,entry,items,submit)
     local target,found,parts=K.target(t),0,{}
     for _,item in ipairs(items) do
         local amount,fluid=0,nil
-        if t.type=='ITEM' and item:getFullType()==t.item then
+        if t.type=='ITEM' and item:getFullType()==t.item and not (t.consume and instanceof(item,'InventoryContainer')
+            and item:getItemContainer():getItems():size()>0) then
             amount=1
         elseif t.type=='FLUID' and (not t.item or item:getFullType()==t.item) then
             fluid=item:getFluidContainer()
@@ -244,7 +250,6 @@ local function check(p,c,entry,items,submit)
         end
     end
     if t.consume then
-        c.have[key]=found
         S.delta(p,'progress_delta','h:'..key,math.floor(found))
         if not submit or found<target then return end
         for _,part in ipairs(parts) do

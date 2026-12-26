@@ -221,7 +221,16 @@ final class FieldAtlas {
     }
 
     private int color(String token) { return palette.getOrDefault(token,0xff808080); }
-    private String tr(String key) { return book.tr(key,russian); }
+    private String tr(String key) {
+        String text=book.tr(key,russian);
+        if (!text.isEmpty() && text.equals(key)) {
+            try {
+                String translated=zombie.core.Translator.getTextOrNull(key);
+                if (translated!=null) return translated;
+            } catch (RuntimeException | LinkageError unavailable) { return key; }
+        }
+        return text;
+    }
     private String ui(String key) { return tr("IGUI_KnoxQuest_"+key); }
     private int stateColor(QuestState state) {
         return switch (state) {
@@ -304,7 +313,11 @@ final class FieldAtlas {
             if (pressed(hover)) intents.claimAll();
         }
         if (hover) hint=ui("CollectTip");
-        if (chapter!=null) {
+        if (!store.active()) {
+            String notice=ui(zombie.network.GameClient.client?"ServerMissing":"Preview");
+            small(146,14,brass,shorten(notice,(x-156)*ImGui.getFontSize()/theme.labelSizePx()));
+            if (hit(139,0,x-145,TOP)) hint=notice;
+        } else if (chapter!=null) {
             icon(chapter.icon(),154,21,23,255);
             String title=shorten(tr(chapter.titleKey()),x-194);
             text(174,13,ink,title);
@@ -620,11 +633,12 @@ final class FieldAtlas {
         }
     }
     private void tooltip(String value) {
-        float height=min(h-16,font.calcTextSizeAY(15,Float.MAX_VALUE,278,value)+22);
-        float x=clamp(mx+320>w-8?mx-320:mx+18,8,w-310), y=clamp(my+height+26>h?my-height-18:my+18,8,h-height-8);
-        for (int i=3;i>0;i--) d.addRectFilled(x-2*i,y-i,x+302+2*i,y+height+3*i,withAlpha(0,39),8);
-        box(x,y,302,height,card,rim,7);
-        d.pushClipRect(x,y,x+302,y+height-5,true); d.addText(font,15,x+12,y+10,ink,value,278); d.popClipRect();
+        float wrap=min(278,w-40), width=min(wrap,1+(float)ceil(font.calcTextSizeAX(15,Float.MAX_VALUE,wrap,value)))+24;
+        float height=min(h-16,font.calcTextSizeAY(15,Float.MAX_VALUE,wrap,value)+22);
+        float x=clamp(mx+width+26>w?mx-width-18:mx+18,8,w-width-8), y=clamp(my+height+26>h?my-height-18:my+18,8,h-height-8);
+        for (int i=3;i>0;i--) d.addRectFilled(x-2*i,y-i,x+width+2*i,y+height+3*i,withAlpha(0,39),8);
+        box(x,y,width,height,card,rim,7);
+        d.pushClipRect(x,y,x+width,y+height-5,true); d.addText(font,15,x+12,y+10,ink,value,wrap); d.popClipRect();
     }
 
     private float sx(float x) { return camera.worldToScreenX(x,cx); }
@@ -875,12 +889,19 @@ final class FieldAtlas {
         if (button(end-31,y+16,31,31,"×",false,true)) { visit(chapter,null); return; }
         end-=39;
         boolean pinned=s.pinnedQuestIds().contains(q.id());
-        if (button(end-77,y+16,77,31,ui(pinned?"Unpin":"Pin"),pinned,true)) intents.pin(q.id());
-        end-=85;
-        if (q.tasks().stream().anyMatch(t -> t.type()==TaskType.VISIT || t.type()==TaskType.DRIVE)) {
-            button(end-74,y+16,74,31,ui("Map"),false,false);
+        if (button(end-88,y+16,88,31,ui("Pin"),false,true)) intents.pin(q.id());
+        if (pinned) {
+            d.addRect(end-88,y+16,end,y+47,withAlpha(green,125),6);
+            d.addLine(end-17,y+32,end-14,y+35,green,1.7f); d.addLine(end-14,y+35,end-8,y+28,green,1.7f);
+            if (hit(end-88,y+16,88,31)) hint=ui("Unpin");
+        }
+        end-=96;
+        for (var t:q.tasks()) if ((t.type()==TaskType.VISIT || t.type()==TaskType.DRIVE)
+                && t.params().get("x") instanceof Number tx && t.params().get("y") instanceof Number ty) {
+            if (button(end-74,y+16,74,31,ui("Map"),false,store.active())) store.map(tx.intValue(),ty.intValue());
             if (hit(end-74,y+16,74,31)) hint=ui("MapTip");
             end-=82;
+            break;
         }
         if (dev) {
             if (button(end-83,y+16,83,31,"Copy ID",false,true)) ImGui.setClipboardText(q.id());
@@ -940,21 +961,26 @@ final class FieldAtlas {
         if (mx>=x && mx<x+width && my>=y && my<y+height) return true;
         float tab=min(174,x-10), side=mx<x?x-mx:mx-x-width;
         if (side<0 || side>min(225,x-8)) return false;
+        if (wingIds(book.quests().get(selected),mx<x?-1:1).isEmpty()) return false;
         if (side<=tab && my>=y+58 && my<y+98) return true;
         return wing!=0 && (mx<x?-1:1)==wing && my>=y+104 && my<y+116+wingRows*52;
+    }
+    private List<String> wingIds(Quest q,int dir) {
+        return (dir<0?q.dependencies():book.unlocks().getOrDefault(q.id(),List.of())).stream().filter(s.visible()::contains).toList();
     }
     private void wings(Quest q,float x,float y,float width) {
         float size=min(174,x-10);
         for (int dir=-1;dir<=1;dir+=2) {
-            var ids=(dir<0?q.dependencies():book.unlocks().getOrDefault(q.id(),List.of())).stream().filter(s.visible()::contains).toList();
+            var ids=wingIds(q,dir);
+            if (ids.isEmpty()) continue;
             float px=dir<0?x-size:x+width, py=y+58;
             String label=ui(dir<0?"Requires":"Unlocks")+" ("+ids.size()+")";
-            boolean hover=hit(px,py,size,40), enabled=!ids.isEmpty();
-            int tint=enabled?(wing==dir?brass:ink):muted;
-            box(px,py,size,40,hover&&enabled?line:card,wing==dir?brass:rim,7);
+            boolean hover=hit(px,py,size,40);
+            int tint=wing==dir?brass:ink;
+            box(px,py,size,40,hover?line:card,wing==dir?brass:rim,7);
             glyph(dir<0?"Back":"Forward",px+(dir<0?17:size-17),py+20,tint);
             small(px+(dir<0?33:12),py+13,tint,shorten(label,(size-42)*ImGui.getFontSize()/theme.labelSizePx()));
-            if (enabled && pressed(hover)) { wing=wing==dir?0:dir; wingOffset=0; }
+            if (pressed(hover)) { wing=wing==dir?0:dir; wingOffset=0; }
             if (wing!=dir) continue;
             size=min(225,x-8); px=dir<0?x-size:x+width; py=y+104;
             wingRows=min(ids.size(),max(1,(int)((h-py-22)/52)));

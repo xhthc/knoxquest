@@ -5,7 +5,7 @@ local KnoxQuestBridgeLua = {}
 KnoxQuestBridgeLua.anchor = nil
 KnoxQuestBridgeLua.wasOpen = false
 
-local player, synced, parts, retry = nil, false, {}, 0
+local player, synced, parts, retry, folders = nil, false, {}, 0, nil
 
 function KnoxQuestIntent(p,cmd,args)
     if isClient() then sendClientCommand(p,'KnoxQuest',cmd,args)
@@ -14,16 +14,14 @@ end
 
 function KnoxQuestReceive(module,cmd,args)
     if module~='KnoxQuest' or not args or not player then return end
-    if cmd=='map_reveal' then
+    if cmd=='track_loot' then KnoxQuestLootActive=args.enabled==true
+    elseif cmd=='map_reveal' then
         WorldMapVisited.getInstance():setKnownInSquares(args.x,args.y,args.x2,args.y2)
-    elseif cmd=='grant_recipe' then player:learnRecipe(args.id)
-    elseif cmd=='grant_trait' then
-        local trait=KnoxQuestShared.trait(player,args.id)
-        if trait and not player:hasTrait(trait) then player:getCharacterTraits():add(trait) end
     elseif KnoxQuestBridge then
         if cmd=='sync_part' then parts[#parts+1]=args.data
         elseif cmd=='snapshot' and args.serverActive==true then
             synced=true
+            KnoxQuestLootActive=args.trackLoot==true
             parts[#parts+1]=args.data
             KnoxQuestBridge.receive(args.admin and 'admin_snapshot' or 'snapshot',table.concat(parts))
             parts={}
@@ -35,10 +33,12 @@ Events.OnServerCommand.Add(KnoxQuestReceive)
 
 local function disconnect()
     if KnoxQuestBridge and KnoxQuestBridge.disconnect then KnoxQuestBridge.disconnect() end
-    player, synced, parts, retry = nil, false, {}, 0
+    player, synced, parts, retry, folders = nil, false, {}, 0, nil
+    KnoxQuestLootActive=false
 end
 Events.OnDisconnect.Add(disconnect)
 Events.OnGameStart.Add(disconnect)
+Events.OnMainMenuEnter.Add(disconnect)
 
 local function dispatch(raw)
     local fields={}
@@ -86,7 +86,8 @@ local function onTick()
         if not synced and (retry==0 or (isOpen and getTimestampMs()>=retry)) then
             retry=getTimestampMs()+5000
             parts={}
-            KnoxQuestIntent(player,'request_sync',{})
+            folders=folders or (bridge.packFolders and bridge.packFolders()) or ''
+            KnoxQuestIntent(player,'request_sync',{packs=folders})
         end
         if synced then
             if isOpen and not KnoxQuestBridgeLua.wasOpen then KnoxQuestIntent(player,'check_inventory',{}) end

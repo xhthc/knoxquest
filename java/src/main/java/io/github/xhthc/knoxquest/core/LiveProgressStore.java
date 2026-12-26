@@ -20,6 +20,7 @@ public final class LiveProgressStore extends SnapshotStore {
     public void disconnect() { current=new Session(); }
     public void receive(String type,String data) { current.replies.add(new Reply(type,data)); }
     public boolean pending() { return rendered!=current || !current.replies.isEmpty(); }
+    public boolean needsBook() { return !active() && !current.replies.isEmpty(); }
     @Override public boolean active() { return connected && rendered==current; }
     @Override public boolean admin() { return active() && admin; }
 
@@ -29,9 +30,9 @@ public final class LiveProgressStore extends SnapshotStore {
     }
 
     public void drain() {
-        if (getSnapshot()==null) return;
         boolean dirty=false, notify=false;
         if (rendered!=current) { rendered=current; clearState(); dirty=true; }
+        if (getSnapshot()==null) return;
         for (Reply reply;(reply=rendered.replies.poll())!=null;) {
             switch (reply.type()) {
                 case "snapshot", "admin_snapshot" -> {

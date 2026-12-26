@@ -269,6 +269,28 @@ public final class CoreUnitTests {
             Files.writeString(extra,fixture.replace("\"dependencies\":[]", "\"dependencies\":[\"any\"]"));
             eq(true,store.reloadFromDisk(root,Set.of()).errors().getFirst().contains("cycle"));
             passed++;
+            Files.writeString(extra,fixture);
+            Path alpha=root.resolve("alpha/42"), beta=root.resolve("beta/42");
+            var roots=Map.of("Alpha",alpha,"Beta",beta);
+            var a=Files.createDirectories(alpha.resolve("media/data/knoxquest_packs"));
+            var b=Files.createDirectories(beta.resolve("media/data/knoxquest_packs"));
+            Files.move(data.resolve("a"),a.resolve("a")); Files.move(data.resolve("b"),b.resolve("b"));
+            var hints=PackLoader.folderHints(root,roots);
+            eq(true,hints.contains("Alpha:a;") && hints.contains("Beta:b;"));
+            var lang=Files.createDirectories(a.resolve("a/lang"));
+            Files.writeString(lang.resolve("EN.json"),"{\"k\":\"Alpha EN\"}");
+            Files.writeString(lang.resolve("RU.json"),"{\"k\":\"Alpha RU\"}");
+            Files.createDirectories(b.resolve("b/lang"));
+            Files.writeString(b.resolve("b/lang/EN.json"),"{\"k\":\"Beta EN\"}");
+            eq(0,new PackLoader(Set.of(),roots).load(root).packs().size());
+            eq(1,new PackLoader(Set.of("Alpha","Beta"),roots).load(root).packs().size());
+            var combined=new PackLoader(Set.of("Alpha","Beta","Extra","Group"),roots).load(root);
+            eq(List.of("b","a"),combined.packs().stream().map(Pack::id).toList());
+            eq(8,combined.quests().size()); passed++;
+            eq("Alpha RU",combined.tr(combined.quests().get("a").titleKey(),true));
+            eq("Alpha EN",combined.tr(combined.quests().get("a").titleKey(),false));
+            eq("Beta EN",combined.tr(combined.quests().get("b").titleKey(),true));
+            eq("Claim reward",combined.tr("IGUI_KnoxQuest_Claim",false)); passed++;
         } finally {
             try (var paths = Files.walk(root)) {
                 for (Path file : paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(file);

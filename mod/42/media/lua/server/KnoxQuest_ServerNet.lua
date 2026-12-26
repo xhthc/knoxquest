@@ -3,8 +3,10 @@ require "KnoxQuest_ServerState"
 local S,D,K = KnoxQuestServer,KnoxQuestData,KnoxQuestShared
 
 function S.send(p,cmd,args)
-    if isServer() then sendServerCommand(p,'KnoxQuest',cmd,args)
-    elseif KnoxQuestReceive then KnoxQuestReceive('KnoxQuest',cmd,args) end
+    local ok,err=true,nil
+    if isServer() then ok,err=pcall(sendServerCommand,p,'KnoxQuest',cmd,args)
+    elseif KnoxQuestReceive then ok,err=pcall(KnoxQuestReceive,'KnoxQuest',cmd,args) end
+    if not ok then print('[KnoxQuest] Reply failed: '..cmd..' '..tostring(err)) end
 end
 
 function S.delta(p,cmd,key,n)
@@ -22,11 +24,15 @@ local function snapshot(p,c)
     add('t:',c.state.progress)
     add('d:',c.state.done)
     add('c:',c.state.claims)
-    S.send(p,'snapshot',{data=data,serverActive=true,admin=S.admin(p)})
+    S.send(p,'snapshot',{data=data,serverActive=true,admin=S.admin(p),trackLoot=S.index(c).LOOT~=nil})
 end
 
 local function dispatch(p,cmd,a,c)
     if cmd=='request_sync' or cmd=='reset_progress' then
+        if cmd=='request_sync' and a.packs and (not c.probeAt or getTimestampMs()>=c.probeAt) then
+            c.probeAt=getTimestampMs()+30000
+            D.include(a.packs)
+        end
         if cmd=='reset_progress' then
             if not S.admin(p) then return end
             c=S.context(p,true)
@@ -35,6 +41,7 @@ local function dispatch(p,cmd,a,c)
         snapshot(p,c)
     elseif cmd=='claim_all' then S.claim(p,c,D.order)
     elseif cmd=='open_crate' then S.openCrate(p,c,a.itemId)
+    elseif cmd=='loot_source' and S.source then S.source(p,c,a)
     elseif cmd=='loot' and S.loot then S.loot(p,c,a.itemId)
     elseif cmd=='check_inventory' and not a.questId then S.inventory(p,c)
     else

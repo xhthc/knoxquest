@@ -2,7 +2,7 @@
 
 ## Installation [OFFLINE-VERIFIED]
 
-Place one directory per pack in `mod/42/media/data/packs/`. The loader reads that directory on first open and on Ctrl+R. The shared `theme.json` sits beside `packs/`. Put UI strings in `media/lua/shared/Translate/{EN,RU}/IG_UI.json`. The JAR contains no content or preferences. Phase 2 reads this mod root only.
+Place engine packs in `mod/42/media/data/packs/`. Companion mods use their own `42/media/data/knoxquest_packs/`. The shared `theme.json` sits beside the engine's `packs/`. Put engine UI strings in `media/lua/shared/Translate/{EN,RU}/IG_UI.json`. The JAR contains no content or preferences. Ctrl+R reloads client data. Restart the world/server after changing gameplay definitions.
 
 ```text
 packs/example_pack/
@@ -14,7 +14,7 @@ packs/example_pack/
   emergency_items.json
 ```
 
-The vanilla example contains 3 groups, 5 chapters, 22 quests, 10 zones and 3 references. To preview a choice without trackers, confirm **Last broadcast**, go to **Field medicine**, then check both steps of **Red kit**. Pick a tile and claim it. The first reward remains available to Claim All. The workshop uses a two-of-three threshold. The county roads chapter links back to the tool roll.
+The vanilla example contains 3 groups, 5 chapters, 22 quests, 10 zones and 3 references. In an acknowledged session, confirm **Last broadcast**, go to **Field medicine**, then check both required steps of **Red kit**. Pick a tile and claim it. The first reward remains available to Collect All. The workshop uses a two-of-three threshold. The county roads chapter links back to the tool roll.
 
 ## Discovery and filters [OFFLINE-VERIFIED]
 
@@ -34,18 +34,40 @@ See [manifest](../schemas/pack.schema.json), [groups](../schemas/chapter_group.s
 
 - `chapter_groups.json` contains `groups`. A chapter references one `groupId`. Each quest inherits its enclosing `chapterId`, `defaultSize` and `defaultShape`. Supply both `x` and `y` or omit both for automatic placement. One world unit is 108 logical pixels at 100%. `zones` use the top-left origin and positive `w`, `h` in the same units. `quest_links` entries use `questId`, `x`, `y` and must reference another chapter.
 - `dependencies` names prerequisites anywhere in the pack. `all` is the default, `one` accepts any completed prerequisite. A positive `minRequiredDependencies` overrides the mode. Both completed and claimed quests unlock children. Optional quests do not count toward chapter completion. A hidden dependency line changes presentation only.
-- Tasks have local IDs. Use `labelKey` for a specific instruction, `icon` or `item` for the slot, and a positive integer `count`, `level` or `amount` for the target. Additional task and reward parameters are retained for trackers. `CHECKMARK` toggles one step. Optional tasks never block required steps.
+- Tasks have local IDs. Use `labelKey` for a specific instruction, `icon` or `item` for the slot, and a positive integer `count`, `level` or `amount` for the target. `CHECKMARK` confirms a step once. Optional tasks never block required steps.
 - Rewards have local IDs and default to `teamReward: false`. `ITEM` needs `item`, `XP` needs `perk` and `amount`. `CHOICE`, `RANDOM`, `ALL_TABLE` and `LOOT_CRATE` reference a `tableId` with nonempty weighted leaf entries. Other reward kinds require `labelKey`. Claim All and `autoClaim` skip choices. Choose one entry per CHOICE before a single claim.
-- Local preview only: no inventory changes, random rolls, payouts, repeat resets or server writes. Ctrl+Shift+D exposes preview completion. Reload preserves unchanged definitions. Run `python scripts/validate_all.py` to check the whole tree, or add `--pack-dir PATH` to check a standalone pack's structure. Only installed packs participate in shared translation checks.
+- Without a server handshake, the book allows browsing and pinning only. Ctrl+Shift+D exposes completion and reset in SP and to the authenticated MP admin role. Reset clears that username's progress and crate records. Use a disposable save for testing. Run `python scripts/validate_all.py` for the repository or add `--pack-dir PATH` for a standalone pack.
 
 ## Phase 2.6 extensions [OFFLINE-VERIFIED]
 
 - `Red kit` demonstrates `**bold**`, `{#F6C868}colored text{}`, a newline and `[[quest:ex_welcome|Last broadcast]]` in the localized `descKey` value. Use a quest ID from the same pack. Hidden targets cannot be opened.
-- An `optional: true` task can include `bonusRewards` with the same format as `rewards`. Keep reward IDs unique throughout the quest. Complete the extra step before claiming to include its rewards. Required steps alone suffice. `autoClaim` can close the opportunity to finish a bonus.
+- An `optional: true` task can include `bonusRewards` with the same format as `rewards`. Keep reward IDs unique throughout the quest. Required steps alone suffice. A later bonus can become claimable without reopening earlier payouts.
 - `schedule` defaults to `none`; `daily`, `weekly` or positive `cooldownSeconds` imply `repeatable`. The radio quest in `roads.json` displays a daily schedule and 86,400 seconds. No penalties apply.
 - `hideUntilUnlocked` on a chapter waits for any local quest to unlock. In a zone, `unlockQuestId` names a quest in the same pack. By default the zone and local nodes whose centers lie inside it stay hidden until that quest completes. Set `hideUntilUnlocked: false` to keep the zone visible. Put the unlocking quest outside the hidden region. Mixed automatic coordinates and explicit zones produce a reload warning; review placement before publishing.
 - Optional [emergency_items.json](../schemas/emergency_items.schema.json) contains `items` with pack-local `id`, `labelKey`, `item`, optional positive `count` and positive `cooldownSeconds`. Settings shows a preview. Server checks and replacement grants are future work [UNVERIFIED].
 
-## Phase 3 companion mods [UNVERIFIED]
+## Phase 3 companion mods [OFFLINE-VERIFIED]
 
-Each enabled content mod will own `<modDir>/42/media/data/knoxquest_packs/<pack_id>/pack.json` and the same relative structure as above. Optional `lang/EN.json` and `lang/RU.json` map keys to strings. Resolve pack text in the selected pack locale, then pack EN, then engine translations, then the key. Use namespaced IDs. The planned `ZomboidFileSystem.getModIDs()` scan will include active Workshop and local companion mods. The private 624-quest `CoopPack_QuestPack` will ship separately. Authors will not edit KnoxQuest files or its `IG_UI.json`. Phase 2.6 scans only the engine's `packs/` directory.
+Use `<modDir>/42/media/data/knoxquest_packs/<pack_id>/pack.json` and the same relative structure as above. Activate the content mod on both sides. No engine edits are needed. Java enumerates folders under each active version root. B42 Lua only lists filenames. To load every pack before the first player connects, include `knoxquest_packs/index.json` with `{"packs":["north_story","north_bonus"]}`. A single directory matching the lowercase mod ID works without an index. The engine includes `packs/index.json`.
+
+For other folder names, the client reports `modId:pack_id;` hints with `request_sync`. The server accepts up to 4,096 characters, checks up to 32 unknown IDs per probe, restricts each to 128 lowercase ASCII letters, digits or underscores and reads only its own active mods. The hints cannot provide quests, paths or reward data. Use an index for large collections. The index is a startup list, not an access control list. Remove disabled packs or use `requiresMods`.
+
+Optional `<pack_id>/lang/EN.json` and `lang/RU.json` are dictionaries such as `{"Story_Title":"The ridge"}`. Keys are scoped by pack, including chapter titles, zones, tasks and table entries. Resolution order: requested pack locale, pack EN, engine translations, PZ Translator, key. Put a complete fallback in EN. Links must stay within the pack.
+
+## Live task and reward fields [OFFLINE-VERIFIED]
+
+| Type | Parameters and completion rule |
+| --- | --- |
+| `CHECKMARK`, `ITEM`, `FLUID` | Check once, match `item` by full type, or match a pure `fluid` type such as `Water` in litres. Optional `item` restricts fluid containers. Opening the book or quest checks counts. `consume:true` requires explicit Submit. The server checks the whole amount before removal. Nonempty bags cannot be consumed. |
+| `SKILL`, `KILL`, `SURVIVE`, `STAGE` | `perk` and `level`; player-attributed zombie deaths; `count` elapsed hours (`unit:"days"` for days); `stage` flag. |
+| `CRAFT`, `BUILD`, `REPAIR` | Optional `target`: recipe name, entity script name or `BARRICADE`, `GENERATOR`. Examples: `SawLogs`, `Wood_Crate_Lvl1`. Repair requires a condition increase. |
+| `ANIMAL` | `action`: `KILL`, `BUTCHER`, `PET`, `MILK`, `SHEAR`, `FEED`. Optional `animalType`. |
+| `EAT`, `READ`, `HEAL`, `FISH`, `LOOT` | Optional full `item`. Healing accepts `action` `BANDAGE`, `DISINFECT` or `STITCH`. Fishing counts fish picked up with a rod. Loot checks a nearby source and subsequent ownership, once per item ID. |
+| `FARM`, `HARVEST` | Optional crop `target`. Farming accepts `action` `SEED` or `WATER`. |
+| `DRIVE`, `VISIT` | Driver distance in world squares (`count`); visit a radius around `x`,`y` with optional `z`. A coordinate pair enables the map button for either type. |
+
+`ITEM` grants `count` instances. Vanilla overflow drops at the player. `XP` uses base `amount` with multipliers disabled and game caps intact. `CHOICE` uses a one-based wire index. `RANDOM` and `LOOT_CRATE` roll `rolls` times with replacement; `ALL_TABLE` grants each entry once. A crate defaults to `KnoxQuest.LootCrate`; optional `item` selects a different physical type. Right-click it in the recipient's inventory. The server checks its persisted ID, item type, table and owner before opening.
+
+Use `recipe` for `RECIPE`, a resource ID in `trait` for `TRAIT`, `title` for `TITLE`, `stage` for `STAGE`, and center `x`,`y` plus positive `w`,`h` for `MAP_REVEAL`. Overhead titles stay off. Keep `teamReward` false. Team distribution and scheduled resets remain outside this version. Stable reward IDs are permanent claim keys. Invalid grants fail preflight. If a PZ call throws during a grant, reserved claims stay blocked for manual review.
+
+[UNVERIFIED] Test SP first. Dedicated servers need the same mod data and Lua in their active `Mods` list. Only UI clients require ZombieBuddy. Validate network delivery, saves and reloads in a disposable MP world before rollout.

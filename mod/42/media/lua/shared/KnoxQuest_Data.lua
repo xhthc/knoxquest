@@ -57,7 +57,7 @@ local function checkQuest(q, tables)
     assert(not q.dependencyMode or q.dependencyMode=='all' or q.dependencyMode=='one')
 end
 
-function D.load()
+function D.load(extra)
     local mods, roots, packs, packIds = {}, {}, {}, {}
     local active=getActivatedMods()
     for i=0,active:size()-1 do mods[active:get(i)]=true end
@@ -65,10 +65,14 @@ function D.load()
         local index=read(mod,base..'index.json',true)
         -- B42 lists files only. A single named pack can omit the index.
         local ids=index and index.packs or {string.lower(mod)}
-        for _,id in ipairs(ids) do
+        local required=#ids
+        if extra and extra[mod] then
+            for id in pairs(extra[mod]) do ids[#ids+1]=id end
+        end
+        for i,id in ipairs(ids) do
             if string.match(id,'^[a-z0-9_]+$') then
                 local path=base..id..'/'
-                local pack=read(mod,path..'pack.json',not index)
+                local pack=read(mod,path..'pack.json',not index or i>required)
                 if pack and K.enabled(pack,mods) then
                     assert(pack.id==id, 'Pack folder mismatch')
                     register(packIds,id,true)
@@ -79,7 +83,7 @@ function D.load()
         end
     end
     discover('KnoxQuest','media/data/packs/')
-    for mod in pairs(mods) do discover(mod,'media/data/knoxquest_packs/') end
+    for mod in pairs(mods) do if mod~='KnoxQuest' then discover(mod,'media/data/knoxquest_packs/') end end
     table.sort(packs,function(a,b)
         if a.priority==b.priority then return a.id<b.id end
         return a.priority>b.priority
@@ -137,4 +141,31 @@ function D.load()
         assert(#queue==#ids,'Quest cycle')
     end
     D.quests,D.tables,D.order,D.packs = quests,tables,order,packs
+    D.mods,D.ids,D.extra=mods,packIds,extra or {}
+end
+
+-- Client hints cannot supply paths or pack data. Only an active mod's server files qualify.
+function D.include(hints)
+    if type(hints)~='string' or #hints>4096 then return end
+    local extra,changed={},false
+    for mod,ids in pairs(D.extra) do
+        extra[mod]={}
+        for id in pairs(ids) do extra[mod][id]=true end
+    end
+    local count=0
+    for field in string.gmatch(hints,'[^;]+') do
+        local mod,id=string.match(field,'^([^:]+):([a-z0-9_]+)$')
+        if id and #id<=128 and D.mods[mod] and not D.ids[id] then
+            count=count+1
+            if count>32 then break end
+            local base=mod=='KnoxQuest' and 'media/data/packs/' or 'media/data/knoxquest_packs/'
+            local manifest=read(mod,base..id..'/pack.json',true)
+            if manifest and manifest.id==id and K.enabled(manifest,D.mods) then
+                extra[mod]=extra[mod] or {}
+                extra[mod][id]=true
+                changed=true
+            end
+        end
+    end
+    if changed then D.load(extra) end
 end

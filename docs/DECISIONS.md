@@ -62,10 +62,12 @@ Extend ADR-006 with a gated `UIManager.isModalVisible()Z` exit patch. The vanill
 
 Record press coordinates in a bounded queue and forward the original GLFW mouse callback. Poll held state only for dragging and visual feedback. Keep the four existing patches. Store display preferences in the cache, preserving legacy HUD coordinates. Leave progress, camera memory, pins and history session-local. Timer metadata and emergency items remain previews until authoritative checks exist [UNVERIFIED].
 
-## ADR-009: Server sync and pack discovery [UNVERIFIED]
+## ADR-009: Server sync and pack discovery [OFFLINE-VERIFIED]
 
 The Phase 2 input decision formerly numbered 009 is preserved as 009a. Supersede its session-local progress rule for acknowledged sessions. SP calls the same Lua handler as MP. Bind identity to the command sender, preflight rewards and consumables, reserve claims before side effects, and never retry an uncertain payout automatically. PZ exposes no cross-save transaction for inventory and global ModData. Keep the JAR optional on the server.
 
 The RenderThread owns the book. Exchange immutable values through concurrent queues, apply incoming batches on that thread and publish snapshots atomically. Until a fresh handshake, disable mutations even when the client Lua never loads. See [the audit](API_CONTRACT_ZB_B4223.md#6-phase-3-server-and-transport-audit-offline-verified) [OFFLINE-VERIFIED].
 
-Discover active companion mods without editing the engine. Since the Lua directory API only lists files, publish pack IDs in `index.json` at each packs root or use the mod ID as the single directory name. Load definitions only from installed files. Keep names unique across packs; priority determines ordering. Pack text falls back from the requested language to pack English, engine translations and finally the key.
+Discover active companion mods without editing the engine. Since the Lua directory API only lists files, publish pack IDs in `index.json` at each packs root or use the lowercase mod ID as the single directory name. The client can also report folder names at login. The server checks its active mod list, restricts IDs, reads its own manifest and rechecks requirements before rebuilding the registry. Never accept definitions or file paths from clients. Keep IDs unique across packs; priority determines ordering. Pack text falls back from the requested language to pack English, engine translations and finally the key.
+
+[UNVERIFIED] Verify native SP and MP delivery, character changes, long-running saves and coexistence with other timed action wrappers.
