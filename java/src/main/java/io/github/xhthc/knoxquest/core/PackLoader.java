@@ -10,7 +10,7 @@ import static io.github.xhthc.knoxquest.core.QuestModel.*;
 public final class PackLoader {
     private final Set<String> mods;
     private final Map<String,Path> roots;
-    private final Map<String,Path> directories=new HashMap<>();
+    final Map<String,Path> directories=new HashMap<>();
     final Map<String,Map<String,Object>> documents=new HashMap<>();
     private Map<String,Map<String,Object>> overrides=Map.of();
     private String editing;
@@ -278,12 +278,19 @@ public final class PackLoader {
         var tasks = new ArrayList<TaskSpec>();
         for (var t : objects(m,"tasks")) {
             TaskType type = TaskType.valueOf(text(t,"type"));
+            require(!flag(t,"consume") || type==TaskType.ITEM || type==TaskType.FLUID,"Only ITEM and FLUID can be consumed");
+            if (t.containsKey("window")) require(text(t,"window").matches("([01]?[0-9]|2[0-3])-([01]?[0-9]|2[0-4])"),"Invalid time window");
+            for (String list:List.of("items","targets")) if (t.containsKey(list)) require(!strings(t,list).isEmpty(),"Empty "+list);
             switch (type) {
                 case ITEM -> text(t,"item");
                 case SKILL -> text(t,"perk");
                 case FLUID -> text(t,"fluid");
                 case STAGE -> text(t,"stage");
-                case ANIMAL -> require(Set.of("KILL","BUTCHER","PET","MILK","SHEAR","FEED").contains(text(t,"action")),"Invalid animal action");
+                case ANIMAL -> require(Set.of("KILL","BUTCHER","PET","MILK","SHEAR","FEED").contains(str(t,"action","PET")),"Invalid animal action");
+                case HEAL -> require(Set.of("BANDAGE","DISINFECT","STITCH").contains(str(t,"action","BANDAGE")),"Invalid heal action");
+                case FARM -> require(Set.of("SEED","WATER","PLOW","FERTILIZE","CURE","COMPOST").contains(str(t,"action","SEED")),"Invalid farm action");
+                case SURVIVE -> require(Set.of("days","hours").contains(str(t,"unit","hours")),"Invalid time unit");
+                case DRIVE -> require(str(t,"action","ARRIVE").equals("ARRIVE"),"Invalid drive action");
                 default -> {}
             }
             if (type==TaskType.VISIT || "ARRIVE".equals(t.get("action")) || t.containsKey("x") || t.containsKey("y")) {
@@ -324,7 +331,7 @@ public final class PackLoader {
         String table = str(m,"tableId","");
         require(table.isEmpty() || !entry && tables.contains(table),"Invalid table: "+table);
         if (m.containsKey("fluidAmount")) { text(m,"fluid"); require(number(m,"fluidAmount",0)>0,"Invalid fluid amount"); }
-        if (m.containsKey("fluid")) { text(m,"fluid"); text(m,"item"); }
+        if (m.containsKey("fluid")) { require(type==RewardType.ITEM,"Only ITEM can specify a fluid"); text(m,"fluid"); text(m,"item"); }
         switch (type) {
             case CHOICE, RANDOM, LOOT_CRATE, ALL_TABLE -> require(!entry && tables.contains(table), "Invalid table: " + table);
             case ITEM -> text(m,"item");

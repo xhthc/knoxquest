@@ -75,6 +75,7 @@ tasks.register('coreUnitTests', JavaExec) {
     mainClass.set('io.github.xhthc.knoxquest.CoreUnitTests')
     classpath = sourceSets.test.runtimeClasspath
     systemProperty 'knoxquest.mod.dir', file('../mod/42').absolutePath
+    systemProperty 'knoxquest.tests', file('../tests').absolutePath
 }
 
 tasks.register('testAgentJar', Jar) {

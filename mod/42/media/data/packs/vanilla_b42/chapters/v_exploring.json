@@ -1,0 +1,390 @@
+{
+  "autofocusQuestId": "v_county_log",
+  "bgTint": "#F45E78",
+  "canvasLabels": [
+    {
+      "clickQuestId": "v_county_log",
+      "color": "#F45E78",
+      "id": "heading",
+      "lockPosition": true,
+      "scale": 1.24,
+      "textKey": "heading_exploring",
+      "x": 0,
+      "y": -3.95
+    }
+  ],
+  "defaultShape": "diamond",
+  "defaultSize": 1.0,
+  "groupId": "v_combat",
+  "icon": "Base.Map",
+  "id": "v_exploring",
+  "order": 1,
+  "quests": [
+    {
+      "dependencies": [],
+      "descKey": "q_visit_echo_creek_desc",
+      "icon": "Base.WaterBottle",
+      "id": "v_visit_echo_creek",
+      "nodePreset": "route",
+      "rewards": [
+        {
+          "h": 640,
+          "icon": "Base.Map",
+          "id": "reward_1",
+          "labelKey": "map_echo_creek",
+          "type": "MAP_REVEAL",
+          "w": 640,
+          "x": 3589,
+          "y": 10952
+        }
+      ],
+      "subtitleKey": "q_visit_echo_creek_sub",
+      "tags": [
+        "exploration"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.WaterBottle",
+          "id": "step_1",
+          "labelKey": "q_visit_echo_creek_step_1",
+          "radius": 160,
+          "type": "VISIT",
+          "x": 3589,
+          "y": 10952
+        }
+      ],
+      "titleKey": "q_visit_echo_creek_title",
+      "x": -3.1,
+      "y": 0
+    },
+    {
+      "dependencies": [],
+      "descKey": "q_visit_muldraugh_desc",
+      "icon": "Base.MuldraughMap",
+      "id": "v_visit_muldraugh",
+      "nodePreset": "route",
+      "rewards": [
+        {
+          "h": 1500,
+          "icon": "Base.Map",
+          "id": "reward_1",
+          "labelKey": "map_muldraugh",
+          "type": "MAP_REVEAL",
+          "w": 900,
+          "x": 10754,
+          "y": 9926
+        }
+      ],
+      "subtitleKey": "q_visit_muldraugh_sub",
+      "tags": [
+        "exploration"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.MuldraughMap",
+          "id": "step_1",
+          "labelKey": "q_visit_muldraugh_step_1",
+          "radius": 240,
+          "type": "VISIT",
+          "x": 10754,
+          "y": 9926
+        }
+      ],
+      "titleKey": "q_visit_muldraugh_title",
+      "x": 3.1,
+      "y": 2.5
+    },
+    {
+      "dependencies": [],
+      "descKey": "q_visit_rosewood_desc",
+      "icon": "Base.RosewoodMap",
+      "id": "v_visit_rosewood",
+      "nodePreset": "route",
+      "rewards": [
+        {
+          "h": 1080,
+          "icon": "Base.Map",
+          "id": "reward_1",
+          "labelKey": "map_rosewood",
+          "type": "MAP_REVEAL",
+          "w": 820,
+          "x": 8159,
+          "y": 11661
+        }
+      ],
+      "subtitleKey": "q_visit_rosewood_sub",
+      "tags": [
+        "exploration"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.RosewoodMap",
+          "id": "step_1",
+          "labelKey": "q_visit_rosewood_step_1",
+          "radius": 220,
+          "type": "VISIT",
+          "x": 8159,
+          "y": 11661
+        }
+      ],
+      "titleKey": "q_visit_rosewood_title",
+      "x": 0,
+      "y": 2.5
+    },
+    {
+      "dependencies": [],
+      "descKey": "q_visit_riverside_desc",
+      "icon": "Base.RiversideMap",
+      "id": "v_visit_riverside",
+      "nodePreset": "route",
+      "rewards": [
+        {
+          "h": 760,
+          "icon": "Base.Map",
+          "id": "reward_1",
+          "labelKey": "map_riverside",
+          "type": "MAP_REVEAL",
+          "w": 1020,
+          "x": 6450,
+          "y": 5430
+        }
+      ],
+      "subtitleKey": "q_visit_riverside_sub",
+      "tags": [
+        "exploration"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.RiversideMap",
+          "id": "step_1",
+          "labelKey": "q_visit_riverside_step_1",
+          "radius": 230,
+          "type": "VISIT",
+          "x": 6450,
+          "y": 5430
+        }
+      ],
+      "titleKey": "q_visit_riverside_title",
+      "x": 0,
+      "y": -2.5
+    },
+    {
+      "dependencies": [],
+      "descKey": "q_visit_west_point_desc",
+      "icon": "Base.WestpointMap",
+      "id": "v_visit_west_point",
+      "nodePreset": "route",
+      "rewards": [
+        {
+          "h": 980,
+          "icon": "Base.Map",
+          "id": "reward_1",
+          "labelKey": "map_west_point",
+          "type": "MAP_REVEAL",
+          "w": 1560,
+          "x": 11654,
+          "y": 6864
+        }
+      ],
+      "subtitleKey": "q_visit_west_point_sub",
+      "tags": [
+        "exploration"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.WestpointMap",
+          "id": "step_1",
+          "labelKey": "q_visit_west_point_step_1",
+          "radius": 250,
+          "type": "VISIT",
+          "x": 11654,
+          "y": 6864
+        }
+      ],
+      "titleKey": "q_visit_west_point_title",
+      "x": 3.1,
+      "y": 0
+    },
+    {
+      "dependencies": [],
+      "descKey": "q_visit_brandenburg_desc",
+      "icon": "Base.CompassDirectional",
+      "id": "v_visit_brandenburg",
+      "nodePreset": "route",
+      "rewards": [
+        {
+          "h": 940,
+          "icon": "Base.Map",
+          "id": "reward_1",
+          "labelKey": "map_brandenburg",
+          "type": "MAP_REVEAL",
+          "w": 1040,
+          "x": 2056,
+          "y": 6070
+        }
+      ],
+      "subtitleKey": "q_visit_brandenburg_sub",
+      "tags": [
+        "exploration"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.CompassDirectional",
+          "id": "step_1",
+          "labelKey": "q_visit_brandenburg_step_1",
+          "radius": 230,
+          "type": "VISIT",
+          "x": 2056,
+          "y": 6070
+        }
+      ],
+      "titleKey": "q_visit_brandenburg_title",
+      "x": -3.1,
+      "y": -2.5
+    },
+    {
+      "dependencies": [],
+      "descKey": "q_visit_irvington_desc",
+      "icon": "Base.TirePump",
+      "id": "v_visit_irvington",
+      "nodePreset": "route",
+      "rewards": [
+        {
+          "h": 1060,
+          "icon": "Base.Map",
+          "id": "reward_1",
+          "labelKey": "map_irvington",
+          "type": "MAP_REVEAL",
+          "w": 1160,
+          "x": 2427,
+          "y": 14185
+        }
+      ],
+      "subtitleKey": "q_visit_irvington_sub",
+      "tags": [
+        "exploration"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.TirePump",
+          "id": "step_1",
+          "labelKey": "q_visit_irvington_step_1",
+          "radius": 260,
+          "type": "VISIT",
+          "x": 2427,
+          "y": 14185
+        }
+      ],
+      "titleKey": "q_visit_irvington_title",
+      "x": -3.1,
+      "y": 2.5
+    },
+    {
+      "dependencies": [],
+      "descKey": "q_visit_louisville_desc",
+      "icon": "Base.LouisvilleMap5",
+      "id": "v_visit_louisville",
+      "nodePreset": "route",
+      "rewards": [
+        {
+          "h": 1500,
+          "icon": "Base.Map",
+          "id": "reward_1",
+          "labelKey": "map_louisville",
+          "type": "MAP_REVEAL",
+          "w": 1500,
+          "x": 13077,
+          "y": 2238
+        }
+      ],
+      "subtitleKey": "q_visit_louisville_sub",
+      "tags": [
+        "exploration"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.LouisvilleMap5",
+          "id": "step_1",
+          "labelKey": "q_visit_louisville_step_1",
+          "radius": 420,
+          "type": "VISIT",
+          "x": 13077,
+          "y": 2238
+        }
+      ],
+      "titleKey": "q_visit_louisville_title",
+      "x": 3.1,
+      "y": -2.5
+    },
+    {
+      "dependencies": [
+        "v_visit_echo_creek",
+        "v_visit_muldraugh",
+        "v_visit_rosewood",
+        "v_visit_riverside",
+        "v_visit_west_point",
+        "v_visit_brandenburg",
+        "v_visit_irvington",
+        "v_visit_louisville"
+      ],
+      "descKey": "q_county_log_desc",
+      "hideDependencyLines": true,
+      "icon": "Base.Map",
+      "id": "v_county_log",
+      "nodePreset": "hub",
+      "rewards": [
+        {
+          "id": "reward_1",
+          "labelKey": "title_explorer",
+          "title": "v_explorer",
+          "type": "TITLE"
+        },
+        {
+          "icon": "Base.CompassDirectional",
+          "id": "reward_2",
+          "labelKey": "trait_outdoors",
+          "trait": "base:outdoorsman",
+          "type": "TRAIT"
+        }
+      ],
+      "subtitleKey": "q_county_log_sub",
+      "tags": [
+        "exploration"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.Map",
+          "id": "step_1",
+          "labelKey": "q_county_log_step_1",
+          "type": "CHECKMARK"
+        }
+      ],
+      "tier": "key",
+      "titleKey": "q_county_log_title",
+      "x": 0,
+      "y": 0
+    }
+  ],
+  "titleColor": "#F45E78",
+  "titleKey": "chapter_exploring",
+  "zones": [
+    {
+      "h": 7.02,
+      "id": "west",
+      "labelKey": "zone_west",
+      "tintHex": "#F45E78",
+      "w": 2.24,
+      "x": -4.22,
+      "y": -3.55
+    },
+    {
+      "h": 7.02,
+      "id": "east",
+      "labelKey": "zone_east",
+      "tintHex": "#F45E78",
+      "w": 2.24,
+      "x": 1.98,
+      "y": -3.55
+    }
+  ]
+}

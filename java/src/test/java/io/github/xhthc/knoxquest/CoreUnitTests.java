@@ -26,12 +26,31 @@ public final class CoreUnitTests {
             }
             run();
             editor();
+            vanilla();
             System.out.println("[PASS] CoreUnitTests: " + passed + " assertion groups passed.");
         } finally {
             try (var paths=Files.walk(ROOT)) {
                 for (var p:paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(p);
             }
         }
+    }
+
+    private static void vanilla() throws Exception {
+        var book=new PackLoader(Set.of()).load(MOD);
+        eq(List.of("vanilla_b42"),book.packs().stream().map(Pack::id).toList());
+        eq(6,book.groups().size()); eq(12,book.chapters().size()); eq(97,book.quests().size());
+        var tasks=EnumSet.noneOf(TaskType.class); var rewards=EnumSet.noneOf(RewardType.class);
+        for (var q:book.quests().values()) {
+            for (var task:q.tasks()) { tasks.add(task.type()); for (var bonus:task.bonusRewards()) rewards.add(bonus.type()); }
+            for (var reward:q.rewards()) rewards.add(reward.type());
+        }
+        eq(EnumSet.allOf(TaskType.class),tasks); eq(EnumSet.allOf(RewardType.class),rewards);
+        var data=PackLoader.document(MOD.resolve("media/data/packs/vanilla_b42"));
+        eq(lang(data,"EN").keySet(),lang(data,"RU").keySet());
+        String json=MiniJsonWriter.write(data); eq(true,json.length()<=524288);
+        eq(book.quests().size(),new PackLoader(Set.of()).load(MOD,Map.of("vanilla_b42",MiniJson.parseObject(json))).quests().size());
+        System.out.println("[PASS] PackLoader: 6 groups, 12 chapters, 97 quests, 20 task/11 reward types, "+json.length()+" draft characters");
+        passed++;
     }
 
     private static void run() throws Exception {
@@ -98,6 +117,19 @@ public final class CoreUnitTests {
         PackWriter.save(root,"example_pack",data);
         eq(22,new PackLoader(Set.of()).load(ROOT).quests().size());
         eq(true,Files.exists(root.resolve("example_pack/pack.json.bak"))); passed++;
+        var link=root.resolve("example_pack/lang");
+        Path outside=ROOT.resolve("outside"); Files.move(link,outside);
+        Files.writeString(outside.resolve("EN.json.bak"),"outside sentinel");
+        try {
+            try { Files.createSymbolicLink(link,outside.toAbsolutePath()); }
+            catch (FileSystemException denied) {
+                if (!System.getProperty("os.name").startsWith("Windows")) throw denied;
+                eq(0,new ProcessBuilder("cmd.exe","/c","mklink","/J",link.toString(),outside.toString()).start().waitFor());
+            }
+            try { PackWriter.save(root,"example_pack",data); throw new AssertionError("Redirected directory accepted"); }
+            catch (java.io.IOException expected) { eq("outside sentinel",Files.readString(outside.resolve("EN.json.bak"))); }
+        } finally { Files.deleteIfExists(link); Files.move(outside,link); }
+        passed++;
         var store=new LiveProgressStore(); var book=store.reloadFromDisk(ROOT,Set.of()).book();
         store.receive("snapshot","f:user=Alex;"); store.drain(); eq(false,store.canEdit());
         store.receive("editor_access","true:0"); store.drain(); eq(true,store.canEdit()); eq(false,store.admin());
@@ -108,6 +140,15 @@ public final class CoreUnitTests {
         eq(1.25f,store.getSnapshot().book().quests().get("ex_welcome").size());
         eq(1L,store.packRevision()); store.receive("editor_access","false:1"); store.drain(); eq(false,store.canEdit());
         store.disconnect(); store.drain(); eq(2f,store.getSnapshot().book().quests().get("ex_welcome").size()); passed++;
+        for (String invalid:List.of("consume","action","window","amount")) {
+            var invalidData=copy(data);
+            var task=rows(find(find(invalidData,"chapters","getting_started"),"quests","ex_welcome"),"tasks").getFirst();
+            if (invalid.equals("action")) task.put("type","FARM");
+            task.put(invalid,switch (invalid) {case "consume" -> true; case "amount" -> 0; default -> "BAD";});
+            try { store.validate("example_pack",invalidData); throw new AssertionError("Accepted invalid "+invalid); }
+            catch (IllegalArgumentException expected) { }
+        }
+        passed++;
     }
 
     private static void live() throws Exception {
@@ -383,7 +424,7 @@ public final class CoreUnitTests {
         eq(true,s.book().chapters().stream().flatMap(c -> c.nodes().stream()).anyMatch(Node::link));
         eq(true,s.book().depth()>=3); passed++;
         eq("example_pack", s.book().packs().getFirst().id());
-        eq(true, s.book().ru().containsKey("IGUI_KnoxQuest_Example_Q_Welcome_Title"));
+        eq(true, s.book().ru().containsKey("example_pack:IGUI_KnoxQuest_Example_Q_Welcome_Title"));
         eq(Set.of("ex_welcome","ex_water","ex_first_shelter"),s.book().chain("ex_water"));
         store.search(Filter.ALL,"ex_first_shelter"); eq("ex_first_shelter",store.getSnapshot().results().getFirst());
         store.search(Filter.ALL,"#combat"); eq(List.of("guard"),store.getSnapshot().results());

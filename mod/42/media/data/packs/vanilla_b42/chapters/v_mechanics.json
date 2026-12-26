@@ -1,0 +1,413 @@
+{
+  "autofocusQuestId": "v_test_drive",
+  "bgTint": "#66C9F6",
+  "canvasLabels": [
+    {
+      "clickQuestId": "v_test_drive",
+      "color": "#66C9F6",
+      "id": "heading",
+      "lockPosition": true,
+      "scale": 1.24,
+      "textKey": "heading_mechanics",
+      "x": 0,
+      "y": -3.95
+    },
+    {
+      "clickQuestId": "v_county_log",
+      "color": "#A8C9E6",
+      "id": "link_county_log",
+      "lockPosition": true,
+      "scale": 0.91,
+      "textKey": "link_v_mechanics_county_log",
+      "x": 2.95,
+      "y": -3.45
+    }
+  ],
+  "defaultShape": "gear",
+  "defaultSize": 1.0,
+  "groupId": "v_vehicles",
+  "icon": "Base.Wrench",
+  "id": "v_mechanics",
+  "order": 0,
+  "quest_links": [
+    {
+      "questId": "v_county_log",
+      "x": 2.95,
+      "y": -2.35
+    }
+  ],
+  "quests": [
+    {
+      "dependencies": [],
+      "descKey": "q_test_drive_desc",
+      "icon": "Base.KeyRing",
+      "id": "v_test_drive",
+      "nodePreset": "hub",
+      "rewards": [
+        {
+          "amount": 12,
+          "id": "reward_1",
+          "labelKey": "skill_mechanics",
+          "perk": "Mechanics",
+          "type": "XP"
+        },
+        {
+          "count": 1,
+          "id": "reward_2",
+          "item": "Base.DuctTape",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_test_drive_sub",
+      "tags": [
+        "vehicles"
+      ],
+      "tasks": [
+        {
+          "count": 200,
+          "icon": "Base.KeyRing",
+          "id": "step_1",
+          "labelKey": "q_test_drive_step_1",
+          "type": "DRIVE"
+        }
+      ],
+      "tier": "key",
+      "titleKey": "q_test_drive_title",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "dependencies": [],
+      "descKey": "q_tools_desc",
+      "icon": "Base.Wrench",
+      "id": "v_tools",
+      "rewards": [
+        {
+          "count": 2,
+          "id": "reward_1",
+          "item": "Base.LightBulb",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_tools_sub",
+      "tags": [
+        "vehicles"
+      ],
+      "tasks": [
+        {
+          "consume": false,
+          "id": "step_1",
+          "item": "Base.Wrench",
+          "labelKey": "q_tools_step_1",
+          "type": "ITEM"
+        },
+        {
+          "consume": false,
+          "id": "step_2",
+          "item": "Base.Screwdriver",
+          "items": [
+            "Base.Screwdriver_Old"
+          ],
+          "labelKey": "q_tools_step_2",
+          "type": "ITEM"
+        }
+      ],
+      "titleKey": "q_tools_title",
+      "x": -2.95,
+      "y": 0
+    },
+    {
+      "dependencies": [
+        "v_tools"
+      ],
+      "descKey": "q_wheel_kit_desc",
+      "icon": "Base.Jack",
+      "id": "v_wheel_kit",
+      "rewards": [
+        {
+          "amount": 20,
+          "id": "reward_1",
+          "labelKey": "skill_mechanics",
+          "perk": "Mechanics",
+          "type": "XP"
+        }
+      ],
+      "subtitleKey": "q_wheel_kit_sub",
+      "tags": [
+        "vehicles"
+      ],
+      "tasks": [
+        {
+          "consume": false,
+          "id": "step_1",
+          "item": "Base.Jack",
+          "labelKey": "q_wheel_kit_step_1",
+          "type": "ITEM"
+        },
+        {
+          "consume": false,
+          "id": "step_2",
+          "item": "Base.LugWrench",
+          "labelKey": "q_wheel_kit_step_2",
+          "type": "ITEM"
+        },
+        {
+          "bonusRewards": [
+            {
+              "amount": 15,
+              "id": "bonus_3_1",
+              "labelKey": "skill_mechanics",
+              "perk": "Mechanics",
+              "type": "XP"
+            }
+          ],
+          "consume": false,
+          "id": "step_3",
+          "item": "Base.TirePump",
+          "labelKey": "q_wheel_kit_step_3",
+          "optional": true,
+          "type": "ITEM"
+        }
+      ],
+      "titleKey": "q_wheel_kit_title",
+      "x": -2.95,
+      "y": -2.35
+    },
+    {
+      "dependencies": [
+        "v_tools"
+      ],
+      "descKey": "q_garage_desc",
+      "icon": "Base.BookMechanic1",
+      "id": "v_garage",
+      "nodePreset": "goal",
+      "rewards": [
+        {
+          "icon": "Base.Wrench",
+          "id": "reward_1",
+          "labelKey": "table_tools_crate",
+          "tableId": "tools_crate",
+          "type": "LOOT_CRATE"
+        },
+        {
+          "id": "reward_2",
+          "labelKey": "title_mechanic",
+          "title": "v_mechanic",
+          "type": "TITLE"
+        }
+      ],
+      "subtitleKey": "q_garage_sub",
+      "tags": [
+        "vehicles"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.BookMechanic1",
+          "id": "step_1",
+          "labelKey": "q_garage_step_1",
+          "level": 2,
+          "perk": "Mechanics",
+          "type": "SKILL"
+        }
+      ],
+      "tier": "milestone",
+      "titleKey": "q_garage_title",
+      "x": -2.95,
+      "y": 2.35
+    },
+    {
+      "dependencies": [],
+      "descKey": "q_fuel_can_desc",
+      "icon": "Base.PetrolCan",
+      "id": "v_fuel_can",
+      "rewards": [
+        {
+          "amount": 12,
+          "id": "reward_1",
+          "labelKey": "skill_mechanics",
+          "perk": "Mechanics",
+          "type": "XP"
+        }
+      ],
+      "subtitleKey": "q_fuel_can_sub",
+      "tags": [
+        "vehicles"
+      ],
+      "tasks": [
+        {
+          "consume": false,
+          "id": "step_1",
+          "item": "Base.PetrolCan",
+          "labelKey": "q_fuel_can_step_1",
+          "type": "ITEM"
+        },
+        {
+          "amount": 3,
+          "consume": false,
+          "fluid": "Petrol",
+          "icon": "Base.PetrolCan",
+          "id": "step_2",
+          "labelKey": "q_fuel_can_step_2",
+          "type": "FLUID"
+        },
+        {
+          "bonusRewards": [
+            {
+              "count": 1,
+              "id": "bonus_3_1",
+              "item": "Base.DuctTape",
+              "type": "ITEM"
+            }
+          ],
+          "consume": false,
+          "id": "step_3",
+          "item": "Base.RubberHose",
+          "labelKey": "q_fuel_can_step_3",
+          "optional": true,
+          "type": "ITEM"
+        }
+      ],
+      "titleKey": "q_fuel_can_title",
+      "x": 0,
+      "y": -2.35
+    },
+    {
+      "dependencies": [
+        "v_test_drive"
+      ],
+      "descKey": "q_road_trip_desc",
+      "icon": "Base.CompassDirectional",
+      "id": "v_road_trip",
+      "nodePreset": "goal",
+      "rewards": [
+        {
+          "count": 2,
+          "id": "reward_1",
+          "item": "Base.GranolaBar",
+          "type": "ITEM"
+        },
+        {
+          "id": "reward_2",
+          "labelKey": "title_driver",
+          "title": "v_driver",
+          "type": "TITLE"
+        }
+      ],
+      "subtitleKey": "q_road_trip_sub",
+      "tags": [
+        "vehicles"
+      ],
+      "tasks": [
+        {
+          "count": 2000,
+          "icon": "Base.CompassDirectional",
+          "id": "step_1",
+          "labelKey": "q_road_trip_step_1",
+          "type": "DRIVE"
+        }
+      ],
+      "tier": "milestone",
+      "titleKey": "q_road_trip_title",
+      "x": 2.95,
+      "y": 0
+    },
+    {
+      "dependencies": [
+        "v_test_drive"
+      ],
+      "descKey": "q_spare_wheel_desc",
+      "icon": "Base.NormalTire1",
+      "id": "v_spare_wheel",
+      "nodePreset": "side",
+      "optional": true,
+      "rewards": [
+        {
+          "amount": 20,
+          "id": "reward_1",
+          "labelKey": "skill_mechanics",
+          "perk": "Mechanics",
+          "type": "XP"
+        }
+      ],
+      "subtitleKey": "q_spare_wheel_sub",
+      "tags": [
+        "vehicles"
+      ],
+      "tasks": [
+        {
+          "consume": false,
+          "id": "step_1",
+          "item": "Base.NormalTire1",
+          "items": [
+            "Base.NormalTire2",
+            "Base.NormalTire3"
+          ],
+          "labelKey": "q_spare_wheel_step_1",
+          "type": "ITEM"
+        }
+      ],
+      "titleKey": "q_spare_wheel_title",
+      "x": 0,
+      "y": 2.35
+    },
+    {
+      "dependencies": [
+        "v_road_trip"
+      ],
+      "descKey": "q_weekly_drive_desc",
+      "icon": "Base.Map",
+      "id": "v_weekly_drive",
+      "nodePreset": "side",
+      "optional": true,
+      "repeatable": true,
+      "rewards": [
+        {
+          "icon": "Base.DuctTape",
+          "id": "reward_1",
+          "labelKey": "table_v_restock",
+          "tableId": "v_restock",
+          "type": "CHOICE"
+        }
+      ],
+      "schedule": "weekly",
+      "subtitleKey": "q_weekly_drive_sub",
+      "tags": [
+        "vehicles"
+      ],
+      "tasks": [
+        {
+          "count": 5000,
+          "icon": "Base.Map",
+          "id": "step_1",
+          "labelKey": "q_weekly_drive_step_1",
+          "type": "DRIVE"
+        }
+      ],
+      "titleKey": "q_weekly_drive_title",
+      "x": 2.95,
+      "y": 2.35
+    }
+  ],
+  "titleColor": "#66C9F6",
+  "titleKey": "chapter_mechanics",
+  "zones": [
+    {
+      "h": 6.72,
+      "id": "garage",
+      "labelKey": "zone_garage",
+      "tintHex": "#66C9F6",
+      "w": 2.24,
+      "x": -4.07,
+      "y": -3.4
+    },
+    {
+      "h": 4.37,
+      "id": "highway",
+      "labelKey": "zone_highway",
+      "tintHex": "#66C9F6",
+      "w": 2.24,
+      "x": 1.83,
+      "y": -1.05
+    }
+  ]
+}

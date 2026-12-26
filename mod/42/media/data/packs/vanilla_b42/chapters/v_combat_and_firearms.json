@@ -1,0 +1,374 @@
+{
+  "autofocusQuestId": "v_choose_watch",
+  "bgTint": "#F45E78",
+  "canvasLabels": [
+    {
+      "clickQuestId": "v_choose_watch",
+      "color": "#F45E78",
+      "id": "heading",
+      "lockPosition": true,
+      "scale": 1.24,
+      "textKey": "heading_combat_and_firearms",
+      "x": 0,
+      "y": -2.95
+    },
+    {
+      "clickQuestId": "v_medicine",
+      "color": "#A8C9E6",
+      "id": "link_medicine",
+      "lockPosition": true,
+      "scale": 0.91,
+      "textKey": "link_v_combat_and_firearms_medicine",
+      "x": -4.5,
+      "y": 0.2
+    }
+  ],
+  "defaultShape": "pentagon",
+  "defaultSize": 1.0,
+  "groupId": "v_combat",
+  "icon": "Base.BaseballBat",
+  "id": "v_combat_and_firearms",
+  "order": 0,
+  "quest_links": [
+    {
+      "questId": "v_medicine",
+      "x": -4.5,
+      "y": 1.3
+    }
+  ],
+  "quests": [
+    {
+      "dependencies": [],
+      "descKey": "q_choose_watch_desc",
+      "hideExcludedDependents": false,
+      "icon": "Base.BaseballBat",
+      "id": "v_choose_watch",
+      "maxCompletableDependents": 1,
+      "nodePreset": "hub",
+      "rewards": [
+        {
+          "count": 1,
+          "id": "reward_1",
+          "item": "Base.Bandage",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_choose_watch_sub",
+      "tags": [
+        "combat"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.BaseballBat",
+          "id": "step_1",
+          "labelKey": "q_choose_watch_step_1",
+          "type": "CHECKMARK"
+        }
+      ],
+      "tier": "key",
+      "titleKey": "q_choose_watch_title",
+      "x": -1.5,
+      "y": -1.15
+    },
+    {
+      "dependencies": [
+        "v_choose_watch"
+      ],
+      "descKey": "q_close_watch_desc",
+      "icon": "Base.Crowbar",
+      "id": "v_close_watch",
+      "nodePreset": "route",
+      "rewards": [
+        {
+          "amount": 25,
+          "id": "reward_1",
+          "labelKey": "skill_blunt",
+          "perk": "Blunt",
+          "type": "XP"
+        },
+        {
+          "id": "reward_2",
+          "labelKey": "title_lookout",
+          "title": "v_lookout",
+          "type": "TITLE"
+        }
+      ],
+      "subtitleKey": "q_close_watch_sub",
+      "tags": [
+        "combat"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.Crowbar",
+          "id": "step_1",
+          "labelKey": "q_close_watch_step_1",
+          "type": "CHECKMARK"
+        }
+      ],
+      "titleKey": "q_close_watch_title",
+      "x": -1.5,
+      "y": 1.3
+    },
+    {
+      "dependencies": [
+        "v_choose_watch"
+      ],
+      "descKey": "q_range_watch_desc",
+      "icon": "Base.Pistol",
+      "id": "v_range_watch",
+      "nodePreset": "route",
+      "rewards": [
+        {
+          "amount": 25,
+          "id": "reward_1",
+          "labelKey": "skill_aiming",
+          "perk": "Aiming",
+          "type": "XP"
+        },
+        {
+          "id": "reward_2",
+          "labelKey": "title_spotter",
+          "title": "v_spotter",
+          "type": "TITLE"
+        }
+      ],
+      "subtitleKey": "q_range_watch_sub",
+      "tags": [
+        "combat"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.Pistol",
+          "id": "step_1",
+          "labelKey": "q_range_watch_step_1",
+          "type": "CHECKMARK"
+        }
+      ],
+      "titleKey": "q_range_watch_title",
+      "x": 1.5,
+      "y": -1.15
+    },
+    {
+      "dependencies": [
+        "v_close_watch",
+        "v_range_watch"
+      ],
+      "dependencyMode": "one",
+      "descKey": "q_patrol_desc",
+      "icon": "Base.Shoes_ArmyBoots",
+      "id": "v_patrol",
+      "nodePreset": "goal",
+      "rewards": [
+        {
+          "amount": 15,
+          "id": "reward_1",
+          "labelKey": "skill_nimble",
+          "perk": "Nimble",
+          "type": "XP"
+        },
+        {
+          "count": 1,
+          "id": "reward_2",
+          "item": "Base.Bandage",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_patrol_sub",
+      "tags": [
+        "combat"
+      ],
+      "tasks": [
+        {
+          "count": 3,
+          "icon": "Base.Shoes_ArmyBoots",
+          "id": "step_1",
+          "labelKey": "q_patrol_step_1",
+          "type": "KILL"
+        }
+      ],
+      "tier": "milestone",
+      "titleKey": "q_patrol_title",
+      "x": 1.5,
+      "y": 1.3
+    },
+    {
+      "dependencies": [
+        "v_patrol"
+      ],
+      "descKey": "q_long_patrol_desc",
+      "icon": "Base.BaseballBat",
+      "id": "v_long_patrol",
+      "nodePreset": "goal",
+      "rewards": [
+        {
+          "id": "reward_1",
+          "labelKey": "title_guard",
+          "title": "v_guard",
+          "type": "TITLE"
+        },
+        {
+          "amount": 25,
+          "id": "reward_2",
+          "labelKey": "skill_nimble",
+          "perk": "Nimble",
+          "type": "XP"
+        }
+      ],
+      "subtitleKey": "q_long_patrol_sub",
+      "tags": [
+        "combat"
+      ],
+      "tasks": [
+        {
+          "count": 20,
+          "icon": "Base.BaseballBat",
+          "id": "step_1",
+          "labelKey": "q_long_patrol_step_1",
+          "type": "KILL"
+        }
+      ],
+      "tier": "milestone",
+      "titleKey": "q_long_patrol_title",
+      "x": 4.5,
+      "y": 1.3
+    },
+    {
+      "dependencies": [
+        "v_patrol"
+      ],
+      "descKey": "q_crawler_desc",
+      "icon": "Base.HandTorch",
+      "id": "v_crawler",
+      "nodePreset": "side",
+      "optional": true,
+      "rewards": [
+        {
+          "amount": 12,
+          "id": "reward_1",
+          "labelKey": "skill_lightfoot",
+          "perk": "Lightfoot",
+          "type": "XP"
+        }
+      ],
+      "subtitleKey": "q_crawler_sub",
+      "tags": [
+        "combat"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.HandTorch",
+          "id": "step_1",
+          "labelKey": "q_crawler_step_1",
+          "target": "CRAWLER",
+          "type": "KILL"
+        }
+      ],
+      "titleKey": "q_crawler_title",
+      "x": 1.5,
+      "y": 3.7
+    },
+    {
+      "dependencies": [],
+      "descKey": "q_magazine_desc",
+      "icon": "Base.9mmClip",
+      "id": "v_magazine",
+      "nodePreset": "side",
+      "optional": true,
+      "rewards": [
+        {
+          "amount": 15,
+          "id": "reward_1",
+          "labelKey": "skill_reloading",
+          "perk": "Reloading",
+          "type": "XP"
+        }
+      ],
+      "subtitleKey": "q_magazine_sub",
+      "tags": [
+        "combat"
+      ],
+      "tasks": [
+        {
+          "consume": false,
+          "id": "step_1",
+          "item": "Base.Pistol",
+          "labelKey": "q_magazine_step_1",
+          "type": "ITEM"
+        },
+        {
+          "consume": false,
+          "id": "step_2",
+          "item": "Base.9mmClip",
+          "labelKey": "q_magazine_step_2",
+          "type": "ITEM"
+        }
+      ],
+      "titleKey": "q_magazine_title",
+      "x": -4.5,
+      "y": -1.15
+    },
+    {
+      "dependencies": [],
+      "descKey": "q_range_desc",
+      "icon": "Base.BookAiming1",
+      "id": "v_range",
+      "nodePreset": "side",
+      "optional": true,
+      "rewards": [
+        {
+          "id": "reward_1",
+          "labelKey": "title_marksman",
+          "title": "v_marksman",
+          "type": "TITLE"
+        }
+      ],
+      "subtitleKey": "q_range_sub",
+      "tags": [
+        "combat"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.BookAiming1",
+          "id": "step_1",
+          "labelKey": "q_range_step_1",
+          "level": 2,
+          "perk": "Aiming",
+          "type": "SKILL"
+        },
+        {
+          "icon": "Base.BookAiming1",
+          "id": "step_2",
+          "labelKey": "q_range_step_2",
+          "level": 2,
+          "perk": "Reloading",
+          "type": "SKILL"
+        }
+      ],
+      "titleKey": "q_range_title",
+      "x": 4.5,
+      "y": -1.15
+    }
+  ],
+  "titleColor": "#F45E78",
+  "titleKey": "chapter_combat_and_firearms",
+  "zones": [
+    {
+      "h": 2.02,
+      "id": "gun_kit",
+      "labelKey": "zone_gun_kit",
+      "tintHex": "#F45E78",
+      "w": 2.24,
+      "x": -5.62,
+      "y": -2.2
+    },
+    {
+      "h": 2.02,
+      "id": "training",
+      "labelKey": "zone_training",
+      "tintHex": "#F45E78",
+      "w": 2.24,
+      "x": 3.38,
+      "y": -2.2
+    }
+  ]
+}

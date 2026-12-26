@@ -1,0 +1,31 @@
+{
+  "entries": [
+    {
+      "count": 1,
+      "item": "Base.GranolaBar",
+      "type": "ITEM",
+      "weight": 4
+    },
+    {
+      "count": 2,
+      "item": "Base.Bandaid",
+      "type": "ITEM",
+      "weight": 3
+    },
+    {
+      "count": 1,
+      "item": "Base.Pencil",
+      "type": "ITEM",
+      "weight": 1
+    },
+    {
+      "count": 1,
+      "item": "Base.Matches",
+      "type": "ITEM",
+      "weight": 2
+    }
+  ],
+  "id": "starter_crate",
+  "rolls": 2,
+  "titleKey": "table_starter_crate"
+}

@@ -505,8 +505,8 @@ def main() -> int:
             translations[locale] = values
         except (ValueError, OSError) as exc:
             errors.append(f'[I18N] {locale}: {exc}')
-    if not (packs / 'example_pack').is_dir():
-        errors.append('[PACK] Missing packs/example_pack')
+    if not (packs / 'vanilla_b42').is_dir():
+        errors.append('[PACK] Missing packs/vanilla_b42')
     for folder in sorted(p for p in packs.glob('*') if p.is_dir()):
         pack_keys.update(validate_pack(folder, errors, registry, translations))
     if args.pack_dir:

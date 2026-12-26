@@ -1,0 +1,25 @@
+{
+  "entries": [
+    {
+      "count": 2,
+      "item": "Base.Battery",
+      "type": "ITEM",
+      "weight": 1
+    },
+    {
+      "count": 1,
+      "item": "Base.DuctTape",
+      "type": "ITEM",
+      "weight": 1
+    },
+    {
+      "count": 1,
+      "item": "Base.Thread",
+      "type": "ITEM",
+      "weight": 1
+    }
+  ],
+  "id": "v_restock",
+  "rolls": 1,
+  "titleKey": "table_v_restock"
+}

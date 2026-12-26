@@ -1,0 +1,387 @@
+{
+  "autofocusQuestId": "v_saw_log",
+  "bgTint": "#FFA449",
+  "canvasLabels": [
+    {
+      "clickQuestId": "v_saw_log",
+      "color": "#FFA449",
+      "id": "heading",
+      "lockPosition": true,
+      "scale": 1.24,
+      "textKey": "heading_carpentry",
+      "x": 0,
+      "y": -3.95
+    },
+    {
+      "clickQuestId": "v_board_up",
+      "color": "#A8C9E6",
+      "id": "link_board_up",
+      "lockPosition": true,
+      "scale": 0.91,
+      "textKey": "link_v_carpentry_board_up",
+      "x": -2.85,
+      "y": 1.25
+    }
+  ],
+  "defaultShape": "square",
+  "defaultSize": 1.0,
+  "groupId": "v_crafting",
+  "icon": "Base.GardenSaw",
+  "id": "v_carpentry",
+  "order": 0,
+  "quest_links": [
+    {
+      "questId": "v_board_up",
+      "x": -2.85,
+      "y": 2.35
+    }
+  ],
+  "quests": [
+    {
+      "dependencies": [],
+      "descKey": "q_saw_log_desc",
+      "icon": "Base.GardenSaw",
+      "id": "v_saw_log",
+      "nodePreset": "hub",
+      "rewards": [
+        {
+          "icon": "Base.Hammer",
+          "id": "reward_1",
+          "labelKey": "table_tools_crate",
+          "tableId": "tools_crate",
+          "type": "LOOT_CRATE"
+        },
+        {
+          "count": 4,
+          "id": "reward_2",
+          "item": "Base.Nails",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_saw_log_sub",
+      "tags": [
+        "carpentry"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.GardenSaw",
+          "id": "step_1",
+          "labelKey": "q_saw_log_step_1",
+          "target": "SawLogs",
+          "type": "CRAFT"
+        }
+      ],
+      "tier": "key",
+      "titleKey": "q_saw_log_title",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "dependencies": [],
+      "descKey": "q_handsaw_desc",
+      "icon": "Base.Saw",
+      "id": "v_handsaw",
+      "rewards": [
+        {
+          "count": 4,
+          "id": "reward_1",
+          "item": "Base.Nails",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_handsaw_sub",
+      "tags": [
+        "carpentry"
+      ],
+      "tasks": [
+        {
+          "consume": false,
+          "id": "step_1",
+          "item": "Base.GardenSaw",
+          "items": [
+            "Base.Saw"
+          ],
+          "labelKey": "q_handsaw_step_1",
+          "type": "ITEM"
+        },
+        {
+          "bonusRewards": [
+            {
+              "count": 6,
+              "id": "bonus_2_1",
+              "item": "Base.Nails",
+              "type": "ITEM"
+            }
+          ],
+          "consume": false,
+          "id": "step_2",
+          "item": "Base.Hammer",
+          "labelKey": "q_handsaw_step_2",
+          "optional": true,
+          "type": "ITEM"
+        }
+      ],
+      "titleKey": "q_handsaw_title",
+      "x": -2.85,
+      "y": 0
+    },
+    {
+      "dependencies": [
+        "v_handsaw"
+      ],
+      "descKey": "q_carpenter_book_desc",
+      "icon": "Base.BookCarpentry1",
+      "id": "v_carpenter_book",
+      "nodePreset": "side",
+      "optional": true,
+      "rewards": [
+        {
+          "amount": 12,
+          "id": "reward_1",
+          "labelKey": "skill_woodwork",
+          "perk": "Woodwork",
+          "type": "XP"
+        }
+      ],
+      "subtitleKey": "q_carpenter_book_sub",
+      "tags": [
+        "carpentry"
+      ],
+      "tasks": [
+        {
+          "id": "step_1",
+          "item": "Base.BookCarpentry1",
+          "labelKey": "q_carpenter_book_step_1",
+          "type": "READ"
+        }
+      ],
+      "titleKey": "q_carpenter_book_title",
+      "x": -2.85,
+      "y": -2.35
+    },
+    {
+      "dependencies": [
+        "v_saw_log"
+      ],
+      "descKey": "q_framing_desc",
+      "icon": "Base.Plank",
+      "id": "v_framing",
+      "rewards": [
+        {
+          "amount": 25,
+          "id": "reward_1",
+          "labelKey": "skill_woodwork",
+          "perk": "Woodwork",
+          "type": "XP"
+        },
+        {
+          "count": 6,
+          "id": "reward_2",
+          "item": "Base.Nails",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_framing_sub",
+      "tags": [
+        "carpentry"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.Plank",
+          "id": "step_1",
+          "labelKey": "q_framing_step_1",
+          "target": "WoodenWallFrame",
+          "type": "BUILD"
+        }
+      ],
+      "titleKey": "q_framing_title",
+      "x": 2.85,
+      "y": 0
+    },
+    {
+      "dependencies": [
+        "v_framing"
+      ],
+      "descKey": "q_wall_desc",
+      "icon": "Base.Hammer",
+      "id": "v_wall",
+      "nodePreset": "goal",
+      "rewards": [
+        {
+          "id": "reward_1",
+          "labelKey": "title_framer",
+          "title": "v_framer",
+          "type": "TITLE"
+        },
+        {
+          "amount": 40,
+          "id": "reward_2",
+          "labelKey": "skill_woodwork",
+          "perk": "Woodwork",
+          "type": "XP"
+        }
+      ],
+      "subtitleKey": "q_wall_sub",
+      "tags": [
+        "carpentry"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.Hammer",
+          "id": "step_1",
+          "labelKey": "q_wall_step_1",
+          "targets": [
+            "WoodenWallLvl1",
+            "WoodenWallLvl2",
+            "WoodenWallLvl3"
+          ],
+          "type": "BUILD"
+        }
+      ],
+      "tier": "milestone",
+      "titleKey": "q_wall_title",
+      "x": 2.85,
+      "y": -2.35
+    },
+    {
+      "dependencies": [
+        "v_saw_log"
+      ],
+      "descKey": "q_crate_desc",
+      "icon": "Base.Nails",
+      "id": "v_crate",
+      "nodePreset": "goal",
+      "rewards": [
+        {
+          "count": 10,
+          "id": "reward_1",
+          "item": "Base.Nails",
+          "type": "ITEM"
+        },
+        {
+          "id": "reward_2",
+          "labelKey": "recipe_makewoodenboxtrap",
+          "recipe": "MakeWoodenBoxTrap",
+          "type": "RECIPE"
+        }
+      ],
+      "subtitleKey": "q_crate_sub",
+      "tags": [
+        "carpentry"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.Nails",
+          "id": "step_1",
+          "labelKey": "q_crate_step_1",
+          "targets": [
+            "Wood_Crate_Lvl1",
+            "Wood_Crate_Lvl2"
+          ],
+          "type": "BUILD"
+        }
+      ],
+      "tier": "milestone",
+      "titleKey": "q_crate_title",
+      "x": 0,
+      "y": 2.35
+    },
+    {
+      "dependencies": [
+        "v_crate"
+      ],
+      "descKey": "q_crate_trap_desc",
+      "icon": "Base.TrapCrate",
+      "id": "v_crate_trap",
+      "nodePreset": "side",
+      "optional": true,
+      "rewards": [
+        {
+          "amount": 20,
+          "id": "reward_1",
+          "labelKey": "skill_trapping",
+          "perk": "Trapping",
+          "type": "XP"
+        }
+      ],
+      "subtitleKey": "q_crate_trap_sub",
+      "tags": [
+        "carpentry"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.TrapCrate",
+          "id": "step_1",
+          "labelKey": "q_crate_trap_step_1",
+          "target": "MakeWoodenBoxTrap",
+          "type": "CRAFT"
+        }
+      ],
+      "titleKey": "q_crate_trap_title",
+      "x": 2.85,
+      "y": 2.35
+    },
+    {
+      "dependencies": [
+        "v_saw_log"
+      ],
+      "descKey": "q_fence_desc",
+      "icon": "Base.Log",
+      "id": "v_fence",
+      "nodePreset": "side",
+      "optional": true,
+      "rewards": [
+        {
+          "amount": 24,
+          "id": "reward_1",
+          "labelKey": "skill_woodwork",
+          "perk": "Woodwork",
+          "type": "XP"
+        }
+      ],
+      "subtitleKey": "q_fence_sub",
+      "tags": [
+        "carpentry"
+      ],
+      "tasks": [
+        {
+          "count": 2,
+          "icon": "Base.Log",
+          "id": "step_1",
+          "labelKey": "q_fence_step_1",
+          "targets": [
+            "WoodFenceLvl1",
+            "WoodFenceLvl2",
+            "WoodFenceLvl3"
+          ],
+          "type": "BUILD"
+        }
+      ],
+      "titleKey": "q_fence_title",
+      "x": 0,
+      "y": -2.35
+    }
+  ],
+  "titleColor": "#FFA449",
+  "titleKey": "chapter_carpentry",
+  "zones": [
+    {
+      "h": 4.37,
+      "id": "bench",
+      "labelKey": "zone_bench",
+      "tintHex": "#FFA449",
+      "w": 2.24,
+      "x": -3.97,
+      "y": -3.4
+    },
+    {
+      "h": 4.37,
+      "id": "structural",
+      "labelKey": "zone_structural",
+      "tintHex": "#FFA449",
+      "w": 2.24,
+      "x": 1.73,
+      "y": -3.4
+    }
+  ]
+}

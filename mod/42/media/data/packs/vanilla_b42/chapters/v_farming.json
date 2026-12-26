@@ -1,0 +1,366 @@
+{
+  "autofocusQuestId": "v_furrow",
+  "bgTint": "#B3DB50",
+  "canvasLabels": [
+    {
+      "clickQuestId": "v_furrow",
+      "color": "#B3DB50",
+      "id": "heading",
+      "lockPosition": true,
+      "scale": 1.24,
+      "textKey": "heading_farming",
+      "x": 0,
+      "y": -3.95
+    },
+    {
+      "clickQuestId": "v_rain_catcher",
+      "color": "#A8C9E6",
+      "id": "link_rain_catcher",
+      "lockPosition": true,
+      "scale": 0.91,
+      "textKey": "link_v_farming_rain_catcher",
+      "x": 0,
+      "y": 1.25
+    }
+  ],
+  "defaultShape": "rsquare",
+  "defaultSize": 1.0,
+  "groupId": "v_land",
+  "icon": "Base.WateredCan",
+  "id": "v_farming",
+  "order": 0,
+  "quest_links": [
+    {
+      "questId": "v_rain_catcher",
+      "x": 0,
+      "y": 2.35
+    }
+  ],
+  "quests": [
+    {
+      "dependencies": [],
+      "descKey": "q_furrow_desc",
+      "icon": "Base.HandShovel",
+      "id": "v_furrow",
+      "nodePreset": "hub",
+      "rewards": [
+        {
+          "icon": "Base.CabbageBagSeed2",
+          "id": "reward_1",
+          "labelKey": "table_v_seeds",
+          "tableId": "v_seeds",
+          "type": "CHOICE"
+        }
+      ],
+      "subtitleKey": "q_furrow_sub",
+      "tags": [
+        "farming"
+      ],
+      "tasks": [
+        {
+          "action": "PLOW",
+          "icon": "Base.HandShovel",
+          "id": "step_1",
+          "labelKey": "q_furrow_step_1",
+          "type": "FARM"
+        }
+      ],
+      "tier": "key",
+      "titleKey": "q_furrow_title",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "dependencies": [
+        "v_furrow"
+      ],
+      "descKey": "q_sow_desc",
+      "icon": "Base.CarrotBagSeed2",
+      "id": "v_sow",
+      "rewards": [
+        {
+          "amount": 10,
+          "id": "reward_1",
+          "labelKey": "skill_farming",
+          "perk": "Farming",
+          "type": "XP"
+        }
+      ],
+      "subtitleKey": "q_sow_sub",
+      "tags": [
+        "farming"
+      ],
+      "tasks": [
+        {
+          "action": "SEED",
+          "icon": "Base.CarrotBagSeed2",
+          "id": "step_1",
+          "labelKey": "q_sow_step_1",
+          "type": "FARM"
+        }
+      ],
+      "titleKey": "q_sow_title",
+      "x": 2.8,
+      "y": 0
+    },
+    {
+      "dependencies": [
+        "v_sow"
+      ],
+      "descKey": "q_water_plants_desc",
+      "icon": "Base.WateredCan",
+      "id": "v_water_plants",
+      "nodePreset": "side",
+      "optional": true,
+      "rewards": [
+        {
+          "amount": 12,
+          "id": "reward_1",
+          "labelKey": "skill_farming",
+          "perk": "Farming",
+          "type": "XP"
+        }
+      ],
+      "subtitleKey": "q_water_plants_sub",
+      "tags": [
+        "farming"
+      ],
+      "tasks": [
+        {
+          "action": "WATER",
+          "icon": "Base.WateredCan",
+          "id": "step_1",
+          "labelKey": "q_water_plants_step_1",
+          "type": "FARM"
+        }
+      ],
+      "titleKey": "q_water_plants_title",
+      "x": 2.8,
+      "y": -2.35
+    },
+    {
+      "dependencies": [
+        "v_sow"
+      ],
+      "descKey": "q_harvest_desc",
+      "icon": "Base.Cabbage",
+      "id": "v_harvest",
+      "nodePreset": "goal",
+      "rewards": [
+        {
+          "amount": 35,
+          "id": "reward_1",
+          "labelKey": "skill_farming",
+          "perk": "Farming",
+          "type": "XP"
+        },
+        {
+          "id": "reward_2",
+          "labelKey": "title_grower",
+          "title": "v_grower",
+          "type": "TITLE"
+        }
+      ],
+      "subtitleKey": "q_harvest_sub",
+      "tags": [
+        "farming"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.Cabbage",
+          "id": "step_1",
+          "labelKey": "q_harvest_step_1",
+          "type": "HARVEST"
+        }
+      ],
+      "tier": "milestone",
+      "titleKey": "q_harvest_title",
+      "x": 2.8,
+      "y": 2.35
+    },
+    {
+      "dependencies": [
+        "v_furrow"
+      ],
+      "descKey": "q_composter_desc",
+      "icon": "Base.Plank",
+      "id": "v_composter",
+      "nodePreset": "side",
+      "optional": true,
+      "rewards": [
+        {
+          "count": 1,
+          "id": "reward_1",
+          "item": "Base.EmptySandbag",
+          "type": "ITEM"
+        },
+        {
+          "amount": 15,
+          "id": "reward_2",
+          "labelKey": "skill_woodwork",
+          "perk": "Woodwork",
+          "type": "XP"
+        }
+      ],
+      "subtitleKey": "q_composter_sub",
+      "tags": [
+        "farming"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.Plank",
+          "id": "step_1",
+          "labelKey": "q_composter_step_1",
+          "targets": [
+            "Composter",
+            "ComposterShoddy"
+          ],
+          "type": "BUILD"
+        }
+      ],
+      "titleKey": "q_composter_title",
+      "x": -3.15,
+      "y": -2.35
+    },
+    {
+      "dependencies": [],
+      "descKey": "q_scraps_desc",
+      "icon": "Base.CompostBag",
+      "id": "v_scraps",
+      "rewards": [
+        {
+          "amount": 15,
+          "id": "reward_1",
+          "labelKey": "skill_farming",
+          "perk": "Farming",
+          "type": "XP"
+        }
+      ],
+      "subtitleKey": "q_scraps_sub",
+      "tags": [
+        "farming"
+      ],
+      "tasks": [
+        {
+          "action": "COMPOST",
+          "count": 3,
+          "icon": "Base.CompostBag",
+          "id": "step_1",
+          "labelKey": "q_scraps_step_1",
+          "type": "FARM"
+        }
+      ],
+      "titleKey": "q_scraps_title",
+      "x": -4.1,
+      "y": 0
+    },
+    {
+      "dependencies": [
+        "v_furrow"
+      ],
+      "descKey": "q_plant_food_desc",
+      "icon": "Base.Fertilizer",
+      "id": "v_plant_food",
+      "nodePreset": "side",
+      "optional": true,
+      "rewards": [
+        {
+          "amount": 18,
+          "id": "reward_1",
+          "labelKey": "skill_farming",
+          "perk": "Farming",
+          "type": "XP"
+        }
+      ],
+      "subtitleKey": "q_plant_food_sub",
+      "tags": [
+        "farming"
+      ],
+      "tasks": [
+        {
+          "action": "FERTILIZE",
+          "icon": "Base.Fertilizer",
+          "id": "step_1",
+          "labelKey": "q_plant_food_step_1",
+          "type": "FARM"
+        }
+      ],
+      "titleKey": "q_plant_food_title",
+      "x": -3.15,
+      "y": 2.35
+    },
+    {
+      "dependencies": [],
+      "descKey": "q_tool_shed_desc",
+      "icon": "Base.GardenHoe",
+      "id": "v_tool_shed",
+      "rewards": [
+        {
+          "count": 1,
+          "id": "reward_1",
+          "item": "Base.CarrotBagSeed2",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_tool_shed_sub",
+      "tags": [
+        "farming"
+      ],
+      "tasks": [
+        {
+          "consume": false,
+          "id": "step_1",
+          "item": "Base.HandShovel",
+          "items": [
+            "Base.GardenHoe",
+            "Base.Shovel",
+            "Base.Shovel2"
+          ],
+          "labelKey": "q_tool_shed_step_1",
+          "type": "ITEM"
+        },
+        {
+          "bonusRewards": [
+            {
+              "count": 1,
+              "id": "bonus_2_1",
+              "item": "Base.TomatoBagSeed2",
+              "type": "ITEM"
+            }
+          ],
+          "consume": false,
+          "id": "step_2",
+          "item": "Base.WateredCan",
+          "labelKey": "q_tool_shed_step_2",
+          "optional": true,
+          "type": "ITEM"
+        }
+      ],
+      "titleKey": "q_tool_shed_title",
+      "x": 0,
+      "y": -2.35
+    }
+  ],
+  "titleColor": "#B3DB50",
+  "titleKey": "chapter_farming",
+  "zones": [
+    {
+      "h": 6.72,
+      "id": "soil",
+      "labelKey": "zone_soil",
+      "tintHex": "#B3DB50",
+      "w": 3.19,
+      "x": -5.22,
+      "y": -3.4
+    },
+    {
+      "h": 6.72,
+      "id": "crop",
+      "labelKey": "zone_crop",
+      "tintHex": "#B3DB50",
+      "w": 2.24,
+      "x": 1.68,
+      "y": -3.4
+    }
+  ]
+}

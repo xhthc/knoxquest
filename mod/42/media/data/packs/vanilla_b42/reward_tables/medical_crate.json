@@ -1,0 +1,31 @@
+{
+  "entries": [
+    {
+      "count": 2,
+      "item": "Base.Bandage",
+      "type": "ITEM",
+      "weight": 4
+    },
+    {
+      "count": 1,
+      "item": "Base.AlcoholWipes",
+      "type": "ITEM",
+      "weight": 3
+    },
+    {
+      "count": 1,
+      "item": "Base.Tweezers",
+      "type": "ITEM",
+      "weight": 1
+    },
+    {
+      "count": 4,
+      "item": "Base.Bandaid",
+      "type": "ITEM",
+      "weight": 2
+    }
+  ],
+  "id": "medical_crate",
+  "rolls": 2,
+  "titleKey": "table_medical_crate"
+}

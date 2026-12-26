@@ -1,0 +1,25 @@
+{
+  "items": [
+    {
+      "cooldownSeconds": 86400,
+      "count": 1,
+      "id": "dressing",
+      "item": "Base.Bandage",
+      "labelKey": "emergency_bandage"
+    },
+    {
+      "cooldownSeconds": 86400,
+      "count": 1,
+      "id": "snack",
+      "item": "Base.GranolaBar",
+      "labelKey": "emergency_food"
+    },
+    {
+      "cooldownSeconds": 604800,
+      "count": 1,
+      "id": "light",
+      "item": "Base.Matches",
+      "labelKey": "emergency_matches"
+    }
+  ]
+}

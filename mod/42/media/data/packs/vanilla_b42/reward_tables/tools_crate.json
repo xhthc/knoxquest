@@ -1,0 +1,37 @@
+{
+  "entries": [
+    {
+      "count": 10,
+      "item": "Base.Nails",
+      "type": "ITEM",
+      "weight": 4
+    },
+    {
+      "count": 1,
+      "item": "Base.DuctTape",
+      "type": "ITEM",
+      "weight": 2
+    },
+    {
+      "count": 1,
+      "item": "Base.Screwdriver",
+      "type": "ITEM",
+      "weight": 2
+    },
+    {
+      "count": 1,
+      "item": "Base.GardenSaw",
+      "type": "ITEM",
+      "weight": 1
+    },
+    {
+      "count": 1,
+      "item": "Base.Hammer",
+      "type": "ITEM",
+      "weight": 1
+    }
+  ],
+  "id": "tools_crate",
+  "rolls": 2,
+  "titleKey": "table_tools_crate"
+}

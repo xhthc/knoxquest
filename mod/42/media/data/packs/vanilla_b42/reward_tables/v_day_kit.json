@@ -1,0 +1,25 @@
+{
+  "entries": [
+    {
+      "count": 1,
+      "item": "Base.TinOpener",
+      "type": "ITEM",
+      "weight": 1
+    },
+    {
+      "count": 1,
+      "item": "Base.HandTorch",
+      "type": "ITEM",
+      "weight": 1
+    },
+    {
+      "count": 1,
+      "item": "Base.Hammer",
+      "type": "ITEM",
+      "weight": 1
+    }
+  ],
+  "id": "v_day_kit",
+  "rolls": 1,
+  "titleKey": "table_v_day_kit"
+}

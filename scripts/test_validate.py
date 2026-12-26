@@ -11,7 +11,7 @@ class ValidationTests(unittest.TestCase):
     def test_phase46_pack_contract(self):
         with tempfile.TemporaryDirectory() as tmp:
             pack = Path(tmp) / 'example_pack'
-            shutil.copytree(v.ROOT / 'mod/42/media/data/packs/example_pack', pack)
+            shutil.copytree(v.ROOT / 'tests/packs/example_pack', pack)
             path = pack / 'chapters/getting_started.json'
             ch = json.loads(path.read_text(encoding='utf-8'))
             manifest_path = pack / 'pack.json'
@@ -92,7 +92,7 @@ class ValidationTests(unittest.TestCase):
     def test_contract(self):
         with tempfile.TemporaryDirectory() as tmp:
             pack = Path(tmp) / 'example_pack'
-            shutil.copytree(v.ROOT / 'mod/42/media/data/packs/example_pack', pack)
+            shutil.copytree(v.ROOT / 'tests/packs/example_pack', pack)
             chapter = pack / 'chapters/getting_started.json'
             data = json.loads(chapter.read_text(encoding='utf-8'))
             for change in [dict(requiresMods='bad'), dict(zones=[dict(id='z', x=0, y=0, w=-1, h=2, labelKey='k', tintHex='#AAAAAA')]),
@@ -107,10 +107,10 @@ class ValidationTests(unittest.TestCase):
     def test_extensions(self):
         with tempfile.TemporaryDirectory() as tmp:
             pack = Path(tmp) / 'example_pack'
-            shutil.copytree(v.ROOT / 'mod/42/media/data/packs/example_pack', pack)
+            shutil.copytree(v.ROOT / 'tests/packs/example_pack', pack)
             path = pack / 'chapters/getting_started.json'
             for key, bad in [('schedule','hourly'), ('cooldownSeconds',-1), ('zone','missing'), ('bonus','missing'), ('emergency',0)]:
-                ch = json.loads((v.ROOT / 'mod/42/media/data/packs/example_pack/chapters/getting_started.json').read_text(encoding='utf-8'))
+                ch = json.loads((v.ROOT / 'tests/packs/example_pack/chapters/getting_started.json').read_text(encoding='utf-8'))
                 if key == 'zone':
                     ch['zones'][0]['unlockQuestId'] = bad
                 elif key == 'bonus':
@@ -127,17 +127,19 @@ class ValidationTests(unittest.TestCase):
     def test_description_links(self):
         with tempfile.TemporaryDirectory() as tmp:
             pack = Path(tmp) / 'example_pack'
-            shutil.copytree(v.ROOT / 'mod/42/media/data/packs/example_pack', pack)
+            shutil.copytree(v.ROOT / 'tests/packs/example_pack', pack)
             errors = []
-            v.validate_pack(pack, errors, translations={'EN':{'IGUI_KnoxQuest_Example_Q_Welcome_Desc':'[[quest:missing|Go]]'}})
+            path = pack / 'lang/EN.json'
+            path.write_text(json.dumps({'IGUI_KnoxQuest_Example_Q_Welcome_Desc':'[[quest:missing|Go]]'}), encoding='utf-8')
+            v.validate_pack(pack, errors)
             self.assertTrue(errors)
 
     def test_pack_locale_and_reward_fields(self):
         with tempfile.TemporaryDirectory() as tmp:
             pack = Path(tmp) / 'example_pack'
-            shutil.copytree(v.ROOT / 'mod/42/media/data/packs/example_pack', pack)
+            shutil.copytree(v.ROOT / 'tests/packs/example_pack', pack)
             lang = pack / 'lang/EN.json'
-            lang.parent.mkdir()
+            lang.parent.mkdir(exist_ok=True)
             key = 'IGUI_KnoxQuest_Example_Q_Welcome_Desc'
             lang.write_text(json.dumps({key: 'Local text'}), encoding='utf-8')
             errors = []

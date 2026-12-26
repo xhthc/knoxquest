@@ -1,0 +1,392 @@
+{
+  "autofocusQuestId": "v_snips",
+  "bgTint": "#FFA449",
+  "canvasLabels": [
+    {
+      "clickQuestId": "v_snips",
+      "color": "#FFA449",
+      "id": "heading",
+      "lockPosition": true,
+      "scale": 1.24,
+      "textKey": "heading_metal_and_tailoring",
+      "x": 0,
+      "y": -3.95
+    },
+    {
+      "clickQuestId": "v_sling_bag",
+      "color": "#A8C9E6",
+      "id": "link_sling_bag",
+      "lockPosition": true,
+      "scale": 0.91,
+      "textKey": "link_v_metal_and_tailoring_sling_bag",
+      "x": 0,
+      "y": -3.4
+    }
+  ],
+  "defaultShape": "rsquare",
+  "defaultSize": 1.0,
+  "groupId": "v_crafting",
+  "icon": "Base.WeldingMask",
+  "id": "v_metal_and_tailoring",
+  "order": 1,
+  "quest_links": [
+    {
+      "questId": "v_sling_bag",
+      "x": 0,
+      "y": -2.3
+    }
+  ],
+  "quests": [
+    {
+      "dependencies": [],
+      "descKey": "q_snips_desc",
+      "icon": "Base.SheetMetalSnips",
+      "id": "v_snips",
+      "nodePreset": "hub",
+      "rewards": [
+        {
+          "icon": "Base.Thread",
+          "id": "reward_1",
+          "labelKey": "table_v_restock",
+          "tableId": "v_restock",
+          "type": "CHOICE"
+        }
+      ],
+      "subtitleKey": "q_snips_sub",
+      "tags": [
+        "crafting"
+      ],
+      "tasks": [
+        {
+          "consume": false,
+          "id": "step_1",
+          "item": "Base.Scissors",
+          "items": [
+            "Base.SheetMetalSnips"
+          ],
+          "labelKey": "q_snips_step_1",
+          "type": "ITEM"
+        },
+        {
+          "bonusRewards": [
+            {
+              "count": 1,
+              "id": "bonus_2_1",
+              "item": "Base.DuctTape",
+              "type": "ITEM"
+            }
+          ],
+          "consume": false,
+          "id": "step_2",
+          "item": "Base.Gloves_LeatherGloves",
+          "items": [
+            "Base.Gloves_LeatherGlovesBlack",
+            "Base.Gloves_LeatherGlovesBrown"
+          ],
+          "labelKey": "q_snips_step_2",
+          "optional": true,
+          "type": "ITEM"
+        }
+      ],
+      "tier": "key",
+      "titleKey": "q_snips_title",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "dependencies": [
+        "v_snips"
+      ],
+      "descKey": "q_steel_cuts_desc",
+      "icon": "Base.SmallSheetMetal",
+      "id": "v_steel_cuts",
+      "rewards": [
+        {
+          "id": "reward_1",
+          "labelKey": "recipe_makemetalsheet",
+          "recipe": "MakeMetalSheet",
+          "type": "RECIPE"
+        },
+        {
+          "amount": 15,
+          "id": "reward_2",
+          "labelKey": "skill_metalwelding",
+          "perk": "MetalWelding",
+          "type": "XP"
+        }
+      ],
+      "subtitleKey": "q_steel_cuts_sub",
+      "tags": [
+        "crafting"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.SmallSheetMetal",
+          "id": "step_1",
+          "labelKey": "q_steel_cuts_step_1",
+          "target": "CutSmallMetalSheet",
+          "type": "CRAFT"
+        }
+      ],
+      "titleKey": "q_steel_cuts_title",
+      "x": -2.95,
+      "y": 0
+    },
+    {
+      "dependencies": [],
+      "descKey": "q_welding_kit_desc",
+      "icon": "Base.WeldingMask",
+      "id": "v_welding_kit",
+      "rewards": [
+        {
+          "amount": 20,
+          "id": "reward_1",
+          "labelKey": "skill_metalwelding",
+          "perk": "MetalWelding",
+          "type": "XP"
+        }
+      ],
+      "subtitleKey": "q_welding_kit_sub",
+      "tags": [
+        "crafting"
+      ],
+      "tasks": [
+        {
+          "consume": false,
+          "id": "step_1",
+          "item": "Base.WeldingMask",
+          "labelKey": "q_welding_kit_step_1",
+          "type": "ITEM"
+        },
+        {
+          "consume": false,
+          "id": "step_2",
+          "item": "Base.BlowTorch",
+          "labelKey": "q_welding_kit_step_2",
+          "type": "ITEM"
+        }
+      ],
+      "titleKey": "q_welding_kit_title",
+      "x": -2.95,
+      "y": 2.3
+    },
+    {
+      "dependencies": [
+        "v_welding_kit"
+      ],
+      "descKey": "q_torch_refill_desc",
+      "icon": "Base.PropaneTank",
+      "id": "v_torch_refill",
+      "nodePreset": "side",
+      "optional": true,
+      "rewards": [
+        {
+          "amount": 20,
+          "id": "reward_1",
+          "labelKey": "skill_metalwelding",
+          "perk": "MetalWelding",
+          "type": "XP"
+        }
+      ],
+      "subtitleKey": "q_torch_refill_sub",
+      "tags": [
+        "crafting"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.PropaneTank",
+          "id": "step_1",
+          "labelKey": "q_torch_refill_step_1",
+          "target": "RefillBlowTorch",
+          "type": "CRAFT"
+        }
+      ],
+      "titleKey": "q_torch_refill_title",
+      "x": 0,
+      "y": 2.3
+    },
+    {
+      "dependencies": [
+        "v_steel_cuts"
+      ],
+      "descKey": "q_seam_desc",
+      "icon": "Base.SheetMetal",
+      "id": "v_seam",
+      "nodePreset": "goal",
+      "rewards": [
+        {
+          "id": "reward_1",
+          "labelKey": "title_welder",
+          "title": "v_welder",
+          "type": "TITLE"
+        },
+        {
+          "amount": 50,
+          "id": "reward_2",
+          "labelKey": "skill_metalwelding",
+          "perk": "MetalWelding",
+          "type": "XP"
+        }
+      ],
+      "subtitleKey": "q_seam_sub",
+      "tags": [
+        "crafting"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.SheetMetal",
+          "id": "step_1",
+          "labelKey": "q_seam_step_1",
+          "target": "MakeMetalSheet",
+          "type": "CRAFT"
+        }
+      ],
+      "tier": "milestone",
+      "titleKey": "q_seam_title",
+      "x": -3.85,
+      "y": -2.3
+    },
+    {
+      "dependencies": [
+        "v_snips"
+      ],
+      "descKey": "q_needle_desc",
+      "icon": "Base.Needle",
+      "id": "v_needle",
+      "rewards": [
+        {
+          "count": 2,
+          "id": "reward_1",
+          "item": "Base.RippedSheets",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_needle_sub",
+      "tags": [
+        "crafting"
+      ],
+      "tasks": [
+        {
+          "consume": false,
+          "id": "step_1",
+          "item": "Base.Needle",
+          "items": [
+            "Base.Needle_Bone",
+            "Base.Needle_Brass",
+            "Base.Needle_Forged"
+          ],
+          "labelKey": "q_needle_step_1",
+          "type": "ITEM"
+        },
+        {
+          "consume": false,
+          "id": "step_2",
+          "item": "Base.Thread",
+          "labelKey": "q_needle_step_2",
+          "type": "ITEM"
+        }
+      ],
+      "titleKey": "q_needle_title",
+      "x": 2.95,
+      "y": 0
+    },
+    {
+      "dependencies": [
+        "v_needle"
+      ],
+      "descKey": "q_bandana_desc",
+      "icon": "Base.Hat_RagBandana",
+      "id": "v_bandana",
+      "nodePreset": "goal",
+      "rewards": [
+        {
+          "amount": 25,
+          "id": "reward_1",
+          "labelKey": "skill_tailoring",
+          "perk": "Tailoring",
+          "type": "XP"
+        },
+        {
+          "count": 2,
+          "id": "reward_2",
+          "item": "Base.DenimStrips",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_bandana_sub",
+      "tags": [
+        "crafting"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.Hat_RagBandana",
+          "id": "step_1",
+          "labelKey": "q_bandana_step_1",
+          "target": "SewRagBandana",
+          "type": "CRAFT"
+        }
+      ],
+      "tier": "milestone",
+      "titleKey": "q_bandana_title",
+      "x": 3.85,
+      "y": -2.3
+    },
+    {
+      "dependencies": [
+        "v_needle"
+      ],
+      "descKey": "q_last_thread_desc",
+      "icon": "Base.Thread",
+      "id": "v_last_thread",
+      "nodePreset": "side",
+      "optional": true,
+      "rewards": [
+        {
+          "amount": 15,
+          "id": "reward_1",
+          "labelKey": "skill_tailoring",
+          "perk": "Tailoring",
+          "type": "XP"
+        }
+      ],
+      "subtitleKey": "q_last_thread_sub",
+      "tags": [
+        "crafting"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.Thread",
+          "id": "step_1",
+          "labelKey": "q_last_thread_step_1",
+          "target": "PickThread",
+          "type": "CRAFT"
+        }
+      ],
+      "titleKey": "q_last_thread_title",
+      "x": 2.95,
+      "y": 2.3
+    }
+  ],
+  "titleColor": "#FFA449",
+  "titleKey": "chapter_metal_and_tailoring",
+  "zones": [
+    {
+      "h": 6.62,
+      "id": "metal",
+      "labelKey": "zone_metal",
+      "tintHex": "#FFA449",
+      "w": 3.14,
+      "x": -4.97,
+      "y": -3.35
+    },
+    {
+      "h": 6.62,
+      "id": "cloth",
+      "labelKey": "zone_cloth",
+      "tintHex": "#FFA449",
+      "w": 3.14,
+      "x": 1.83,
+      "y": -3.35
+    }
+  ]
+}

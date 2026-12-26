@@ -1,0 +1,392 @@
+{
+  "autofocusQuestId": "v_medicine",
+  "bgTint": "#F2C653",
+  "canvasLabels": [
+    {
+      "clickQuestId": "v_medicine",
+      "color": "#F2C653",
+      "id": "heading",
+      "lockPosition": true,
+      "scale": 1.24,
+      "textKey": "heading_first_aid",
+      "x": 0,
+      "y": -3.95
+    },
+    {
+      "clickQuestId": "v_first_drink",
+      "color": "#A8C9E6",
+      "id": "link_first_drink",
+      "lockPosition": true,
+      "scale": 0.91,
+      "textKey": "link_v_first_aid_first_drink",
+      "x": 2.9,
+      "y": -3.4
+    }
+  ],
+  "defaultShape": "heart",
+  "defaultSize": 1.0,
+  "groupId": "v_first_hours",
+  "icon": "Base.FirstAidKit",
+  "id": "v_first_aid",
+  "order": 1,
+  "quest_links": [
+    {
+      "questId": "v_first_drink",
+      "x": 2.9,
+      "y": -2.3
+    }
+  ],
+  "quests": [
+    {
+      "dependencies": [],
+      "descKey": "q_medicine_desc",
+      "icon": "Base.Bandage",
+      "id": "v_medicine",
+      "nodePreset": "hub",
+      "rewards": [
+        {
+          "icon": "Base.FirstAidKit",
+          "id": "reward_1",
+          "labelKey": "table_medical_crate",
+          "tableId": "medical_crate",
+          "type": "LOOT_CRATE"
+        }
+      ],
+      "subtitleKey": "q_medicine_sub",
+      "tags": [
+        "medical"
+      ],
+      "tasks": [
+        {
+          "consume": false,
+          "id": "step_1",
+          "item": "Base.Bandage",
+          "items": [
+            "Base.AlcoholBandage",
+            "Base.RippedSheets"
+          ],
+          "labelKey": "q_medicine_step_1",
+          "type": "ITEM"
+        },
+        {
+          "bonusRewards": [
+            {
+              "count": 1,
+              "id": "bonus_2_1",
+              "item": "Base.AlcoholWipes",
+              "type": "ITEM"
+            }
+          ],
+          "consume": false,
+          "id": "step_2",
+          "item": "Base.Tweezers",
+          "labelKey": "q_medicine_step_2",
+          "optional": true,
+          "type": "ITEM"
+        }
+      ],
+      "tier": "key",
+      "titleKey": "q_medicine_title",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "dependencies": [
+        "v_medicine"
+      ],
+      "descKey": "q_soap_desc",
+      "icon": "Base.Soap2",
+      "id": "v_soap",
+      "rewards": [
+        {
+          "count": 2,
+          "id": "reward_1",
+          "item": "Base.RippedSheets",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_soap_sub",
+      "tags": [
+        "medical"
+      ],
+      "tasks": [
+        {
+          "consume": false,
+          "id": "step_1",
+          "item": "Base.Soap2",
+          "labelKey": "q_soap_step_1",
+          "type": "ITEM"
+        }
+      ],
+      "titleKey": "q_soap_title",
+      "x": -2.9,
+      "y": 0
+    },
+    {
+      "dependencies": [
+        "v_soap"
+      ],
+      "descKey": "q_towel_desc",
+      "icon": "Base.BathTowel",
+      "id": "v_towel",
+      "nodePreset": "side",
+      "optional": true,
+      "rewards": [
+        {
+          "count": 1,
+          "id": "reward_1",
+          "item": "Base.Soap2",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_towel_sub",
+      "tags": [
+        "medical"
+      ],
+      "tasks": [
+        {
+          "consume": false,
+          "id": "step_1",
+          "item": "Base.BathTowel",
+          "labelKey": "q_towel_step_1",
+          "type": "ITEM"
+        }
+      ],
+      "titleKey": "q_towel_title",
+      "x": -3.85,
+      "y": -2.35
+    },
+    {
+      "dependencies": [
+        "v_soap"
+      ],
+      "descKey": "q_laundry_desc",
+      "icon": "Base.BandageDirty",
+      "id": "v_laundry",
+      "nodePreset": "side",
+      "optional": true,
+      "rewards": [
+        {
+          "amount": 12,
+          "id": "reward_1",
+          "labelKey": "skill_doctor",
+          "perk": "Doctor",
+          "type": "XP"
+        }
+      ],
+      "subtitleKey": "q_laundry_sub",
+      "tags": [
+        "medical"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.BandageDirty",
+          "id": "step_1",
+          "labelKey": "q_laundry_step_1",
+          "target": "CleanBandage",
+          "type": "CRAFT"
+        }
+      ],
+      "titleKey": "q_laundry_title",
+      "x": -3.85,
+      "y": 2.35
+    },
+    {
+      "dependencies": [
+        "v_medicine"
+      ],
+      "descKey": "q_wipes_desc",
+      "icon": "Base.AlcoholWipes",
+      "id": "v_wipes",
+      "rewards": [
+        {
+          "count": 2,
+          "id": "reward_1",
+          "item": "Base.Bandaid",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_wipes_sub",
+      "tags": [
+        "medical"
+      ],
+      "tasks": [
+        {
+          "consume": false,
+          "id": "step_1",
+          "item": "Base.AlcoholWipes",
+          "items": [
+            "Base.Disinfectant"
+          ],
+          "labelKey": "q_wipes_step_1",
+          "type": "ITEM"
+        }
+      ],
+      "titleKey": "q_wipes_title",
+      "x": 2.9,
+      "y": 0
+    },
+    {
+      "dependencies": [
+        "v_wipes"
+      ],
+      "descKey": "q_dress_wound_desc",
+      "icon": "Base.AlcoholBandage",
+      "id": "v_dress_wound",
+      "nodePreset": "side",
+      "optional": true,
+      "rewards": [
+        {
+          "amount": 20,
+          "id": "reward_1",
+          "labelKey": "skill_doctor",
+          "perk": "Doctor",
+          "type": "XP"
+        },
+        {
+          "count": 1,
+          "id": "reward_2",
+          "item": "Base.Bandage",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_dress_wound_sub",
+      "tags": [
+        "medical"
+      ],
+      "tasks": [
+        {
+          "action": "BANDAGE",
+          "icon": "Base.AlcoholBandage",
+          "id": "step_1",
+          "labelKey": "q_dress_wound_step_1",
+          "type": "HEAL"
+        }
+      ],
+      "titleKey": "q_dress_wound_title",
+      "x": 3.65,
+      "y": 2.35
+    },
+    {
+      "dependencies": [
+        "v_medicine"
+      ],
+      "descKey": "q_spares_desc",
+      "icon": "Base.Bandage",
+      "id": "v_spares",
+      "nodePreset": "side",
+      "optional": true,
+      "rewards": [
+        {
+          "count": 1,
+          "id": "reward_1",
+          "item": "Base.AlcoholBandage",
+          "type": "ITEM"
+        },
+        {
+          "amount": 10,
+          "id": "reward_2",
+          "labelKey": "skill_doctor",
+          "perk": "Doctor",
+          "type": "XP"
+        }
+      ],
+      "subtitleKey": "q_spares_sub",
+      "tags": [
+        "medical"
+      ],
+      "tasks": [
+        {
+          "consume": true,
+          "count": 2,
+          "id": "step_1",
+          "item": "Base.Bandage",
+          "labelKey": "q_spares_step_1",
+          "type": "ITEM"
+        }
+      ],
+      "titleKey": "q_spares_title",
+      "x": 0,
+      "y": 2.3
+    },
+    {
+      "dependencies": [
+        "v_medicine"
+      ],
+      "descKey": "q_aid_kit_desc",
+      "icon": "Base.FirstAidKit",
+      "id": "v_aid_kit",
+      "nodePreset": "goal",
+      "rewards": [
+        {
+          "count": 2,
+          "id": "reward_1",
+          "item": "Base.AlcoholBandage",
+          "type": "ITEM"
+        },
+        {
+          "id": "reward_2",
+          "labelKey": "title_medic",
+          "title": "v_medic",
+          "type": "TITLE"
+        }
+      ],
+      "subtitleKey": "q_aid_kit_sub",
+      "tags": [
+        "medical"
+      ],
+      "tasks": [
+        {
+          "consume": false,
+          "id": "step_1",
+          "item": "Base.FirstAidKit",
+          "labelKey": "q_aid_kit_step_1",
+          "type": "ITEM"
+        },
+        {
+          "bonusRewards": [
+            {
+              "amount": 20,
+              "id": "bonus_2_1",
+              "labelKey": "skill_doctor",
+              "perk": "Doctor",
+              "type": "XP"
+            }
+          ],
+          "consume": false,
+          "id": "step_2",
+          "item": "Base.SutureNeedle",
+          "labelKey": "q_aid_kit_step_2",
+          "optional": true,
+          "type": "ITEM"
+        }
+      ],
+      "tier": "milestone",
+      "titleKey": "q_aid_kit_title",
+      "x": 0,
+      "y": -2.3
+    }
+  ],
+  "titleColor": "#F2C653",
+  "titleKey": "chapter_first_aid",
+  "zones": [
+    {
+      "h": 6.72,
+      "id": "washroom",
+      "labelKey": "zone_washroom",
+      "tintHex": "#F2C653",
+      "w": 3.19,
+      "x": -4.97,
+      "y": -3.4
+    },
+    {
+      "h": 4.37,
+      "id": "treatment",
+      "labelKey": "zone_treatment",
+      "tintHex": "#F2C653",
+      "w": 2.99,
+      "x": 1.78,
+      "y": -1.05
+    }
+  ]
+}

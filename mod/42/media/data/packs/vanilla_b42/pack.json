@@ -1,0 +1,27 @@
+{
+  "author": "KnoxQuest",
+  "id": "vanilla_b42",
+  "nameKey": "pack_name",
+  "nodePresets": {
+    "goal": {
+      "shape": "octagon",
+      "size": 1.28
+    },
+    "hub": {
+      "iconScale": 0.68,
+      "shape": "hexagon",
+      "size": 2.0
+    },
+    "route": {
+      "shape": "diamond",
+      "size": 1.18
+    },
+    "side": {
+      "shape": "circle",
+      "size": 1.0
+    }
+  },
+  "priority": 0,
+  "requiresMods": [],
+  "version": "1.0.0"
+}

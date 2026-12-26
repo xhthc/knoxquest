@@ -1,0 +1,52 @@
+{
+  "groups": [
+    {
+      "accentHex": "#F2C653",
+      "icon": "Base.Journal",
+      "id": "v_first_hours",
+      "order": 0,
+      "titleColor": "#F2C653",
+      "titleKey": "group_first_hours"
+    },
+    {
+      "accentHex": "#41D39C",
+      "icon": "Base.Generator",
+      "id": "v_shelter",
+      "order": 1,
+      "titleColor": "#41D39C",
+      "titleKey": "group_shelter"
+    },
+    {
+      "accentHex": "#FFA449",
+      "icon": "Base.Hammer",
+      "id": "v_crafting",
+      "order": 2,
+      "titleColor": "#FFA449",
+      "titleKey": "group_crafting"
+    },
+    {
+      "accentHex": "#B3DB50",
+      "icon": "Base.HandShovel",
+      "id": "v_land",
+      "order": 3,
+      "titleColor": "#B3DB50",
+      "titleKey": "group_land"
+    },
+    {
+      "accentHex": "#66C9F6",
+      "icon": "Base.Wrench",
+      "id": "v_vehicles",
+      "order": 4,
+      "titleColor": "#66C9F6",
+      "titleKey": "group_vehicles"
+    },
+    {
+      "accentHex": "#F45E78",
+      "icon": "Base.BaseballBat",
+      "id": "v_combat",
+      "order": 5,
+      "titleColor": "#F45E78",
+      "titleKey": "group_combat"
+    }
+  ]
+}

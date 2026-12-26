@@ -1,0 +1,365 @@
+{
+  "autofocusQuestId": "v_first_page",
+  "bgTint": "#F2C653",
+  "canvasLabels": [
+    {
+      "clickQuestId": "v_first_page",
+      "color": "#F2C653",
+      "id": "heading",
+      "lockPosition": true,
+      "scale": 1.24,
+      "textKey": "heading_day_one",
+      "x": 0,
+      "y": -3.95
+    },
+    {
+      "clickQuestId": "v_medicine",
+      "color": "#A8C9E6",
+      "id": "link_medicine",
+      "lockPosition": true,
+      "scale": 0.91,
+      "textKey": "link_v_day_one_medicine",
+      "x": 2.85,
+      "y": 1.25
+    }
+  ],
+  "defaultShape": "rsquare",
+  "defaultSize": 1.0,
+  "groupId": "v_first_hours",
+  "icon": "Base.Journal",
+  "id": "v_day_one",
+  "order": 0,
+  "quest_links": [
+    {
+      "questId": "v_medicine",
+      "x": 2.85,
+      "y": 2.35
+    }
+  ],
+  "quests": [
+    {
+      "dependencies": [],
+      "descKey": "q_first_page_desc",
+      "icon": "Base.Journal",
+      "id": "v_first_page",
+      "nodePreset": "hub",
+      "rewards": [
+        {
+          "icon": "Base.Bag_Schoolbag",
+          "id": "reward_1",
+          "labelKey": "table_starter_crate",
+          "tableId": "starter_crate",
+          "type": "LOOT_CRATE"
+        },
+        {
+          "count": 1,
+          "id": "reward_2",
+          "item": "Base.Pencil",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_first_page_sub",
+      "tags": [
+        "supplies"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.Journal",
+          "id": "step_1",
+          "labelKey": "q_first_page_step_1",
+          "type": "CHECKMARK"
+        }
+      ],
+      "tier": "key",
+      "titleKey": "q_first_page_title",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "dependencies": [
+        "v_first_page"
+      ],
+      "descKey": "q_first_drink_desc",
+      "icon": "Base.WaterBottle",
+      "id": "v_first_drink",
+      "rewards": [
+        {
+          "count": 1,
+          "id": "reward_1",
+          "item": "Base.GranolaBar",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_first_drink_sub",
+      "tags": [
+        "supplies"
+      ],
+      "tasks": [
+        {
+          "amount": 1,
+          "consume": false,
+          "fluid": "Water",
+          "icon": "Base.WaterBottle",
+          "id": "step_1",
+          "labelKey": "q_first_drink_step_1",
+          "type": "FLUID"
+        }
+      ],
+      "titleKey": "q_first_drink_title",
+      "x": -2.85,
+      "y": 0
+    },
+    {
+      "dependencies": [
+        "v_first_drink"
+      ],
+      "descKey": "q_first_bite_desc",
+      "icon": "Base.GranolaBar",
+      "id": "v_first_bite",
+      "rewards": [
+        {
+          "count": 1,
+          "id": "reward_1",
+          "item": "Base.CannedSardines",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_first_bite_sub",
+      "tags": [
+        "supplies"
+      ],
+      "tasks": [
+        {
+          "id": "step_1",
+          "item": "Base.GranolaBar",
+          "items": [
+            "Base.Crisps",
+            "Base.Crisps2",
+            "Base.Crisps3",
+            "Base.Crisps4"
+          ],
+          "labelKey": "q_first_bite_step_1",
+          "type": "EAT"
+        }
+      ],
+      "titleKey": "q_first_bite_title",
+      "x": -2.85,
+      "y": -2.35
+    },
+    {
+      "dependencies": [
+        "v_first_drink"
+      ],
+      "descKey": "q_can_opener_desc",
+      "icon": "Base.TinOpener",
+      "id": "v_can_opener",
+      "nodePreset": "side",
+      "optional": true,
+      "rewards": [
+        {
+          "count": 1,
+          "id": "reward_1",
+          "item": "Base.TinnedBeans",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_can_opener_sub",
+      "tags": [
+        "supplies"
+      ],
+      "tasks": [
+        {
+          "consume": false,
+          "id": "step_1",
+          "item": "Base.TinOpener",
+          "labelKey": "q_can_opener_step_1",
+          "type": "ITEM"
+        }
+      ],
+      "titleKey": "q_can_opener_title",
+      "x": -2.85,
+      "y": 2.35
+    },
+    {
+      "dependencies": [
+        "v_first_page"
+      ],
+      "descKey": "q_first_search_desc",
+      "icon": "Base.Bag_Schoolbag",
+      "id": "v_first_search",
+      "rewards": [
+        {
+          "icon": "Base.Hammer",
+          "id": "reward_1",
+          "labelKey": "table_v_day_kit",
+          "tableId": "v_day_kit",
+          "type": "CHOICE"
+        }
+      ],
+      "subtitleKey": "q_first_search_sub",
+      "tags": [
+        "supplies"
+      ],
+      "tasks": [
+        {
+          "count": 3,
+          "icon": "Base.Bag_Schoolbag",
+          "id": "step_1",
+          "labelKey": "q_first_search_step_1",
+          "type": "LOOT"
+        }
+      ],
+      "titleKey": "q_first_search_title",
+      "x": 2.85,
+      "y": 0
+    },
+    {
+      "dependencies": [
+        "v_first_search"
+      ],
+      "descKey": "q_spare_light_desc",
+      "icon": "Base.HandTorch",
+      "id": "v_spare_light",
+      "rewards": [
+        {
+          "count": 1,
+          "id": "reward_1",
+          "item": "Base.Battery",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_spare_light_sub",
+      "tags": [
+        "supplies"
+      ],
+      "tasks": [
+        {
+          "consume": false,
+          "id": "step_1",
+          "item": "Base.HandTorch",
+          "items": [
+            "Base.Torch"
+          ],
+          "labelKey": "q_spare_light_step_1",
+          "type": "ITEM"
+        },
+        {
+          "bonusRewards": [
+            {
+              "count": 1,
+              "id": "bonus_2_1",
+              "item": "Base.Matches",
+              "type": "ITEM"
+            }
+          ],
+          "consume": false,
+          "id": "step_2",
+          "item": "Base.Battery",
+          "labelKey": "q_spare_light_step_2",
+          "optional": true,
+          "type": "ITEM"
+        }
+      ],
+      "titleKey": "q_spare_light_title",
+      "x": 2.85,
+      "y": -2.35
+    },
+    {
+      "dependencies": [
+        "v_first_page"
+      ],
+      "descKey": "q_first_night_desc",
+      "icon": "Base.Notebook",
+      "id": "v_first_night",
+      "nodePreset": "goal",
+      "rewards": [
+        {
+          "id": "reward_1",
+          "labelKey": "title_overnight",
+          "title": "v_overnight",
+          "type": "TITLE"
+        },
+        {
+          "count": 1,
+          "fluid": "Water",
+          "fluidAmount": 1.0,
+          "id": "reward_2",
+          "item": "Base.WaterBottle",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_first_night_sub",
+      "tags": [
+        "supplies"
+      ],
+      "tasks": [
+        {
+          "count": 24,
+          "icon": "Base.Notebook",
+          "id": "step_1",
+          "labelKey": "q_first_night_step_1",
+          "type": "SURVIVE"
+        }
+      ],
+      "tier": "milestone",
+      "titleKey": "q_first_night_title",
+      "x": 0,
+      "y": 2.35
+    },
+    {
+      "dependencies": [
+        "v_first_page"
+      ],
+      "descKey": "q_pocket_notes_desc",
+      "icon": "Base.Pencil",
+      "id": "v_pocket_notes",
+      "nodePreset": "side",
+      "optional": true,
+      "rewards": [
+        {
+          "count": 1,
+          "id": "reward_1",
+          "item": "Base.Notebook",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_pocket_notes_sub",
+      "tags": [
+        "supplies"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.Pencil",
+          "id": "step_1",
+          "labelKey": "q_pocket_notes_step_1",
+          "type": "READ"
+        }
+      ],
+      "titleKey": "q_pocket_notes_title",
+      "x": 0,
+      "y": -2.35
+    }
+  ],
+  "titleColor": "#F2C653",
+  "titleKey": "chapter_day_one",
+  "zones": [
+    {
+      "h": 6.72,
+      "id": "kitchen",
+      "labelKey": "zone_kitchen",
+      "tintHex": "#F2C653",
+      "w": 2.24,
+      "x": -3.97,
+      "y": -3.4
+    },
+    {
+      "h": 4.37,
+      "id": "porch",
+      "labelKey": "zone_porch",
+      "tintHex": "#F2C653",
+      "w": 2.24,
+      "x": 1.73,
+      "y": -3.4
+    }
+  ]
+}

@@ -1,1 +1,5 @@
-{"packs":["example_pack"]}
+{
+  "packs": [
+    "vanilla_b42"
+  ]
+}

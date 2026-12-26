@@ -1,0 +1,409 @@
+{
+  "autofocusQuestId": "v_generator",
+  "bgTint": "#41D39C",
+  "canvasLabels": [
+    {
+      "clickQuestId": "v_generator",
+      "color": "#41D39C",
+      "id": "heading",
+      "lockPosition": true,
+      "scale": 1.24,
+      "textKey": "heading_power_water_winter",
+      "x": 0,
+      "y": -3.95
+    },
+    {
+      "clickQuestId": "v_bin_liners",
+      "color": "#A8C9E6",
+      "id": "link_bin_liners",
+      "lockPosition": true,
+      "scale": 0.91,
+      "textKey": "link_v_power_water_winter_bin_liners",
+      "x": -2.9,
+      "y": 1.3
+    }
+  ],
+  "defaultShape": "gear",
+  "defaultSize": 1.0,
+  "groupId": "v_shelter",
+  "icon": "Base.Generator",
+  "id": "v_power_water_winter",
+  "order": 1,
+  "quest_links": [
+    {
+      "questId": "v_bin_liners",
+      "x": -2.9,
+      "y": 2.4
+    }
+  ],
+  "quests": [
+    {
+      "dependencies": [],
+      "descKey": "q_generator_desc",
+      "icon": "Base.Generator",
+      "id": "v_generator",
+      "nodePreset": "hub",
+      "rewards": [
+        {
+          "count": 2,
+          "id": "reward_1",
+          "item": "Base.ElectronicsScrap",
+          "type": "ITEM"
+        },
+        {
+          "amount": 20,
+          "id": "reward_2",
+          "labelKey": "skill_electricity",
+          "perk": "Electricity",
+          "type": "XP"
+        }
+      ],
+      "sequentialTasks": true,
+      "subtitleKey": "q_generator_sub",
+      "tags": [
+        "utilities"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.Generator",
+          "id": "step_1",
+          "labelKey": "q_generator_step_1",
+          "type": "CHECKMARK"
+        },
+        {
+          "amount": 2,
+          "consume": false,
+          "fluid": "Petrol",
+          "icon": "Base.PetrolCan",
+          "id": "step_2",
+          "labelKey": "q_generator_step_2",
+          "type": "FLUID"
+        },
+        {
+          "icon": "Base.Generator",
+          "id": "step_3",
+          "labelKey": "q_generator_step_3",
+          "type": "CHECKMARK"
+        },
+        {
+          "bonusRewards": [
+            {
+              "amount": 10,
+              "id": "bonus_4_1",
+              "labelKey": "skill_electricity",
+              "perk": "Electricity",
+              "type": "XP"
+            }
+          ],
+          "consume": false,
+          "id": "step_4",
+          "item": "Base.ElectronicsScrap",
+          "labelKey": "q_generator_step_4",
+          "optional": true,
+          "type": "ITEM"
+        }
+      ],
+      "tier": "key",
+      "titleKey": "q_generator_title",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "dependencies": [
+        "v_generator"
+      ],
+      "descKey": "q_service_desc",
+      "icon": "Base.ElectronicsScrap",
+      "id": "v_service",
+      "nodePreset": "goal",
+      "rewards": [
+        {
+          "amount": 30,
+          "id": "reward_1",
+          "labelKey": "skill_electricity",
+          "perk": "Electricity",
+          "type": "XP"
+        },
+        {
+          "count": 2,
+          "id": "reward_2",
+          "item": "Base.ElectronicsScrap",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_service_sub",
+      "tags": [
+        "utilities"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.ElectronicsScrap",
+          "id": "step_1",
+          "labelKey": "q_service_step_1",
+          "target": "GENERATOR",
+          "type": "REPAIR"
+        }
+      ],
+      "tier": "milestone",
+      "titleKey": "q_service_title",
+      "x": 3.6,
+      "y": 0
+    },
+    {
+      "dependencies": [],
+      "descKey": "q_library_desc",
+      "icon": "Base.ElectronicsMag4",
+      "id": "v_library",
+      "nodePreset": "side",
+      "optional": true,
+      "rewards": [
+        {
+          "count": 1,
+          "id": "reward_1",
+          "item": "Base.Screwdriver",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_library_sub",
+      "tags": [
+        "utilities"
+      ],
+      "tasks": [
+        {
+          "consume": false,
+          "id": "step_1",
+          "item": "Base.ElectronicsMag4",
+          "labelKey": "q_library_step_1",
+          "type": "ITEM"
+        }
+      ],
+      "titleKey": "q_library_title",
+      "x": 2.9,
+      "y": -2.4
+    },
+    {
+      "dependencies": [
+        "v_service"
+      ],
+      "descKey": "q_circuit_desc",
+      "icon": "Base.Screwdriver",
+      "id": "v_circuit",
+      "nodePreset": "side",
+      "optional": true,
+      "rewards": [
+        {
+          "count": 4,
+          "id": "reward_1",
+          "item": "Base.ElectronicsScrap",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_circuit_sub",
+      "tags": [
+        "utilities"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.Screwdriver",
+          "id": "step_1",
+          "labelKey": "q_circuit_step_1",
+          "level": 2,
+          "perk": "Electricity",
+          "type": "SKILL"
+        }
+      ],
+      "titleKey": "q_circuit_title",
+      "x": 2.9,
+      "y": 2.4
+    },
+    {
+      "dependencies": [],
+      "descKey": "q_water_reserve_desc",
+      "icon": "Base.Pot",
+      "id": "v_water_reserve",
+      "rewards": [
+        {
+          "count": 2,
+          "id": "reward_1",
+          "item": "Base.Garbagebag",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_water_reserve_sub",
+      "tags": [
+        "utilities"
+      ],
+      "tasks": [
+        {
+          "amount": 4,
+          "consume": false,
+          "fluid": "Water",
+          "icon": "Base.WaterBottle",
+          "id": "step_1",
+          "labelKey": "q_water_reserve_step_1",
+          "type": "FLUID"
+        }
+      ],
+      "titleKey": "q_water_reserve_title",
+      "x": -3.6,
+      "y": 0
+    },
+    {
+      "dependencies": [
+        "v_water_reserve"
+      ],
+      "descKey": "q_rain_catcher_desc",
+      "icon": "Base.Bucket",
+      "id": "v_rain_catcher",
+      "nodePreset": "goal",
+      "rewards": [
+        {
+          "amount": 35,
+          "id": "reward_1",
+          "labelKey": "skill_woodwork",
+          "perk": "Woodwork",
+          "type": "XP"
+        },
+        {
+          "count": 1,
+          "id": "reward_2",
+          "item": "Base.Pot",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_rain_catcher_sub",
+      "tags": [
+        "utilities"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.Bucket",
+          "id": "step_1",
+          "labelKey": "q_rain_catcher_step_1",
+          "targets": [
+            "RainCollector",
+            "RainCollectorRound",
+            "RainCollector_Tarp",
+            "RainCollectorRound_Tarp"
+          ],
+          "type": "BUILD"
+        }
+      ],
+      "tier": "milestone",
+      "titleKey": "q_rain_catcher_title",
+      "x": -2.9,
+      "y": -2.4
+    },
+    {
+      "dependencies": [],
+      "descKey": "q_winter_kit_desc",
+      "icon": "Base.Hat_WoolyHat",
+      "id": "v_winter_kit",
+      "rewards": [
+        {
+          "count": 1,
+          "id": "reward_1",
+          "item": "Base.Matches",
+          "type": "ITEM"
+        },
+        {
+          "count": 1,
+          "id": "reward_2",
+          "item": "Base.Thread",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_winter_kit_sub",
+      "tags": [
+        "utilities"
+      ],
+      "tasks": [
+        {
+          "consume": false,
+          "id": "step_1",
+          "item": "Base.Hat_WoolyHat",
+          "items": [
+            "Base.Hat_WinterHat"
+          ],
+          "labelKey": "q_winter_kit_step_1",
+          "type": "ITEM"
+        },
+        {
+          "consume": false,
+          "id": "step_2",
+          "item": "Base.Jumper_PoloNeck",
+          "items": [
+            "Base.Jumper_RoundNeck",
+            "Base.Jumper_VNeck"
+          ],
+          "labelKey": "q_winter_kit_step_2",
+          "type": "ITEM"
+        }
+      ],
+      "titleKey": "q_winter_kit_title",
+      "x": 0,
+      "y": 2.4
+    },
+    {
+      "dependencies": [],
+      "descKey": "q_month_desc",
+      "icon": "Base.Journal",
+      "id": "v_month",
+      "nodePreset": "side",
+      "optional": true,
+      "rewards": [
+        {
+          "id": "reward_1",
+          "labelKey": "title_old_hand",
+          "title": "v_old_hand",
+          "type": "TITLE"
+        },
+        {
+          "icon": "Base.Hammer",
+          "id": "reward_2",
+          "labelKey": "table_tools_crate",
+          "tableId": "tools_crate",
+          "type": "LOOT_CRATE"
+        }
+      ],
+      "subtitleKey": "q_month_sub",
+      "tags": [
+        "utilities"
+      ],
+      "tasks": [
+        {
+          "count": 720,
+          "icon": "Base.Journal",
+          "id": "step_1",
+          "labelKey": "q_month_step_1",
+          "type": "SURVIVE"
+        }
+      ],
+      "titleKey": "q_month_title",
+      "x": 0,
+      "y": -2.4
+    }
+  ],
+  "titleColor": "#41D39C",
+  "titleKey": "chapter_power_water_winter",
+  "zones": [
+    {
+      "h": 4.42,
+      "id": "storage",
+      "labelKey": "zone_storage",
+      "tintHex": "#41D39C",
+      "w": 2.94,
+      "x": -4.72,
+      "y": -3.45
+    },
+    {
+      "h": 6.82,
+      "id": "power",
+      "labelKey": "zone_power",
+      "tintHex": "#41D39C",
+      "w": 2.94,
+      "x": 1.78,
+      "y": -3.45
+    }
+  ]
+}

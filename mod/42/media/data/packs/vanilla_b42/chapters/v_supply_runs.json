@@ -1,0 +1,403 @@
+{
+  "autofocusQuestId": "v_packing",
+  "bgTint": "#66C9F6",
+  "canvasLabels": [
+    {
+      "clickQuestId": "v_packing",
+      "color": "#66C9F6",
+      "id": "heading",
+      "lockPosition": true,
+      "scale": 1.24,
+      "textKey": "heading_supply_runs",
+      "x": 0,
+      "y": -3.95
+    },
+    {
+      "clickQuestId": "v_test_drive",
+      "color": "#A8C9E6",
+      "id": "link_test_drive",
+      "lockPosition": true,
+      "scale": 0.91,
+      "textKey": "link_v_supply_runs_test_drive",
+      "x": -2.85,
+      "y": 1.3
+    }
+  ],
+  "defaultShape": "rsquare",
+  "defaultSize": 1.0,
+  "groupId": "v_vehicles",
+  "icon": "Base.Bag_DuffelBag",
+  "id": "v_supply_runs",
+  "order": 1,
+  "quest_links": [
+    {
+      "questId": "v_test_drive",
+      "x": -2.85,
+      "y": 2.4
+    }
+  ],
+  "quests": [
+    {
+      "dependencies": [],
+      "descKey": "q_packing_desc",
+      "icon": "Base.Bag_Schoolbag",
+      "id": "v_packing",
+      "nodePreset": "hub",
+      "rewards": [
+        {
+          "count": 1,
+          "fluid": "Water",
+          "fluidAmount": 1.0,
+          "id": "reward_1",
+          "item": "Base.WaterBottle",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_packing_sub",
+      "tags": [
+        "supplies"
+      ],
+      "tasks": [
+        {
+          "consume": false,
+          "id": "step_1",
+          "item": "Base.Bag_Schoolbag",
+          "items": [
+            "Base.Bag_DuffelBag",
+            "Base.Bag_DuffelBagTINT",
+            "Base.Bag_NormalHikingBag",
+            "Base.Bag_BigHikingBag",
+            "Base.Bag_SheetSlingBag"
+          ],
+          "labelKey": "q_packing_step_1",
+          "type": "ITEM"
+        }
+      ],
+      "tier": "key",
+      "titleKey": "q_packing_title",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "dependencies": [],
+      "descKey": "q_sling_bag_desc",
+      "icon": "Base.Bag_SheetSlingBag",
+      "id": "v_sling_bag",
+      "nodePreset": "side",
+      "optional": true,
+      "rewards": [
+        {
+          "amount": 10,
+          "id": "reward_1",
+          "labelKey": "skill_tailoring",
+          "perk": "Tailoring",
+          "type": "XP"
+        }
+      ],
+      "subtitleKey": "q_sling_bag_sub",
+      "tags": [
+        "supplies"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.Bag_SheetSlingBag",
+          "id": "step_1",
+          "labelKey": "q_sling_bag_step_1",
+          "target": "MakeSheetSlingBag",
+          "type": "CRAFT"
+        }
+      ],
+      "titleKey": "q_sling_bag_title",
+      "x": 0,
+      "y": -2.4
+    },
+    {
+      "dependencies": [
+        "v_packing"
+      ],
+      "descKey": "q_day_shift_desc",
+      "icon": "Base.TinOpener",
+      "id": "v_day_shift",
+      "rewards": [
+        {
+          "count": 1,
+          "id": "reward_1",
+          "item": "Base.TinOpener",
+          "type": "ITEM"
+        },
+        {
+          "icon": "Base.Notebook",
+          "id": "reward_2",
+          "labelKey": "stage_day_shift",
+          "stage": "v_day_route",
+          "teamReward": true,
+          "type": "STAGE"
+        }
+      ],
+      "subtitleKey": "q_day_shift_sub",
+      "tags": [
+        "supplies"
+      ],
+      "tasks": [
+        {
+          "count": 6,
+          "icon": "Base.TinOpener",
+          "id": "step_1",
+          "labelKey": "q_day_shift_step_1",
+          "type": "LOOT",
+          "window": "8-18"
+        }
+      ],
+      "titleKey": "q_day_shift_title",
+      "x": -2.85,
+      "y": 0
+    },
+    {
+      "dependencies": [
+        "v_day_shift"
+      ],
+      "descKey": "q_night_shift_desc",
+      "icon": "Base.Torch",
+      "id": "v_night_shift",
+      "nodePreset": "side",
+      "optional": true,
+      "rewards": [
+        {
+          "amount": 20,
+          "id": "reward_1",
+          "labelKey": "skill_sneak",
+          "perk": "Sneak",
+          "type": "XP"
+        },
+        {
+          "icon": "Base.Battery",
+          "id": "reward_2",
+          "labelKey": "refill_random",
+          "tableId": "v_restock",
+          "type": "RANDOM"
+        }
+      ],
+      "subtitleKey": "q_night_shift_sub",
+      "tags": [
+        "supplies"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.Notebook",
+          "id": "route",
+          "labelKey": "stage_day_shift",
+          "stage": "v_day_route",
+          "type": "STAGE"
+        },
+        {
+          "count": 2,
+          "icon": "Base.Torch",
+          "id": "step_1",
+          "labelKey": "q_night_shift_step_1",
+          "type": "LOOT",
+          "window": "20-4"
+        }
+      ],
+      "titleKey": "q_night_shift_title",
+      "x": -2.85,
+      "y": -2.4
+    },
+    {
+      "dependencies": [
+        "v_packing"
+      ],
+      "descKey": "q_pantry_desc",
+      "icon": "Base.TinnedBeans",
+      "id": "v_pantry",
+      "rewards": [
+        {
+          "count": 1,
+          "id": "reward_1",
+          "item": "Base.CannedPeaches",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_pantry_sub",
+      "tags": [
+        "supplies"
+      ],
+      "tasks": [
+        {
+          "consume": false,
+          "count": 3,
+          "id": "step_1",
+          "item": "Base.TinnedBeans",
+          "items": [
+            "Base.CannedCorn",
+            "Base.TunaTin",
+            "Base.TinnedSoup"
+          ],
+          "labelKey": "q_pantry_step_1",
+          "type": "ITEM"
+        }
+      ],
+      "titleKey": "q_pantry_title",
+      "x": 2.85,
+      "y": 0
+    },
+    {
+      "dependencies": [
+        "v_pantry"
+      ],
+      "descKey": "q_water_trade_desc",
+      "icon": "Base.WaterBottle",
+      "id": "v_water_trade",
+      "nodePreset": "side",
+      "optional": true,
+      "repeatable": true,
+      "rewards": [
+        {
+          "count": 1,
+          "id": "reward_1",
+          "item": "Base.GranolaBar",
+          "type": "ITEM"
+        }
+      ],
+      "schedule": "daily",
+      "subtitleKey": "q_water_trade_sub",
+      "tags": [
+        "supplies"
+      ],
+      "tasks": [
+        {
+          "amount": 2,
+          "consume": true,
+          "fluid": "Water",
+          "icon": "Base.WaterBottle",
+          "id": "step_1",
+          "labelKey": "q_water_trade_step_1",
+          "type": "FLUID"
+        }
+      ],
+      "titleKey": "q_water_trade_title",
+      "x": 2.85,
+      "y": 2.4
+    },
+    {
+      "dependencies": [
+        "v_pantry"
+      ],
+      "descKey": "q_relief_desc",
+      "icon": "Base.CannedCorn",
+      "id": "v_relief",
+      "nodePreset": "side",
+      "optional": true,
+      "rewards": [
+        {
+          "icon": "Base.DuctTape",
+          "id": "reward_1",
+          "labelKey": "table_v_restock",
+          "tableId": "v_restock",
+          "type": "CHOICE"
+        }
+      ],
+      "subtitleKey": "q_relief_sub",
+      "tags": [
+        "supplies"
+      ],
+      "tasks": [
+        {
+          "consume": true,
+          "count": 3,
+          "id": "step_1",
+          "item": "Base.TinnedBeans",
+          "items": [
+            "Base.CannedCorn",
+            "Base.TunaTin",
+            "Base.TinnedSoup"
+          ],
+          "labelKey": "q_relief_step_1",
+          "type": "ITEM"
+        }
+      ],
+      "titleKey": "q_relief_title",
+      "x": 2.85,
+      "y": -2.4
+    },
+    {
+      "dependencies": [
+        "v_day_shift",
+        "v_pantry"
+      ],
+      "descKey": "q_haul_desc",
+      "icon": "Base.Bag_DuffelBag",
+      "id": "v_haul",
+      "nodePreset": "goal",
+      "rewards": [
+        {
+          "icon": "Base.Bag_Schoolbag",
+          "id": "reward_1",
+          "labelKey": "table_starter_crate",
+          "tableId": "starter_crate",
+          "type": "LOOT_CRATE"
+        },
+        {
+          "id": "reward_2",
+          "labelKey": "title_courier",
+          "title": "v_courier",
+          "type": "TITLE"
+        },
+        {
+          "icon": "Base.DuctTape",
+          "id": "reward_3",
+          "labelKey": "refill_team",
+          "tableId": "v_restock",
+          "teamReward": true,
+          "type": "ALL_TABLE"
+        }
+      ],
+      "sequentialTasks": true,
+      "subtitleKey": "q_haul_sub",
+      "tags": [
+        "supplies"
+      ],
+      "tasks": [
+        {
+          "count": 4,
+          "icon": "Base.Bag_DuffelBag",
+          "id": "step_1",
+          "labelKey": "q_haul_step_1",
+          "type": "LOOT"
+        },
+        {
+          "count": 500,
+          "icon": "Base.Bag_DuffelBag",
+          "id": "step_2",
+          "labelKey": "q_haul_step_2",
+          "type": "DRIVE"
+        }
+      ],
+      "tier": "milestone",
+      "titleKey": "q_haul_title",
+      "x": 0,
+      "y": 2.4
+    }
+  ],
+  "titleColor": "#66C9F6",
+  "titleKey": "chapter_supply_runs",
+  "zones": [
+    {
+      "h": 4.42,
+      "id": "rounds",
+      "labelKey": "zone_rounds",
+      "tintHex": "#66C9F6",
+      "w": 2.24,
+      "x": -3.97,
+      "y": -3.45
+    },
+    {
+      "h": 6.82,
+      "id": "stock",
+      "labelKey": "zone_stock",
+      "tintHex": "#66C9F6",
+      "w": 2.24,
+      "x": 1.73,
+      "y": -3.45
+    }
+  ]
+}

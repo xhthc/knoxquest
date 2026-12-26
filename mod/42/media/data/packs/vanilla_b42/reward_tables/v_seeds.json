@@ -1,0 +1,31 @@
+{
+  "entries": [
+    {
+      "count": 1,
+      "item": "Base.CabbageBagSeed2",
+      "type": "ITEM",
+      "weight": 1
+    },
+    {
+      "count": 1,
+      "item": "Base.CarrotBagSeed2",
+      "type": "ITEM",
+      "weight": 1
+    },
+    {
+      "count": 1,
+      "item": "Base.TomatoBagSeed2",
+      "type": "ITEM",
+      "weight": 1
+    },
+    {
+      "count": 1,
+      "item": "Base.PotatoBagSeed2",
+      "type": "ITEM",
+      "weight": 1
+    }
+  ],
+  "id": "v_seeds",
+  "rolls": 1,
+  "titleKey": "table_v_seeds"
+}

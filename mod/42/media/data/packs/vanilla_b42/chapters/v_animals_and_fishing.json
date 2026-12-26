@@ -1,0 +1,387 @@
+{
+  "autofocusQuestId": "v_wild_food",
+  "bgTint": "#B3DB50",
+  "canvasLabels": [
+    {
+      "clickQuestId": "v_wild_food",
+      "color": "#B3DB50",
+      "id": "heading",
+      "lockPosition": true,
+      "scale": 1.24,
+      "textKey": "heading_animals_and_fishing",
+      "x": 0,
+      "y": -3.95
+    },
+    {
+      "clickQuestId": "v_harvest",
+      "color": "#A8C9E6",
+      "id": "link_harvest",
+      "lockPosition": true,
+      "scale": 0.91,
+      "textKey": "link_v_animals_and_fishing_harvest",
+      "x": 2.95,
+      "y": 1.35
+    }
+  ],
+  "defaultShape": "circle",
+  "defaultSize": 1.0,
+  "groupId": "v_land",
+  "icon": "Base.FishingRod",
+  "id": "v_animals_and_fishing",
+  "order": 1,
+  "quest_links": [
+    {
+      "questId": "v_harvest",
+      "x": 2.95,
+      "y": 2.45
+    }
+  ],
+  "quests": [
+    {
+      "dependencies": [],
+      "descKey": "q_wild_food_desc",
+      "icon": "Base.BookForaging1",
+      "id": "v_wild_food",
+      "nodePreset": "hub",
+      "rewards": [
+        {
+          "id": "reward_1",
+          "labelKey": "recipe_makefishingrod",
+          "recipe": "MakeFishingRod",
+          "type": "RECIPE"
+        },
+        {
+          "count": 2,
+          "id": "reward_2",
+          "item": "Base.FishingHook",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_wild_food_sub",
+      "tags": [
+        "outdoors"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.BookForaging1",
+          "id": "step_1",
+          "labelKey": "q_wild_food_step_1",
+          "level": 1,
+          "perk": "PlantScavenging",
+          "type": "SKILL"
+        }
+      ],
+      "tier": "key",
+      "titleKey": "q_wild_food_title",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "dependencies": [],
+      "descKey": "q_pet_desc",
+      "icon": "Base.BookHusbandry1",
+      "id": "v_pet",
+      "rewards": [
+        {
+          "amount": 12,
+          "id": "reward_1",
+          "labelKey": "skill_husbandry",
+          "perk": "Husbandry",
+          "type": "XP"
+        }
+      ],
+      "subtitleKey": "q_pet_sub",
+      "tags": [
+        "outdoors"
+      ],
+      "tasks": [
+        {
+          "action": "PET",
+          "icon": "Base.BookHusbandry1",
+          "id": "step_1",
+          "labelKey": "q_pet_step_1",
+          "type": "ANIMAL"
+        }
+      ],
+      "titleKey": "q_pet_title",
+      "x": -2.95,
+      "y": 0
+    },
+    {
+      "dependencies": [
+        "v_pet"
+      ],
+      "descKey": "q_hand_feed_desc",
+      "icon": "Base.AnimalFeedBag",
+      "id": "v_hand_feed",
+      "rewards": [
+        {
+          "amount": 18,
+          "id": "reward_1",
+          "labelKey": "skill_husbandry",
+          "perk": "Husbandry",
+          "type": "XP"
+        },
+        {
+          "count": 1,
+          "id": "reward_2",
+          "item": "Base.Rope",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_hand_feed_sub",
+      "tags": [
+        "outdoors"
+      ],
+      "tasks": [
+        {
+          "action": "FEED",
+          "icon": "Base.AnimalFeedBag",
+          "id": "step_1",
+          "labelKey": "q_hand_feed_step_1",
+          "type": "ANIMAL"
+        }
+      ],
+      "titleKey": "q_hand_feed_title",
+      "x": -2.95,
+      "y": -2.45
+    },
+    {
+      "dependencies": [
+        "v_pet"
+      ],
+      "descKey": "q_dairy_desc",
+      "icon": "Base.Bucket",
+      "id": "v_dairy",
+      "nodePreset": "side",
+      "optional": true,
+      "rewards": [
+        {
+          "amount": 25,
+          "id": "reward_1",
+          "labelKey": "skill_husbandry",
+          "perk": "Husbandry",
+          "type": "XP"
+        }
+      ],
+      "subtitleKey": "q_dairy_sub",
+      "tags": [
+        "outdoors"
+      ],
+      "tasks": [
+        {
+          "action": "MILK",
+          "animalType": "cow",
+          "icon": "Base.Bucket",
+          "id": "step_1",
+          "labelKey": "q_dairy_step_1",
+          "type": "ANIMAL"
+        }
+      ],
+      "titleKey": "q_dairy_title",
+      "x": -2.95,
+      "y": 2.45
+    },
+    {
+      "dependencies": [
+        "v_pet"
+      ],
+      "descKey": "q_fleece_desc",
+      "icon": "Base.SheepShears",
+      "id": "v_fleece",
+      "nodePreset": "side",
+      "optional": true,
+      "rewards": [
+        {
+          "amount": 30,
+          "id": "reward_1",
+          "labelKey": "skill_husbandry",
+          "perk": "Husbandry",
+          "type": "XP"
+        },
+        {
+          "id": "reward_2",
+          "labelKey": "title_shepherd",
+          "title": "v_shepherd",
+          "type": "TITLE"
+        }
+      ],
+      "subtitleKey": "q_fleece_sub",
+      "tags": [
+        "outdoors"
+      ],
+      "tasks": [
+        {
+          "action": "SHEAR",
+          "animalType": "ewe",
+          "icon": "Base.SheepShears",
+          "id": "step_1",
+          "labelKey": "q_fleece_step_1",
+          "type": "ANIMAL"
+        }
+      ],
+      "titleKey": "q_fleece_title",
+      "x": 0,
+      "y": 2.45
+    },
+    {
+      "dependencies": [],
+      "descKey": "q_angling_desc",
+      "icon": "Base.FishingRod",
+      "id": "v_angling",
+      "rewards": [
+        {
+          "count": 1,
+          "id": "reward_1",
+          "item": "Base.FishingLine",
+          "type": "ITEM"
+        },
+        {
+          "count": 2,
+          "id": "reward_2",
+          "item": "Base.FishingHook",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_angling_sub",
+      "tags": [
+        "outdoors"
+      ],
+      "tasks": [
+        {
+          "consume": false,
+          "id": "step_1",
+          "item": "Base.FishingRod",
+          "items": [
+            "Base.CraftedFishingRod"
+          ],
+          "labelKey": "q_angling_step_1",
+          "type": "ITEM"
+        },
+        {
+          "bonusRewards": [
+            {
+              "amount": 15,
+              "id": "bonus_2_1",
+              "labelKey": "skill_fishing",
+              "perk": "Fishing",
+              "type": "XP"
+            }
+          ],
+          "icon": "Base.FishingRod",
+          "id": "step_2",
+          "labelKey": "q_angling_step_2",
+          "optional": true,
+          "target": "MakeFishingRod",
+          "type": "CRAFT"
+        }
+      ],
+      "titleKey": "q_angling_title",
+      "x": 2.95,
+      "y": 0
+    },
+    {
+      "dependencies": [
+        "v_angling"
+      ],
+      "descKey": "q_catch_desc",
+      "icon": "Base.FishingHook",
+      "id": "v_catch",
+      "nodePreset": "goal",
+      "rewards": [
+        {
+          "amount": 25,
+          "id": "reward_1",
+          "labelKey": "skill_fishing",
+          "perk": "Fishing",
+          "type": "XP"
+        },
+        {
+          "id": "reward_2",
+          "labelKey": "recipe_fixfishingrod",
+          "recipe": "FixFishingRod",
+          "type": "RECIPE"
+        }
+      ],
+      "subtitleKey": "q_catch_sub",
+      "tags": [
+        "outdoors"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.FishingHook",
+          "id": "step_1",
+          "labelKey": "q_catch_step_1",
+          "type": "FISH"
+        }
+      ],
+      "tier": "milestone",
+      "titleKey": "q_catch_title",
+      "x": 2.95,
+      "y": -2.45
+    },
+    {
+      "dependencies": [
+        "v_wild_food"
+      ],
+      "descKey": "q_trap_desc",
+      "icon": "Base.TrapStick",
+      "id": "v_trap",
+      "nodePreset": "goal",
+      "rewards": [
+        {
+          "id": "reward_1",
+          "labelKey": "recipe_makesticktrap",
+          "recipe": "MakeStickTrap",
+          "type": "RECIPE"
+        },
+        {
+          "count": 1,
+          "id": "reward_2",
+          "item": "Base.Twine",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_trap_sub",
+      "tags": [
+        "outdoors"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.TrapStick",
+          "id": "step_1",
+          "labelKey": "q_trap_step_1",
+          "level": 3,
+          "perk": "PlantScavenging",
+          "type": "SKILL"
+        }
+      ],
+      "tier": "milestone",
+      "titleKey": "q_trap_title",
+      "x": 0,
+      "y": -2.45
+    }
+  ],
+  "titleColor": "#B3DB50",
+  "titleKey": "chapter_animals_and_fishing",
+  "zones": [
+    {
+      "h": 6.92,
+      "id": "paddock",
+      "labelKey": "zone_paddock",
+      "tintHex": "#B3DB50",
+      "w": 2.24,
+      "x": -4.07,
+      "y": -3.5
+    },
+    {
+      "h": 4.47,
+      "id": "river",
+      "labelKey": "zone_river",
+      "tintHex": "#B3DB50",
+      "w": 2.24,
+      "x": 1.83,
+      "y": -3.5
+    }
+  ]
+}

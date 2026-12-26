@@ -1,0 +1,380 @@
+{
+  "autofocusQuestId": "v_curtains",
+  "bgTint": "#41D39C",
+  "canvasLabels": [
+    {
+      "clickQuestId": "v_curtains",
+      "color": "#41D39C",
+      "id": "heading",
+      "lockPosition": true,
+      "scale": 1.24,
+      "textKey": "heading_safe_house",
+      "x": 0,
+      "y": -3.95
+    },
+    {
+      "clickQuestId": "v_saw_log",
+      "color": "#A8C9E6",
+      "id": "link_saw_log",
+      "lockPosition": true,
+      "scale": 0.91,
+      "textKey": "link_v_safe_house_saw_log",
+      "x": -2.95,
+      "y": 1.3
+    }
+  ],
+  "defaultShape": "square",
+  "defaultSize": 1.0,
+  "groupId": "v_shelter",
+  "icon": "Base.Pillow",
+  "id": "v_safe_house",
+  "order": 0,
+  "quest_links": [
+    {
+      "questId": "v_saw_log",
+      "x": -2.95,
+      "y": 2.4
+    }
+  ],
+  "quests": [
+    {
+      "dependencies": [],
+      "descKey": "q_curtains_desc",
+      "icon": "Base.Sheet",
+      "id": "v_curtains",
+      "nodePreset": "hub",
+      "rewards": [
+        {
+          "count": 6,
+          "id": "reward_1",
+          "item": "Base.Nails",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_curtains_sub",
+      "tags": [
+        "shelter"
+      ],
+      "tasks": [
+        {
+          "consume": false,
+          "id": "step_1",
+          "item": "Base.Sheet",
+          "labelKey": "q_curtains_step_1",
+          "type": "ITEM"
+        }
+      ],
+      "tier": "key",
+      "titleKey": "q_curtains_title",
+      "x": 0,
+      "y": 0
+    },
+    {
+      "dependencies": [
+        "v_curtains"
+      ],
+      "descKey": "q_barricade_kit_desc",
+      "icon": "Base.Hammer",
+      "id": "v_barricade_kit",
+      "rewards": [
+        {
+          "amount": 10,
+          "id": "reward_1",
+          "labelKey": "skill_woodwork",
+          "perk": "Woodwork",
+          "type": "XP"
+        }
+      ],
+      "subtitleKey": "q_barricade_kit_sub",
+      "tags": [
+        "shelter"
+      ],
+      "tasks": [
+        {
+          "consume": false,
+          "id": "step_1",
+          "item": "Base.Hammer",
+          "items": [
+            "Base.BallPeenHammer"
+          ],
+          "labelKey": "q_barricade_kit_step_1",
+          "type": "ITEM"
+        },
+        {
+          "consume": false,
+          "id": "step_2",
+          "item": "Base.Plank",
+          "labelKey": "q_barricade_kit_step_2",
+          "type": "ITEM"
+        },
+        {
+          "consume": false,
+          "count": 2,
+          "id": "step_3",
+          "item": "Base.Nails",
+          "labelKey": "q_barricade_kit_step_3",
+          "type": "ITEM"
+        }
+      ],
+      "titleKey": "q_barricade_kit_title",
+      "x": -2.95,
+      "y": 0
+    },
+    {
+      "dependencies": [
+        "v_barricade_kit"
+      ],
+      "descKey": "q_board_up_desc",
+      "icon": "Base.Plank",
+      "id": "v_board_up",
+      "nodePreset": "goal",
+      "rewards": [
+        {
+          "amount": 25,
+          "id": "reward_1",
+          "labelKey": "skill_woodwork",
+          "perk": "Woodwork",
+          "type": "XP"
+        },
+        {
+          "count": 6,
+          "id": "reward_2",
+          "item": "Base.Nails",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_board_up_sub",
+      "tags": [
+        "shelter"
+      ],
+      "tasks": [
+        {
+          "action": "BARRICADE",
+          "icon": "Base.Plank",
+          "id": "step_1",
+          "labelKey": "q_board_up_step_1",
+          "type": "BUILD"
+        }
+      ],
+      "tier": "milestone",
+      "titleKey": "q_board_up_title",
+      "x": -2.95,
+      "y": -2.4
+    },
+    {
+      "dependencies": [
+        "v_curtains"
+      ],
+      "descKey": "q_rope_ladder_desc",
+      "icon": "Base.SheetRope",
+      "id": "v_rope_ladder",
+      "rewards": [
+        {
+          "count": 1,
+          "id": "reward_1",
+          "item": "Base.Sheet",
+          "type": "ITEM"
+        },
+        {
+          "count": 2,
+          "id": "reward_2",
+          "item": "Base.Nails",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_rope_ladder_sub",
+      "tags": [
+        "shelter"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.SheetRope",
+          "id": "step_1",
+          "labelKey": "q_rope_ladder_step_1",
+          "target": "CraftSheetRope",
+          "type": "CRAFT"
+        }
+      ],
+      "titleKey": "q_rope_ladder_title",
+      "x": 2.95,
+      "y": 0
+    },
+    {
+      "dependencies": [
+        "v_rope_ladder"
+      ],
+      "descKey": "q_landing_desc",
+      "icon": "Base.HandTorch",
+      "id": "v_landing",
+      "nodePreset": "side",
+      "optional": true,
+      "rewards": [
+        {
+          "amount": 10,
+          "id": "reward_1",
+          "labelKey": "skill_nimble",
+          "perk": "Nimble",
+          "type": "XP"
+        }
+      ],
+      "subtitleKey": "q_landing_sub",
+      "tags": [
+        "shelter"
+      ],
+      "tasks": [
+        {
+          "icon": "Base.HandTorch",
+          "id": "step_1",
+          "labelKey": "q_landing_step_1",
+          "type": "CHECKMARK"
+        }
+      ],
+      "titleKey": "q_landing_title",
+      "x": 2.95,
+      "y": -2.4
+    },
+    {
+      "dependencies": [
+        "v_curtains"
+      ],
+      "descKey": "q_bin_liners_desc",
+      "icon": "Base.Garbagebag",
+      "id": "v_bin_liners",
+      "rewards": [
+        {
+          "count": 4,
+          "id": "reward_1",
+          "item": "Base.Nails",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_bin_liners_sub",
+      "tags": [
+        "shelter"
+      ],
+      "tasks": [
+        {
+          "consume": false,
+          "count": 4,
+          "id": "step_1",
+          "item": "Base.Garbagebag",
+          "labelKey": "q_bin_liners_step_1",
+          "type": "ITEM"
+        }
+      ],
+      "titleKey": "q_bin_liners_title",
+      "x": 0,
+      "y": -2.4
+    },
+    {
+      "dependencies": [
+        "v_curtains"
+      ],
+      "descKey": "q_bedside_desc",
+      "icon": "Base.Pillow",
+      "id": "v_bedside",
+      "rewards": [
+        {
+          "count": 1,
+          "id": "reward_1",
+          "item": "Base.Battery",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_bedside_sub",
+      "tags": [
+        "shelter"
+      ],
+      "tasks": [
+        {
+          "amount": 1,
+          "consume": false,
+          "fluid": "Water",
+          "icon": "Base.WaterBottle",
+          "id": "step_1",
+          "labelKey": "q_bedside_step_1",
+          "type": "FLUID"
+        },
+        {
+          "consume": false,
+          "id": "step_2",
+          "item": "Base.GranolaBar",
+          "items": [
+            "Base.Crisps",
+            "Base.Crisps2",
+            "Base.Crisps3",
+            "Base.Crisps4",
+            "Base.PeanutButter"
+          ],
+          "labelKey": "q_bedside_step_2",
+          "type": "ITEM"
+        }
+      ],
+      "titleKey": "q_bedside_title",
+      "x": 0,
+      "y": 2.4
+    },
+    {
+      "dependencies": [
+        "v_bedside"
+      ],
+      "descKey": "q_third_day_desc",
+      "icon": "Base.Journal",
+      "id": "v_third_day",
+      "nodePreset": "goal",
+      "rewards": [
+        {
+          "id": "reward_1",
+          "labelKey": "title_keyholder",
+          "title": "v_keyholder",
+          "type": "TITLE"
+        },
+        {
+          "count": 1,
+          "id": "reward_2",
+          "item": "Base.DuctTape",
+          "type": "ITEM"
+        }
+      ],
+      "subtitleKey": "q_third_day_sub",
+      "tags": [
+        "shelter"
+      ],
+      "tasks": [
+        {
+          "count": 72,
+          "icon": "Base.Journal",
+          "id": "step_1",
+          "labelKey": "q_third_day_step_1",
+          "type": "SURVIVE"
+        }
+      ],
+      "tier": "milestone",
+      "titleKey": "q_third_day_title",
+      "x": 2.95,
+      "y": 2.4
+    }
+  ],
+  "titleColor": "#41D39C",
+  "titleKey": "chapter_safe_house",
+  "zones": [
+    {
+      "h": 4.42,
+      "id": "windows",
+      "labelKey": "zone_windows",
+      "tintHex": "#41D39C",
+      "w": 2.24,
+      "x": -4.07,
+      "y": -3.45
+    },
+    {
+      "h": 4.42,
+      "id": "upstairs",
+      "labelKey": "zone_upstairs",
+      "tintHex": "#41D39C",
+      "w": 2.24,
+      "x": 1.83,
+      "y": -3.45
+    }
+  ]
+}
