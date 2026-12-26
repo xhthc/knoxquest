@@ -83,6 +83,7 @@ public final class KnoxQuestOverlay {
     private static GLFWMouseButtonCallback mouseCallback, prevMouseCallback;
     private record Press(int button,float x,float y) {}
     private static final java.util.concurrent.ArrayBlockingQueue<Press> presses=new java.util.concurrent.ArrayBlockingQueue<>(32);
+    static void discardClicks() { presses.removeIf(p -> p.button()==0); }
     private static final ConcurrentLinkedQueue<Integer> TYPED_CHARS = new ConcurrentLinkedQueue<>();
     private static final Object SCROLL_LOCK = new Object();
     private static double pendingScrollY;

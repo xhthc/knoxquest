@@ -191,7 +191,7 @@ final class FieldAtlas {
             edgeOpacity=prefs.canvasOpacity;
             for (String key:List.of("edge_locked","edge_completed","edge_unlocked","dependencyRequiresColor","dependencyRequiredForColor")) {
                 int fallback=key.equals("dependencyRequiresColor")?brass:sub;
-                edges.put(key,canvasEdge(palette.getOrDefault(key,fallback),bg,edgeOpacity));
+                edges.put(key,canvasEdge(palette.getOrDefault(key,fallback),bg,edgeOpacity,rim));
             }
         }
         if (selected!=null && (!s.visible().contains(selected) || chapter==null || !book.quests().get(selected).chapterId().equals(chapter.id()))) selected=jump=null;
@@ -617,10 +617,13 @@ final class FieldAtlas {
         float bottom=top+height-60,end=x+width;
         boolean inside=hit(x,top,width,bottom-top),safe=false;
         // A server reply or reload may have moved a different payout under a queued press.
-        if (click && (wheel!=0 || collectFrame==null || collectFrame.book()!=book
+        if (wheel!=0 || collectFrame==null || collectFrame.book()!=book
                 || !collectFrame.claimedRewards().equals(s.claimedRewards()) || !collectFrame.states().equals(s.states())
                 || !collectFrame.progress().equals(s.progress()) || !collectFrame.choices().equals(s.choices())
-                || !collectFrame.visible().equals(s.visible()) || !collectFrame.profile().equals(s.profile()))) click=false;
+                || !collectFrame.visible().equals(s.visible()) || !collectFrame.profile().equals(s.profile())) {
+            click=false;
+            KnoxQuestOverlay.discardClicks();
+        }
         collectFrame=s;
         if (inside) collectScroll=clamp(collectScroll-wheel*54,0,collectLimit);
         blocked=!inside;

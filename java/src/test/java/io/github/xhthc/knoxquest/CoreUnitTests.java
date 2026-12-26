@@ -230,12 +230,17 @@ public final class CoreUnitTests {
                 eq(true,Math.max(ratio,1/ratio)>=3);
                 for (float opacity:List.of(.65f,.75f,.86f,1f)) {
                     int bg=p.get("canvas_bg");
-                    int edge=QuestModel.canvasEdge(p.get(key),bg,opacity);
-                    for (int world:List.of(0,255)) {
+                    int edge=QuestModel.canvasEdge(p.get(key),bg,opacity,p.get("border_strong"));
+                    for (int world:List.of(0,255)) for (int pattern:List.of(0,27,40)) {
                         int surface=0xff000000;
-                        for (int shift=0;shift<24;shift+=8) surface|=Math.round((bg>>shift&255)*opacity+world*(1-opacity))<<shift;
+                        for (int shift=0;shift<24;shift+=8) {
+                            int channel=Math.round((bg>>shift&255)*opacity+world*(1-opacity));
+                            int grid=p.get("border_strong")>>shift&255;
+                            for (int i=0;i<2;i++) channel=Math.round(channel+(grid-channel)*pattern/255f);
+                            surface|=channel<<shift;
+                        }
                         ratio=luminance(edge)/luminance(surface);
-                        eq(true,Math.max(ratio,1/ratio)>=3);
+                        if (Math.max(ratio,1/ratio)<3) throw new AssertionError(key+" opacity="+opacity+" pattern="+pattern);
                     }
                 }
             }

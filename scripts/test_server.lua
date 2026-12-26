@@ -189,7 +189,7 @@ do
     local function pauseTick(visible) open=visible; Events.OnTickEvenPaused.fire() end
     incoming={'suppress_autoclaim:false'}
     pauseTick(true); pauseTick(true)
-    assert(speed==0 and writes==1 and #incoming==1 and saved['local'].suppressAllAutoclaim,'pause dispatched or rewrote speed')
+    assert(speed==0 and writes==1 and #incoming==0 and not saved['local'].suppressAllAutoclaim,'paused book stalled or rewrote speed')
     pauseTick(false); assert(speed==3 and writes==2,'failed to restore fast-forward')
     speed=0; pauseTick(true); pauseTick(false)
     assert(speed==0 and writes==2,'book took ownership of an existing pause')

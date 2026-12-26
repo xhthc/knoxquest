@@ -6,15 +6,18 @@ KnoxQuestBridgeLua.anchor = nil
 KnoxQuestBridgeLua.wasOpen = false
 
 local player, synced, parts, retry, folders = nil, false, {}, 0, nil
-local resumeSpeed
+local resumeSpeed,drain
 
 local function pauseBook()
     if isClient() or isServer() then resumeSpeed=nil; return end
     local bridge=KnoxQuestBridge
-    if player and synced and bridge and bridge.pauseInSingleplayer and bridge.pauseInSingleplayer() and bridge.isOverlayOpen() then
+    if player and synced and bridge and bridge.pauseInSingleplayer and bridge.pauseInSingleplayer() and bridge.isOverlayOpen()
+        and getSpecificPlayer(0)==player and not player:isDead() then
         if not resumeSpeed and getGameSpeed()>0 then
             resumeSpeed=getGameSpeed()
             setGameSpeed(0)
+        elseif resumeSpeed and getGameSpeed()==0 then
+            drain(bridge)
         end
     elseif resumeSpeed then
         if getGameSpeed()==0 then setGameSpeed(resumeSpeed) end
@@ -86,6 +89,14 @@ local function dispatch(raw)
     KnoxQuestIntent(player,cmd,args)
 end
 
+drain=function(bridge)
+    for i=1,16 do
+        local intent=bridge.pollIntent()
+        if not intent then break end
+        dispatch(intent)
+    end
+end
+
 local function createAnchor()
     local panel = ISPanel:new(0, 0, 1, 1)
     panel:initialise()
@@ -117,11 +128,7 @@ local function onTick()
         end
         if synced then
             if isOpen and not KnoxQuestBridgeLua.wasOpen then KnoxQuestIntent(player,'check_inventory',{}) end
-            for i=1,16 do
-                local intent=bridge.pollIntent()
-                if not intent then break end
-                dispatch(intent)
-            end
+            drain(bridge)
         end
     end
     if isOpen == KnoxQuestBridgeLua.wasOpen then

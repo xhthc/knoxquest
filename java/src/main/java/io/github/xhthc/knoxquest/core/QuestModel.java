@@ -30,21 +30,24 @@ public final class QuestModel {
     }
     private static double luminance(int c) { return .05+.2126*linear(c)+.7152*linear(c>>8)+.0722*linear(c>>16); }
     public static int readable(int color,int surface) {
-        return contrast(color,surface,4.5);
+        return contrast(color,surface,4.5,luminance(surface)>.229?0:255);
     }
-    public static int canvasEdge(int color,int bg,float opacity) {
-        // Check the brightest possible backdrop for a dark preset, the darkest for parchment.
+    public static int canvasEdge(int color,int bg,float opacity,int rim) {
+        // Include both hairlines at a tile intersection over the worst world backdrop.
         int world=luminance(bg)>.229?0:255, surface=0xff000000;
-        for (int shift=0;shift<24;shift+=8)
-            surface|=Math.round((bg>>shift&255)*opacity+world*(1-opacity))<<shift;
-        return contrast(color,surface,opacity<1?3.3:3);
+        for (int shift=0;shift<24;shift+=8) {
+            int base=Math.round((bg>>shift&255)*opacity+world*(1-opacity)), channel=base;
+            for (int i=0;i<2;i++) channel=Math.round(channel+((rim>>shift&255)-channel)*40/255f);
+            surface|=(world==255?Math.max(base,channel):Math.min(base,channel))<<shift;
+        }
+        return contrast(color,surface,3.1,world);
     }
-    private static int contrast(int color,int surface,double minimum) {
+    private static int contrast(int color,int surface,double minimum,int target) {
         double bg=luminance(surface);
-        int target=bg>.229 ? 0 : 255, result=color;
+        int result=color;
         for (int step=1;step<=16;step++) {
             double ratio=luminance(result)/bg;
-            if (ratio>=minimum || ratio<=1/minimum) break;
+            if (target==255?ratio>=minimum:ratio<=1/minimum) break;
             result=0xff000000;
             for (int shift=0;shift<24;shift+=8)
                 result|=(((color>>shift&255)*(16-step)+target*step)/16)<<shift;

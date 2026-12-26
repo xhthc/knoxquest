@@ -108,4 +108,4 @@ In a sequence, each unfinished required task blocks everything after it. Optiona
 
 Existing saves can contain more completed children than the current pack allows. Keep their completion and claim records. Allow a join only if its projected count is at most the greatest of the configured cap and the two pre-join counts of active children. This lets a legacy player join an empty team without losing progress or opening another branch.
 
-The main thread owns SP speed changes. Remember only a nonzero speed the book paused. Restore it only if the speed is still zero. MP clients and servers skip speed access. [UNVERIFIED] Check other mods that manage pauses, local chat and cursor focus in a live world. Commands that rely on `OnTick` can wait for simulation to resume.
+The main thread owns SP speed changes. Remember only a nonzero speed the book paused. While that pause is active, drain intents on `OnTickEvenPaused` for the same living player. Restore the original speed only if the speed is still zero. MP clients and servers skip speed access. [UNVERIFIED] Check other mods that manage pauses, local chat and cursor focus in a live world.

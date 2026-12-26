@@ -214,4 +214,6 @@ JDK 25.0.5.1 `jar tf` and `javap -p -s -c` on the install-local 42.23.0 JAR (sec
 
 ## 8. Book pause and notifications [OFFLINE-VERIFIED]
 
+`GameWindow` checks `GameTime.isGamePaused()Z` at 406. The paused branch skips `GameStateMachine.update()V` at 491 and emits `OnTickEvenPaused` at 506–513 in game. Use this event to drain SP intents while the book owns the pause. Kahlua tests verify an intent during a book pause, restoration of speed 3, an existing pause and zero speed access on client or server MP paths.
+
 JDK 25.0.5.1 `jar tf` and `javap -p -s -c` on the same install-local JAR as section 5: `UIManager.setSpeedControls(Lzombie/ui/SpeedControls;)V` replaces the control at offset 1. `LuaManager$GlobalObject.getGameSpeed()I` reads the control's speed at offset 9 and returns zero without a control. `setGameSpeed(I)V` checks the control at 9 and calls `SpeedControls.SetCurrentGameSpeed(I)V` at 29. Vanilla `client/SurvivalGuide/SurvivalGuide.lua:107` uses zero for pause. `IngameState` emits `OnTickEvenPaused` at 56–67. `ChatManager.showInfoMessage(String,String)` checks `sayChat` at 1–7, creates a local message at 13, sets its author at 19 and displays it at 27. [UNVERIFIED] Chat visibility depends on the active game UI. No live pause or chat session was recorded.
