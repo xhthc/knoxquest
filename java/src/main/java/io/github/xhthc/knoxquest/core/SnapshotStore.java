@@ -77,7 +77,7 @@ public final class SnapshotStore {
                 allDone = false;
             }
         }
-        boolean unlocked = "any_completed".equals(node.dependencyRequirement) ? anyDone : allDone;
+        boolean unlocked = "one_completed".equals(node.dependencyRequirement) ? anyDone : allDone;
         return unlocked ? QuestState.AVAILABLE : QuestState.LOCKED;
     }
 

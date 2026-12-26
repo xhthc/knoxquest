@@ -10,12 +10,11 @@
 ## Active Baton
 
 - **Owner / Current Lead:** Ready for **Owner Live Test** on PC #1 OR **`astra-coder`** handoff (Phase 1 triage / Phase 2 UI polish & Lua server).
-- **Active Milestone:** Phase 1 Live Verification (`KnoxQuest_Client.jar` SHA-256 `63302eb70cbb134d7e82200c8e4e01d1d41a26663a427b3f54be7fbf136d6cbc`, `50,844` bytes).
-- **What Just Landed (`[OFFLINE-VERIFIED]` + `[LIVE-VERIFIED]` DebugLog root-cause fix):**
-  - Fixed `Patch_DisplayUpdate` overload mismatch against ZombieBuddy `2.3.4` (`strictMatch = true` with 0-arg advice matched dead `Display.update()V` and skipped `Display.update(Z)V` called by `RenderThread`). Kept `strictMatch = true`, bound explicitly via `@Patch.Argument(0) boolean processMessages` to `Display.update(Z)V`, removed `@OnExit` and `displayUpdateDepth` completely (non-recursive), and added a one-shot liveness log (`[KnoxQuest] Patch_DisplayUpdate active on Display.update(boolean)`).
-  - Audited `Patch_MouseUpdate` (`zombie.input.Mouse.update()V`, called by `GameWindow`) and `Patch_KeyboardState` (`zombie.input.KeyboardState.isKeyDown(I)Z`, called by `GameKeyboard`) against `2026-12-25_22-02_DebugLog.txt`, `projectzomboid.jar`, and `PatchEngine$2`: both are single-overload methods matching their real runtime signatures.
-  - Hardened `OfflineWeaveSmokeTest` with a post-ZB `canRetransform=true` `ClassFileTransformer` + ASM `ClassReader` assertion verifying actual woven bytecode calls in `Display.update(Z)V`, `Mouse.update()V`, and `KeyboardState.isKeyDown(I)Z` (and asserting `Display.update()V` is NOT woven).
-  - Documented the ZB `2.3.4` `strictMatch = true` overload trap in `docs/API_CONTRACT_ZB_B4223.md` and `docs/DECISIONS.md`.
+- **Active Milestone:** Phase 1 Live Verification (`KnoxQuest_Client.jar` SHA-256 `e940a7a3cfca2dc7f86d982291d30c711ec49607e928970203da456a9078337f`, `50,840` bytes).
+- **What Just Landed (`[OFFLINE-VERIFIED]`):**
+  - Fixed `SnapshotStore.evaluateState` prerequisite mode from `"any_completed"` to `"one_completed"` (matching `SPEC.md` and `chapter.schema.json`), and added `testDependencyRequirements` in `CoreUnitTests` covering `one_completed` (0 done -> LOCKED, 1 completed -> AVAILABLE, 1 claimed -> AVAILABLE) and `all_completed`.
+  - Fixed `KnoxQuestOverlay.renderIsolatedFrame` to bind `GL30.GL_DRAW_FRAMEBUFFER` instead of `GL30.GL_FRAMEBUFFER` (matching `GL_DRAW_FRAMEBUFFER_BINDING` save/restore so `GL_READ_FRAMEBUFFER_BINDING` is never clobbered).
+  - Previously landed (`[OFFLINE-VERIFIED]`): fixed `Patch_DisplayUpdate` overload mismatch against ZombieBuddy `2.3.4` (`Display.update(Z)V`, `strictMatch = true`), audited `Patch_MouseUpdate` / `Patch_KeyboardState`, hardened `OfflineWeaveSmokeTest` with ASM exact-overload assertions, and documented the overload trap in `docs/API_CONTRACT_ZB_B4223.md` and `docs/DECISIONS.md`.
 - **Next Concrete Action:**
   1. Owner runs manual live test on PC #1: confirm `[KnoxQuest] Patch_DisplayUpdate active on Display.update(boolean)` in `DebugLog.txt` / `console.txt`, verify `F9` opens/closes the overlay, test pan/zoom/`Ctrl+R`/click/`Inter-Regular.ttf` Cyrillic, and check Arc B580 frame time + Viewpoint FrameGen ordering.
   2. **Queued Follow-Up — MP Client-Only Viewpoint Cursor Unlock (`[OFFLINE-VERIFIED]` analysis, kept out of this minimal fix so `F9` opening is verified first):**
@@ -87,4 +86,5 @@
 | --- | --- | --- | --- | --- |
 | — | Phase 0.5 (`0.1.0-alpha`) | `KnoxQuest_Client.jar` | *(not built yet)* | Rename + peer-coder parity |
 | 2026-12-25 | Phase 1 (`0.1.0-alpha`) | `KnoxQuest_Client.jar` | `7658106182483998a22f19d80e8e93a49d61af83f41b341cbbd4bdceb97834c2` | `50,871` bytes; `--release 21`; deterministic; `3/3` ZB 2.3.4 weave `[OFFLINE-VERIFIED]` *(superseded: `Patch_DisplayUpdate` missed `(Z)V`)* |
-| 2026-12-25 | Phase 1 fix1 (`0.1.0-alpha`) | `KnoxQuest_Client.jar` | `63302eb70cbb134d7e82200c8e4e01d1d41a26663a427b3f54be7fbf136d6cbc` | `50,844` bytes; `--release 21`; deterministic; explicit `Display.update(Z)V` + ASM weave assertions `[OFFLINE-VERIFIED]` |
+| 2026-12-25 | Phase 1 fix1 (`0.1.0-alpha`) | `KnoxQuest_Client.jar` | `63302eb70cbb134d7e82200c8e4e01d1d41a26663a427b3f54be7fbf136d6cbc` | `50,844` bytes; `--release 21`; deterministic; explicit `Display.update(Z)V` + ASM weave assertions `[OFFLINE-VERIFIED]` *(superseded)* |
+| 2026-12-25 | Phase 1 fix2 (`0.1.0-alpha`) | `KnoxQuest_Client.jar` | `e940a7a3cfca2dc7f86d982291d30c711ec49607e928970203da456a9078337f` | `50,840` bytes; `--release 21`; deterministic; `one_completed` + `GL_DRAW_FRAMEBUFFER` + 6/6 `CoreUnitTests` + 3/3 ZB 2.3.4 ASM weave `[OFFLINE-VERIFIED]` (awaiting coordinator deploy) |

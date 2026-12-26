@@ -32,6 +32,7 @@ public final class CoreUnitTests {
         testDagValidation();
         testCameraTransformAndZoom();
         testSnapshotStoreAndExamplePack();
+        testDependencyRequirements();
         System.out.println("[PASS] CoreUnitTests: " + passed + " assertion groups passed.");
     }
 
@@ -160,8 +161,42 @@ public final class CoreUnitTests {
         passed++;
     }
 
+    private static void testDependencyRequirements() {
+        QuestNode d1 = node("d1", Collections.emptyList());
+        QuestNode d2 = node("d2", Collections.emptyList());
+        QuestNode orNode = node("or_node", Arrays.asList("d1", "d2"), "one_completed");
+        QuestNode andNode = node("and_node", Arrays.asList("d1", "d2"), "all_completed");
+        ChapterData ch = new ChapterData("c_req", "g1", "", "Req", "", 1, "circle",
+                Arrays.asList(d1, d2, orNode, andNode));
+
+        SnapshotStore store = new SnapshotStore();
+        assertEq(QuestState.LOCKED, store.evaluateState(ch, orNode), "one_completed with 0 done");
+        assertEq(QuestState.LOCKED, store.evaluateState(ch, andNode), "all_completed with 0 done");
+
+        store.markComplete("d1");
+        assertEq(QuestState.AVAILABLE, store.evaluateState(ch, orNode), "one_completed with 1 completed");
+        assertEq(QuestState.LOCKED, store.evaluateState(ch, andNode), "all_completed with 1 completed");
+
+        store.markClaimed("d1");
+        assertEq(QuestState.AVAILABLE, store.evaluateState(ch, orNode), "one_completed with 1 claimed");
+        assertEq(QuestState.LOCKED, store.evaluateState(ch, andNode), "all_completed with 1 claimed");
+
+        store.resetAllProgress();
+        store.markComplete("d2");
+        assertEq(QuestState.AVAILABLE, store.evaluateState(ch, orNode), "one_completed with second completed");
+        assertEq(QuestState.LOCKED, store.evaluateState(ch, andNode), "all_completed with second completed");
+
+        store.markComplete("d1");
+        assertEq(QuestState.AVAILABLE, store.evaluateState(ch, andNode), "all_completed with both done");
+        passed++;
+    }
+
     private static QuestNode node(String id, List<String> deps) {
-        return new QuestNode(id, "", "", "", "circle", 1f, 0f, 0f, deps, "all_completed",
+        return node(id, deps, "all_completed");
+    }
+
+    private static QuestNode node(String id, List<String> deps, String depRequirement) {
+        return new QuestNode(id, "", "", "", "circle", 1f, 0f, 0f, deps, depRequirement,
                 Collections.emptyList(), Collections.emptyList());
     }
 

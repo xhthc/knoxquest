@@ -451,19 +451,19 @@ public final class KnoxQuestOverlay {
             ImGui.render();
             imgui.ImDrawData drawData = ImGui.getDrawData();
             if (drawData != null) {
-                GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
+                GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, 0);
                 try {
                     backend.renderDrawData(drawData);
                 } finally {
                     ImGui.freeDrawData(drawData);
-                    GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, prevFbo);
+                    GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, prevFbo);
                 }
             }
             lastFboAfter = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
             lastFrameMs = (System.nanoTime() - startNs) / 1_000_000.0f;
         } finally {
-            // Ensure FBO and previous ImGuiContext are always restored even on exception
-            GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, prevFbo);
+            // Ensure draw FBO and previous ImGuiContext are always restored even on exception
+            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, prevFbo);
             ImGui.setCurrentContext(prevCtx);
         }
     }
