@@ -62,10 +62,11 @@ foreach ($d in @($MainClasses, $CoreClasses, $TestClasses, $AgentDir, $OutJarDir
 # 1. Compile & run pure-Java CoreUnitTests (requires ZERO PZ/ZB JARs)
 Write-Host "=== [1/4] Pure Java CoreUnitTests (no PZ JARs) ==="
 $coreSrc = Get-ChildItem -Path (Join-Path $JavaRoot 'src\main\java\io\github\xhthc\knoxquest\core') -Filter '*.java' | Select-Object -ExpandProperty FullName
+$coreSrc += Get-ChildItem -Path (Join-Path $JavaRoot 'src\main\java\io\github\xhthc\knoxquest\editor') -Filter '*.java' | Select-Object -ExpandProperty FullName
 $coreTestSrc = Join-Path $JavaRoot 'src\test\java\io\github\xhthc\knoxquest\CoreUnitTests.java'
 & javac --release 21 -encoding UTF-8 -d $CoreClasses @coreSrc $coreTestSrc
 if ($LASTEXITCODE -ne 0) { throw "CoreUnitTests compilation failed (exit $LASTEXITCODE)" }
-& java "-Dknoxquest.mod.dir=$(Join-Path $RepoRoot 'mod\42')" -cp $CoreClasses io.github.xhthc.knoxquest.CoreUnitTests
+& java "-Dknoxquest.mod.dir=$(Join-Path $RepoRoot 'mod\42')" "-Dknoxquest.tests=$(Join-Path $RepoRoot 'tests')" -cp $CoreClasses io.github.xhthc.knoxquest.CoreUnitTests
 if ($LASTEXITCODE -ne 0) { throw "CoreUnitTests failed (exit $LASTEXITCODE)" }
 
 if (-not $PzJar -or -not (Test-Path $PzJar)) {

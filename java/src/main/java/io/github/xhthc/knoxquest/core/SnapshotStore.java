@@ -1,6 +1,8 @@
 package io.github.xhthc.knoxquest.core;
 
 import java.nio.file.Path;
+import java.io.IOException;
+import io.github.xhthc.knoxquest.editor.EditSession;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 import static io.github.xhthc.knoxquest.core.QuestModel.*;
@@ -18,6 +20,10 @@ public class SnapshotStore implements ProgressStore {
     private final Map<String,Camera> cameras = new HashMap<>();
     final Deque<Toast> toasts = new ArrayDeque<>();
     private Book book;
+    private Map<String,Map<String,Object>> documents=Map.of();
+    final Map<String,Map<String,Object>> publishedPacks=new HashMap<>();
+    private Set<String> mods=Set.of();
+    private Map<String,Path> roots=Map.of();
     private long revision;
     private List<String> errors = List.of();
     private Filter filter = Filter.ALL;
@@ -32,12 +38,21 @@ public class SnapshotStore implements ProgressStore {
     public void map(int x,int y) {}
     public void action(String command,String value) {}
 
+    public Map<String,Object> document(String pack) { return EditSession.copy(Objects.requireNonNull(documents.get(pack))); }
+    public Book validate(String id,Map<String,Object> data) throws IOException {
+        var source=new HashMap<>(documents);
+        source.put(id,data);
+        return new PackLoader(mods,roots).preview(book.root(),source,id);
+    }
+    RenderSnapshot reload() { return reloadFromDisk(book.root(),mods,roots); }
+
     public RenderSnapshot reloadFromDisk(Path root, Set<String> mods) {
         return reloadFromDisk(root,mods,Map.of());
     }
     public RenderSnapshot reloadFromDisk(Path root, Set<String> mods, Map<String,Path> roots) {
         try {
-            var next = new PackLoader(mods,roots).load(root);
+            var loader=new PackLoader(mods,roots);
+            var next = loader.load(root,publishedPacks);
             if (book != null && previewOnly()) {
                 for (var q : book.quests().values()) {
                     var replacement = next.quests().get(q.id());
@@ -46,6 +61,9 @@ public class SnapshotStore implements ProgressStore {
                 }
             }
             book = next;
+            this.mods=Set.copyOf(mods); this.roots=Map.copyOf(roots);
+            documents=loader.documents;
+            toasts.removeIf(t->!t.chapter() && !next.quests().containsKey(t.questId()));
             choices.clear();
             pins.retainAll(book.quests().keySet());
             errors = List.of();

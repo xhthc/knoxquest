@@ -1,0 +1,5 @@
+{
+  "items": [
+    {"id":"pencil", "item":"Base.Pencil", "labelKey":"IGUI_KnoxQuest_Example_Pencil", "count":1, "cooldownSeconds":3600}
+  ]
+}

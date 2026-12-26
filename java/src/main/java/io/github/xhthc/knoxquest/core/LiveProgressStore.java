@@ -6,7 +6,14 @@ import static io.github.xhthc.knoxquest.core.QuestModel.*;
 
 /** MainThread owns session changes, poll and receive. Only the RenderThread mutates the book. */
 public final class LiveProgressStore extends SnapshotStore {
-    private record Reply(String type,String data) {}
+    public record Reply(String type,String data) {}
+    private final Deque<Reply> editor=new ArrayDeque<>();
+    private boolean editAccess;
+    private long revision, generation;
+    public boolean canEdit() { return active() && editAccess; }
+    public long packRevision() { return revision; }
+    public long generation() { return generation; }
+    public Reply editorReply() { return editor.poll(); }
     private static final class Session {
         final ConcurrentLinkedQueue<String> intents=new ConcurrentLinkedQueue<>();
         final ConcurrentLinkedQueue<Reply> replies=new ConcurrentLinkedQueue<>();
@@ -54,9 +61,18 @@ public final class LiveProgressStore extends SnapshotStore {
 
     public void drain() {
         boolean dirty=false, notify=false;
-        if (rendered!=current) { rendered=current; clearState(); toasts.clear(); dirty=true; }
+        if (rendered!=current) {
+            rendered=current; clearState(); toasts.clear(); dirty=true;
+            editAccess=false; revision=0; generation++; editor.clear();
+            if (!publishedPacks.isEmpty()) { publishedPacks.clear(); reload(); }
+        }
         if (getSnapshot()==null) return;
         for (Reply reply;(reply=rendered.replies.poll())!=null;) {
+            if (reply.type().startsWith("editor_") || reply.type().equals("pack_published")) {
+                try { editorMessage(reply); }
+                catch (RuntimeException invalid) { notice(new Reply("editor_result",invalid.toString())); }
+                continue;
+            }
             String[] tokens=reply.data().split(";");
             switch (reply.type()) {
                 case "snapshot", "admin_snapshot" -> {
@@ -92,6 +108,39 @@ public final class LiveProgressStore extends SnapshotStore {
             dirty=true;
         }
         if (dirty) publish(notify);
+    }
+
+    private void notice(Reply message) {
+        if (editor.size()==24) editor.removeFirst();
+        editor.addLast(message);
+    }
+    private void editorMessage(Reply reply) {
+        switch (reply.type()) {
+            case "editor_access" -> {
+                String[] fields=reply.data().split(":",2);
+                editAccess=false;
+                revision=Math.max(revision,Long.parseLong(fields[1]));
+                editAccess=fields[0].equals("true");
+                if (!editAccess) editor.clear();
+            }
+            case "pack_published" -> {
+                String[] fields=reply.data().split(":",3);
+                long version=Long.parseLong(fields[1]);
+                if (version<revision || fields[2].length()>524288) return;
+                var previous=publishedPacks.put(fields[0],MiniJson.parseObject(fields[2]));
+                if (!reload().errors().isEmpty()) {
+                    if (previous==null) publishedPacks.remove(fields[0]); else publishedPacks.put(fields[0],previous);
+                    throw new IllegalArgumentException("Rejected publication: "+fields[0]);
+                }
+                revision=version;
+                notice(new Reply("pack_published",fields[0]));
+            }
+            case "editor_reloaded" -> {
+                if (reload().errors().isEmpty()) notice(reply);
+                else notice(new Reply("editor_result",getSnapshot().errors().getFirst()));
+            }
+            default -> { if (editAccess) notice(reply); }
+        }
     }
 
     private void send(String intent) { if (active()) rendered.intents.add(intent); }

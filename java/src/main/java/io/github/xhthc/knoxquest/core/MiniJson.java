@@ -13,6 +13,7 @@ import java.util.Map;
 public final class MiniJson {
     private final String src;
     private int pos;
+    private int depth;
     private int line = 1;
     private int col = 1;
 
@@ -51,8 +52,11 @@ public final class MiniJson {
         }
         char c = src.charAt(pos);
         switch (c) {
-            case '{': return parseObj();
-            case '[': return parseArr();
+            case '{': case '[':
+                if (++depth>64) throw error("JSON nesting limit exceeded");
+                Object result = c=='{' ? parseObj() : parseArr();
+                depth--;
+                return result;
             case '"': return parseStr();
             case 't': return parseLiteral("true", Boolean.TRUE);
             case 'f': return parseLiteral("false", Boolean.FALSE);
@@ -82,6 +86,7 @@ public final class MiniJson {
             skipWs();
             expect(':');
             Object val = parseValue();
+            if (map.containsKey(key)) throw error("Duplicate key: " + key);
             map.put(key, val);
             skipWs();
             if (peek(',')) {
@@ -207,7 +212,9 @@ public final class MiniJson {
         }
         String raw = src.substring(start, pos);
         try {
-            return Double.valueOf(raw);
+            double n=Double.parseDouble(raw);
+            if (!Double.isFinite(n)) throw error("Number out of range");
+            return n;
         } catch (NumberFormatException ex) {
             throw error("Malformed number '" + raw + "'");
         }

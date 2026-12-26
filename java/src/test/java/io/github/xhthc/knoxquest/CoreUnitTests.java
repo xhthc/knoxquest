@@ -1,6 +1,8 @@
 package io.github.xhthc.knoxquest;
 
 import io.github.xhthc.knoxquest.core.*;
+import io.github.xhthc.knoxquest.editor.*;
+import static io.github.xhthc.knoxquest.editor.EditSession.*;
 import io.github.xhthc.knoxquest.core.QuestModel.*;
 import static io.github.xhthc.knoxquest.core.QuestModel.QuestState.*;
 import java.nio.file.*;
@@ -8,10 +10,31 @@ import java.util.*;
 
 /** CI runs this suite without any game classes or native libraries. */
 public final class CoreUnitTests {
-    private static final Path ROOT = Path.of(System.getProperty("knoxquest.mod.dir", "mod/42"));
+    private static final Path MOD = Path.of(System.getProperty("knoxquest.mod.dir", "mod/42"));
+    private static Path ROOT;
     private static int passed;
 
     public static void main(String[] args) throws Exception {
+        ROOT=Files.createTempDirectory("knoxquest-test");
+        try {
+            for (String file:List.of("media/data/theme.json","media/lua/shared/Translate/EN/IG_UI.json","media/lua/shared/Translate/RU/IG_UI.json")) {
+                Files.createDirectories(ROOT.resolve(file).getParent()); Files.copy(MOD.resolve(file),ROOT.resolve(file));
+            }
+            Path tests=Path.of(System.getProperty("knoxquest.tests","tests"));
+            try (var files=Files.walk(tests.resolve("packs"))) {
+                for (var p:files.toList()) Files.copy(p,ROOT.resolve("media/data").resolve(tests.relativize(p)));
+            }
+            run();
+            editor();
+            System.out.println("[PASS] CoreUnitTests: " + passed + " assertion groups passed.");
+        } finally {
+            try (var paths=Files.walk(ROOT)) {
+                for (var p:paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(p);
+            }
+        }
+    }
+
+    private static void run() throws Exception {
         var json = MiniJson.parseObject("{\"s\":\"\\u041f\",\"n\":-12.5,\"ok\":true,\"nil\":null,\"arr\":[1,2,3]}");
         eq("\u041f", json.get("s")); eq(-12.5, json.get("n")); eq(true, json.get("ok"));
         eq(null, json.get("nil")); eq(3, ((List<?>)json.get("arr")).size());
@@ -28,7 +51,63 @@ public final class CoreUnitTests {
         progression();
         teams();
         packs();
-        System.out.println("[PASS] CoreUnitTests: " + passed + " assertion groups passed.");
+    }
+
+    private static void editor() throws Exception {
+        String text=MiniJsonWriter.write(MiniJson.parse("{\"z\":1.0,\"a\":[true,null,{\"b\":\"Я\\n\\t\\\"\"}]}"));
+        eq(true,text.startsWith("{\n  \"a\": [")); eq(text,MiniJsonWriter.write(MiniJson.parse(text))); passed++;
+        var root=ROOT.resolve("media/data/packs");
+        var data=PackLoader.document(root.resolve("example_pack"));
+        var original=MiniJsonWriter.write(data);
+        var e=new EditSession(data);
+        for (int i=1;i<=101;i++) { var d=e.draft(); d.put("test",i); e.apply(d); }
+        for (int i=0;i<100;i++) eq(true,e.undo());
+        eq(false,e.undo()); eq(1,e.draft().get("test"));
+        for (int i=0;i<100;i++) eq(true,e.redo());
+        eq(false,e.redo()); eq(101,e.draft().get("test")); e.undo(); e.apply(copy(data)); eq(false,e.redo()); passed++;
+        var d=e.draft(); var ch=find(d,"chapters","getting_started");
+        e.copyQuest(ch,"ex_water");
+        String id=e.paste(d,ch,1,1,false,false);
+        eq(List.of("ex_welcome"),find(ch,"quests",id).get("dependencies"));
+        var fresh=e.paste(d,ch,2,2,true,false);
+        eq(false,find(ch,"quests",fresh).containsKey("dependencies"));
+        var other=find(d,"chapters","roads");
+        e.paste(d,other,1,2,false,true);
+        eq("ex_water",rows(other,"quest_links").getLast().get("questId"));
+        find(ch,"quests",fresh).put("dependencies",new ArrayList<>(List.of("ex_water")));
+        e.apply(d); String before=e.json(); d=e.draft(); deleteQuest(d,"ex_water"); e.apply(d);
+        eq(false,e.json().contains("\"ex_water\"")); eq(true,e.undo()); eq(before,e.json()); eq(original,MiniJsonWriter.write(data)); passed++;
+        d=e.draft(); ch=find(d,"chapters","getting_started"); int n=rows(ch,"quests").size();
+        generate(d,ch,Map.of("Base.Pencil","Pencil","Base.Bandage","Bandage"),2,3);
+        eq(n+2,rows(ch,"quests").size()); e.apply(d); e.undo(); eq(before,e.json()); passed++;
+        for (String bad:List.of("../x","C:/temp","/pack","a.b","UP","a".repeat(65),"")) {
+            try { PackWriter.save(root,bad,data); throw new AssertionError(bad); }
+            catch (IllegalArgumentException expected) { }
+            d=copy(data); rows(d,"chapters").getFirst().put("id",bad);
+            try { PackWriter.save(root,"example_pack",d); throw new AssertionError(bad); }
+            catch (IllegalArgumentException expected) { }
+        }
+        passed++;
+        for (String field:List.of("dependencies","shape","titleKey","chapterId","id")) {
+            d=copy(data); ch=find(d,"chapters","getting_started");
+            find(ch,"quests","ex_welcome").put(field,field.equals("dependencies")?List.of("ex_water"):field.equals("titleKey")?" ":"BAD");
+            try { new PackLoader(Set.of()).load(ROOT,Map.of("example_pack",d)); throw new AssertionError(field); }
+            catch (IllegalArgumentException expected) { }
+        }
+        passed++;
+        PackWriter.save(root,"example_pack",data);
+        eq(22,new PackLoader(Set.of()).load(ROOT).quests().size());
+        eq(true,Files.exists(root.resolve("example_pack/pack.json.bak"))); passed++;
+        var store=new LiveProgressStore(); var book=store.reloadFromDisk(ROOT,Set.of()).book();
+        store.receive("snapshot","f:user=Alex;"); store.drain(); eq(false,store.canEdit());
+        store.receive("editor_access","true:0"); store.drain(); eq(true,store.canEdit()); eq(false,store.admin());
+        d=store.document("example_pack"); find(find(d,"chapters","getting_started"),"quests","ex_welcome").put("size",1.25);
+        eq(1.25f,store.validate("example_pack",d).quests().get("ex_welcome").size());
+        eq(true,book==store.getSnapshot().book()); eq(2f,book.quests().get("ex_welcome").size());
+        store.receive("pack_published","example_pack:1:"+MiniJsonWriter.write(d)); store.drain();
+        eq(1.25f,store.getSnapshot().book().quests().get("ex_welcome").size());
+        eq(1L,store.packRevision()); store.receive("editor_access","false:1"); store.drain(); eq(false,store.canEdit());
+        store.disconnect(); store.drain(); eq(2f,store.getSnapshot().book().quests().get("ex_welcome").size()); passed++;
     }
 
     private static void live() throws Exception {

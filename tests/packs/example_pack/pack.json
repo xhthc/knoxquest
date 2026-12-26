@@ -1,0 +1,14 @@
+{
+  "id": "example_pack",
+  "nameKey": "IGUI_KnoxQuest_Example_Atlas",
+  "author": "KnoxQuest",
+  "version": "2.1",
+  "nodePresets": {
+    "normal": {"size":1, "shape":"rsquare"},
+    "hub": {"shape":"hexagon", "size":2.0, "iconScale":0.68},
+    "info": {"shape":"circle"},
+    "goal": {"shape":"diamond", "size":1.25, "iconScale":0.54}
+  },
+  "priority": 0,
+  "requiresMods": []
+}

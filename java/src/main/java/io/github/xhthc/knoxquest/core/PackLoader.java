@@ -3,6 +3,7 @@ package io.github.xhthc.knoxquest.core;
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
+import io.github.xhthc.knoxquest.editor.PackWriter;
 import static io.github.xhthc.knoxquest.core.QuestModel.*;
 
 /** One transaction per reload. All IDs are data, never paths. */
@@ -10,6 +11,9 @@ public final class PackLoader {
     private final Set<String> mods;
     private final Map<String,Path> roots;
     private final Map<String,Path> directories=new HashMap<>();
+    final Map<String,Map<String,Object>> documents=new HashMap<>();
+    private Map<String,Map<String,Object>> overrides=Map.of();
+    private String editing;
     private final Map<String,Map<String,Object>> nodePresets=new HashMap<>();
     private final Map<String,String> localKeys=new HashMap<>();
     private final Map<String,String> titles=new HashMap<>();
@@ -49,42 +53,73 @@ public final class PackLoader {
             var m = read(path.resolve("pack.json"));
             String id = id(m);
             require(path.getFileName().toString().equals(id), "Pack folder mismatch: " + id);
+            var replacement=overrides.get(id);
+            if (replacement!=null) {
+                m=map(replacement.get("pack"));
+                require(id.equals(id(m)),"Pack ID changed");
+            }
             var pack = new Pack(id, text(m,"nameKey"), text(m,"author"), text(m,"version"),
                     integer(m,"priority",0), strings(m,"requiresMods"));
-            if (!mods.containsAll(pack.requiresMods())) continue;
+            if (!mods.containsAll(pack.requiresMods()) && !id.equals(editing)) continue;
             require(directories.putIfAbsent(id,path)==null,"Duplicate pack: "+id);
-            nodePresets.put(id,map(m.getOrDefault("nodePresets",Map.of())));
+            nodePresets.put(id,presets(m));
+            documents.put(id,replacement!=null?replacement:document(path));
             packs.add(pack);
         }
     }
 
-    public Book load(Path root) throws IOException {
+    public static Map<String,Object> document(Path dir) throws IOException {
+        var m=new LinkedHashMap<String,Object>();
+        m.put("pack",read(dir.resolve("pack.json")));
+        m.put("groups",objects(read(dir.resolve("chapter_groups.json")),"groups"));
+        m.put("chapters",files(dir.resolve("chapters")));
+        m.put("tables",Files.isDirectory(dir.resolve("reward_tables"))?files(dir.resolve("reward_tables")):List.of());
+        Path items=dir.resolve("emergency_items.json");
+        m.put("emergency",Files.exists(items)?objects(read(items),"items"):List.of());
+        require(!Files.exists(items) || !objects(m,"emergency").isEmpty(),"Empty emergency_items.json");
+        for (String locale:List.of("EN","RU")) {
+            Path lang=dir.resolve("lang/"+locale+".json");
+            m.put(locale,Files.exists(lang)?read(lang):Map.of());
+        }
+        return m;
+    }
+
+    public Book load(Path root) throws IOException { return load(root,Map.of()); }
+    public Book load(Path root,Map<String,Map<String,Object>> overrides) throws IOException {
+        this.overrides=overrides;
+        return build(root);
+    }
+    Book preview(Path root,Map<String,Map<String,Object>> source,String id) throws IOException {
+        editing=id;
+        return load(root,source);
+    }
+    private Book build(Path root) throws IOException {
         require(root != null, "Missing mod root");
         Path data=root.resolve("media/data");
         ThemeData theme = theme(read(data.resolve("theme.json")));
         discover(data.resolve("packs"));
         for (String id:mods) if (roots.containsKey(id)) discover(roots.get(id).resolve("media/data/knoxquest_packs"));
+        require(directories.keySet().containsAll(overrides.keySet()),"Unknown or disabled pack");
         packs.sort(Comparator.comparingInt(Pack::priority).reversed().thenComparing(Pack::id));
         Path tr = root.resolve("media/lua/shared/Translate");
         var en=new HashMap<>(translations(tr.resolve("EN/IG_UI.json")));
         var ru=new HashMap<>(translations(tr.resolve("RU/IG_UI.json")));
         for (int i=0;i<packs.size();i++) {
             Pack pack=packs.get(i);
-            Path dir=directories.get(pack.id());
+            var doc=documents.get(pack.id());
             localKeys.clear();
             for (String lang:List.of("EN","RU")) {
-                Path path=dir.resolve("lang/"+lang+".json");
-                if (!Files.isRegularFile(path)) continue;
-                for (var entry:translations(path).entrySet()) {
-                    String key=entry.getKey(), scoped=pack.id()+":"+key;
+                for (var entry:map(doc.get(lang)).entrySet()) {
+                    String key=entry.getKey(), scoped=pack.id()+":"+key, value=(String)entry.getValue();
+                    require(!key.isBlank() && !value.isBlank(),"Blank translation: "+key);
                     localKeys.put(key,scoped);
-                    if (lang.equals("EN")) en.put(scoped,entry.getValue());
+                    if (lang.equals("EN")) en.put(scoped,value);
                     else en.putIfAbsent(scoped,en.getOrDefault(key,key));
-                    ru.put(scoped,entry.getValue());
+                    ru.put(scoped,value);
                 }
             }
             packs.set(i,new Pack(pack.id(),key(pack.nameKey()),pack.author(),pack.version(),pack.priority(),pack.requiresMods()));
-            loadPack(dir,pack,theme,List.of(en,ru));
+            loadPack(doc,pack,theme,List.of(en,ru));
         }
         var children = new HashMap<String,List<String>>();
         var depth = new HashMap<String,Integer>();
@@ -110,22 +145,22 @@ public final class PackLoader {
 
     private String key(String raw) { return localKeys.getOrDefault(raw,raw); }
 
-    private void loadPack(Path dir, Pack pack, ThemeData theme,List<Map<String,String>> locales) throws IOException {
-        Path items=dir.resolve("emergency_items.json");
-        if (Files.exists(items)) {
+    private void loadPack(Map<String,Object> doc, Pack pack, ThemeData theme,List<Map<String,String>> locales) {
+        boolean edit=pack.id().equals(editing);
+        if (!objects(doc,"emergency").isEmpty()) {
             Set<String> ids=new HashSet<>();
-            for (var m:objects(read(items),"items")) emergency.add(new EmergencyItem(pack.id(),unique(ids,m),
+            for (var m:objects(doc,"emergency")) emergency.add(new EmergencyItem(pack.id(),unique(ids,m),
                     text(m,"item"),key(text(m,"labelKey")),positive(m,"count",1),positive(m,"cooldownSeconds",0)));
             require(!ids.isEmpty(),"Empty emergency_items.json");
         }
         var localGroups = new HashMap<String,Group>();
-        for (var m : objects(read(dir.resolve("chapter_groups.json")), "groups")) {
+        for (var m : objects(doc,"groups")) {
             String id = unique(groupIds, m);
             localGroups.put(id, new Group(id, pack.id(), key(text(m,"titleKey")), integer(m,"order",0), text(m,"icon"),
                     color(m,"accentHex",theme.color("text_secondary")), rgb(m,"titleColor"), flag(m,"defaultCollapsed"), strings(m,"requiresMods")));
         }
         Set<String> tableIds = new HashSet<>();
-        if (Files.isDirectory(dir.resolve("reward_tables"))) for (var m : files(dir.resolve("reward_tables"))) {
+        for (var m : objects(doc,"tables")) {
             String id = unique(tableIds, m);
             require(!tables.containsKey(id), "Duplicate table: " + id);
             var entries = objects(m,"entries").stream().map(e -> reward(e, true, tableIds)).toList();
@@ -136,16 +171,18 @@ public final class PackLoader {
         var local = new LinkedHashMap<String,Quest>();
         var positions = new HashMap<String,Node>();
         var enabled = new HashSet<String>();
-        for (var m : files(dir.resolve("chapters"))) {
+        require(!objects(doc,"chapters").isEmpty(),"Missing chapters");
+        for (var m : objects(doc,"chapters")) {
             String cid = unique(chapterIds, m);
+            require(!objects(m,"quests").isEmpty(),"Missing quests: "+cid);
             var group = localGroups.get(text(m,"groupId"));
             require(group != null, "Unknown group for " + cid);
             raw.put(cid, m);
-            if (mods.containsAll(group.requiresMods()) && mods.containsAll(strings(m,"requiresMods"))) enabled.add(cid);
+            if (edit || mods.containsAll(group.requiresMods()) && mods.containsAll(strings(m,"requiresMods"))) enabled.add(cid);
             String shape = shape(m,"defaultShape",theme.defaultShape());
             float size = size(m,"defaultSize",1);
             var presets=new HashMap<>(nodePresets.get(pack.id()));
-            presets.putAll(map(m.getOrDefault("nodePresets",Map.of())));
+            presets.putAll(presets(m));
             for (var item : objects(m,"quests")) {
                 unique(questIds, item);
                 String name=str(item,"nodePreset","");
@@ -165,7 +202,7 @@ public final class PackLoader {
         }
         for (String id : DagLayout.order(local)) {
             Quest q = local.get(id);
-            if (!enabled.contains(q.chapterId()) || !mods.containsAll(q.requiresMods())) continue;
+            if (!enabled.contains(q.chapterId()) || !edit && !mods.containsAll(q.requiresMods())) continue;
             if (q.dependencies().stream().filter(quests::containsKey).count() < q.needed()) continue;
             quests.put(id, q);
             byChapter.computeIfAbsent(q.chapterId(), k -> new ArrayList<>()).add(positions.get(id));
@@ -181,8 +218,7 @@ public final class PackLoader {
                 require(q != null && !q.chapterId().equals(cid) && links.add(target), "Invalid quest link: " + target);
                 if (quests.containsKey(target)) nodes.add(node(link, q, true));
             }
-            if (!enabled.contains(cid) || !byChapter.containsKey(cid)) continue;
-            nodes.addAll(byChapter.get(cid));
+            nodes.addAll(byChapter.getOrDefault(cid,List.of()));
             var placed = DagLayout.place(nodes, theme.baseNodeSizePx());
             if (!objects(m,"zones").isEmpty() && nodes.stream().anyMatch(n -> Float.isNaN(n.x())))
                 System.err.println("[KnoxQuest] "+cid+": explicit zones with automatic x/y; verify node positions after layout");
@@ -214,15 +250,16 @@ public final class PackLoader {
                 labels.add(new CanvasLabel(unique(labelIds,l),key(text(l,"textKey")),coord(l,"x"),coord(l,"y"),
                         rgb(l,"color"),scale,flag(l,"lockPosition"),target));
             }
-            active.add(new Chapter(cid, text(m,"groupId"), key(text(m,"titleKey")), text(m,"icon"), integer(m,"order",0),
+            Chapter chapter=new Chapter(cid, text(m,"groupId"), key(text(m,"titleKey")), text(m,"icon"), integer(m,"order",0),
                     shape(m,"defaultShape",theme.defaultShape()), size(m,"defaultSize",1), color(m,"bgTint",0),
                     flag(m,"hideUntilUnlocked"), strings(m,"requiresMods"), List.copyOf(zones), placed, List.copyOf(edges),
-                    rgb(m,"titleColor"),List.copyOf(labels),focus));
+                    rgb(m,"titleColor"),List.copyOf(labels),focus);
+            if (enabled.contains(cid) && byChapter.containsKey(cid)) active.add(chapter);
         }
         active.sort(Comparator.comparingInt(Chapter::order).thenComparing(Chapter::id));
         localGroups.values().stream().sorted(Comparator.comparingInt(Group::order).thenComparing(Group::id)).forEach(g -> {
             var list = active.stream().filter(c -> c.groupId().equals(g.id())).toList();
-            if (!list.isEmpty()) { groups.add(g); chapters.addAll(list); }
+            if (edit || !list.isEmpty()) { groups.add(g); chapters.addAll(list); }
         });
     }
 
@@ -241,6 +278,18 @@ public final class PackLoader {
         var tasks = new ArrayList<TaskSpec>();
         for (var t : objects(m,"tasks")) {
             TaskType type = TaskType.valueOf(text(t,"type"));
+            switch (type) {
+                case ITEM -> text(t,"item");
+                case SKILL -> text(t,"perk");
+                case FLUID -> text(t,"fluid");
+                case STAGE -> text(t,"stage");
+                case ANIMAL -> require(Set.of("KILL","BUTCHER","PET","MILK","SHEAR","FEED").contains(text(t,"action")),"Invalid animal action");
+                default -> {}
+            }
+            if (type==TaskType.VISIT || "ARRIVE".equals(t.get("action")) || t.containsKey("x") || t.containsKey("y")) {
+                coord(t,"x"); coord(t,"y"); integer(t,"z",0);
+                require(number(t,"radius",0)>=0,"Invalid radius");
+            }
             int count = positive(t,"count",positive(t,"level",positive(t,"amount",1)));
             require(type != TaskType.CHECKMARK || count == 1, "CHECKMARK count must be 1");
             var bonuses=new ArrayList<RewardSpec>();
@@ -271,12 +320,17 @@ public final class PackLoader {
 
     private RewardSpec reward(Map<String,Object> m, boolean entry, Set<String> tables) {
         var type = RewardType.valueOf(text(m,"type"));
+        if (m.containsKey("id")) id(m);
         String table = str(m,"tableId","");
+        require(table.isEmpty() || !entry && tables.contains(table),"Invalid table: "+table);
+        if (m.containsKey("fluidAmount")) { text(m,"fluid"); require(number(m,"fluidAmount",0)>0,"Invalid fluid amount"); }
+        if (m.containsKey("fluid")) { text(m,"fluid"); text(m,"item"); }
         switch (type) {
             case CHOICE, RANDOM, LOOT_CRATE, ALL_TABLE -> require(!entry && tables.contains(table), "Invalid table: " + table);
             case ITEM -> text(m,"item");
             case XP -> { text(m,"perk"); positive(m,"amount",0); }
-            default -> text(m,"labelKey");
+            case MAP_REVEAL -> { text(m,"labelKey"); coord(m,"x"); coord(m,"y"); positive(m,"w",0); positive(m,"h",0); }
+            default -> { text(m,"labelKey"); text(m,type.name().toLowerCase(Locale.ROOT)); }
         }
         float weight = number(m,"weight",entry ? 0 : 1);
         require(weight > 0, "Invalid weight");
@@ -349,7 +403,17 @@ public final class PackLoader {
         String id = id(m); require(ids.add(id), "Duplicate id: " + id); return id;
     }
     private static String id(Map<String,Object> m) {
-        String id = text(m,"id"); require(id.matches("[a-z0-9_]+"), "Invalid id: " + id); return id;
+        return PackWriter.id(text(m,"id"));
+    }
+    private static Map<String,Object> presets(Map<String,Object> m) {
+        var presets=map(m.getOrDefault("nodePresets",Map.of()));
+        presets.forEach((key,value)->{
+            PackWriter.id(key); var p=map(value);
+            shape(p,"shape","circle"); size(p,"size",1);
+            float scale=number(p,"iconScale",1);
+            require(scale>=.3f && scale<=1,"Invalid preset: "+key);
+        });
+        return presets;
     }
     private static String str(Map<String,Object> m, String k, String fallback) { return m.containsKey(k) ? text(m,k) : fallback; }
     private static String text(Map<String,Object> m, String k) {
@@ -365,7 +429,9 @@ public final class PackLoader {
     private static float number(Map<String,Object> m, String k, float fallback) {
         float n = ((Number)m.getOrDefault(k,fallback)).floatValue(); require(Float.isFinite(n), "Invalid " + k); return n;
     }
-    private static float coord(Map<String,Object> m, String k) { return number(m,k,Float.NaN); }
+    private static float coord(Map<String,Object> m, String k) {
+        require(m.containsKey(k),"Missing coordinate: "+k); return number(m,k,0);
+    }
     private static float size(Map<String,Object> m, String k, float fallback) {
         if (!m.containsKey(k)) return fallback;
         float n = number(m,k,fallback);

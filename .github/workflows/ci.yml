@@ -40,5 +40,6 @@ jobs:
           mkdir -p java/build/ci-core
           javac --release 21 -encoding UTF-8 -d java/build/ci-core \
             java/src/main/java/io/github/xhthc/knoxquest/core/*.java \
+            java/src/main/java/io/github/xhthc/knoxquest/editor/*.java \
             java/src/test/java/io/github/xhthc/knoxquest/CoreUnitTests.java
           java -Dknoxquest.mod.dir=mod/42 -cp java/build/ci-core io.github.xhthc.knoxquest.CoreUnitTests

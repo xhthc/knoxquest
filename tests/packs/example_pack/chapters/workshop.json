@@ -1,0 +1,187 @@
+{
+  "id": "workshop",
+  "titleColor": "#B6D7AA",
+  "groupId": "camp",
+  "titleKey": "IGUI_KnoxQuest_Example_Ch_workshop",
+  "icon": "Base.Saw",
+  "order": 20,
+  "defaultShape": "rsquare",
+  "defaultSize": 1,
+  "bgTint": "#3EC47C",
+  "hideUntilUnlocked": false,
+  "zones": [
+    {
+      "id": "entry",
+      "labelKey": "IGUI_KnoxQuest_Example_workshop_entry",
+      "x": -0.95,
+      "y": -2.0,
+      "w": 4.0,
+      "h": 4.05,
+      "tintHex": "#3EC47C"
+    },
+    {
+      "id": "exit",
+      "labelKey": "IGUI_KnoxQuest_Example_workshop_exit",
+      "x": 3.28,
+      "y": -2.0,
+      "w": 3.92,
+      "h": 4.05,
+      "tintHex": "#96AEC6"
+    }
+  ],
+  "quests": [
+    {
+      "id": "bench",
+      "chapterId": "workshop",
+      "titleKey": "IGUI_KnoxQuest_Example_Q_bench_Title",
+      "descKey": "IGUI_KnoxQuest_Example_Q_bench_Desc",
+      "icon": "Base.Saw",
+      "shape": "gear",
+      "x": 0,
+      "y": 0,
+      "dependencies": [],
+      "tasks": [
+        {
+          "id": "t0",
+          "type": "CHECKMARK",
+          "labelKey": "IGUI_KnoxQuest_Example_bench_Task0"
+        }
+      ],
+      "rewards": [
+        {
+          "type": "ITEM",
+          "item": "Base.Nails",
+          "count": 10,
+          "id": "r0"
+        }
+      ],
+      "tier": "milestone",
+      "autoClaim": true
+    },
+    {
+      "id": "lumber",
+      "chapterId": "workshop",
+      "titleKey": "IGUI_KnoxQuest_Example_Q_lumber_Title",
+      "descKey": "IGUI_KnoxQuest_Example_Q_lumber_Desc",
+      "icon": "Base.Plank",
+      "shape": "square",
+      "x": 2.08,
+      "y": -0.9,
+      "dependencies": [
+        "bench"
+      ],
+      "tasks": [
+        {
+          "id": "t0",
+          "type": "ITEM",
+          "labelKey": "IGUI_KnoxQuest_Example_lumber_Task0",
+          "item": "Base.Plank",
+          "count": 3
+        }
+      ],
+      "rewards": [
+        {
+          "type": "ITEM",
+          "item": "Base.Woodglue",
+          "count": 1,
+          "id": "r0"
+        }
+      ]
+    },
+    {
+      "id": "sawing",
+      "chapterId": "workshop",
+      "titleKey": "IGUI_KnoxQuest_Example_Q_sawing_Title",
+      "descKey": "IGUI_KnoxQuest_Example_Q_sawing_Desc",
+      "icon": "Base.WoodAxe",
+      "shape": "octagon",
+      "x": 2.08,
+      "y": 0.88,
+      "dependencies": [
+        "bench"
+      ],
+      "tasks": [
+        {
+          "id": "t0",
+          "type": "CRAFT",
+          "labelKey": "IGUI_KnoxQuest_Example_sawing_Task0",
+          "target": "SawLogs"
+        }
+      ],
+      "rewards": [
+        {
+          "type": "XP",
+          "perk": "Woodwork",
+          "amount": 50,
+          "icon": "Base.BookCarpentry1",
+          "id": "r0"
+        }
+      ]
+    },
+    {
+      "id": "joinery",
+      "chapterId": "workshop",
+      "titleKey": "IGUI_KnoxQuest_Example_Q_joinery_Title",
+      "descKey": "IGUI_KnoxQuest_Example_Q_joinery_Desc",
+      "icon": "Base.BookCarpentry1",
+      "shape": "rsquare",
+      "x": 4.24,
+      "y": 0,
+      "dependencies": [
+        "bench",
+        "lumber",
+        "sawing"
+      ],
+      "tasks": [
+        {
+          "id": "t0",
+          "type": "SKILL",
+          "labelKey": "IGUI_KnoxQuest_Example_joinery_Task0",
+          "perk": "Woodwork",
+          "level": 2
+        }
+      ],
+      "rewards": [
+        {
+          "type": "RECIPE",
+          "labelKey": "IGUI_KnoxQuest_Example_Reward_RECIPE",
+          "icon": "Base.Notebook",
+          "recipe": "MakeWoodenBoxTrap",
+          "id": "r0"
+        }
+      ],
+      "dependencyMode": "one",
+      "minRequiredDependencies": 2
+    },
+    {
+      "id": "storehouse",
+      "chapterId": "workshop",
+      "titleKey": "IGUI_KnoxQuest_Example_Q_storehouse_Title",
+      "descKey": "IGUI_KnoxQuest_Example_Q_storehouse_Desc",
+      "icon": "Base.NailsBox",
+      "shape": "hexagon",
+      "x": 6.26,
+      "y": 0,
+      "dependencies": [
+        "joinery"
+      ],
+      "tasks": [
+        {
+          "id": "t0",
+          "type": "BUILD",
+          "labelKey": "IGUI_KnoxQuest_Example_storehouse_Task0",
+          "target": "Wood_Crate_Lvl1"
+        }
+      ],
+      "rewards": [
+        {
+          "type": "ALL_TABLE",
+          "tableId": "tools",
+          "icon": "Base.Hammer",
+          "id": "r0"
+        }
+      ],
+      "tier": "key"
+    }
+  ]
+}

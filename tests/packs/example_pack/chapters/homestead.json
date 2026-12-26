@@ -1,0 +1,158 @@
+{
+  "id": "homestead",
+  "titleColor": "#BFD39B",
+  "groupId": "camp",
+  "titleKey": "IGUI_KnoxQuest_Example_Ch_homestead",
+  "icon": "Base.AnimalFeedBag",
+  "order": 30,
+  "defaultShape": "rsquare",
+  "defaultSize": 1,
+  "bgTint": "#3EC47C",
+  "hideUntilUnlocked": false,
+  "zones": [
+    {
+      "id": "entry",
+      "labelKey": "IGUI_KnoxQuest_Example_homestead_entry",
+      "x": -0.95,
+      "y": -2.0,
+      "w": 4.0,
+      "h": 4.05,
+      "tintHex": "#3EC47C"
+    },
+    {
+      "id": "exit",
+      "labelKey": "IGUI_KnoxQuest_Example_homestead_exit",
+      "x": 3.28,
+      "y": -2.0,
+      "w": 3.92,
+      "h": 4.05,
+      "tintHex": "#96AEC6"
+    }
+  ],
+  "quests": [
+    {
+      "id": "yard",
+      "chapterId": "homestead",
+      "titleKey": "IGUI_KnoxQuest_Example_Q_yard_Title",
+      "descKey": "IGUI_KnoxQuest_Example_Q_yard_Desc",
+      "icon": "Base.Twine",
+      "shape": "circle",
+      "x": 2.08,
+      "y": 0,
+      "dependencies": [
+        "bench"
+      ],
+      "tasks": [
+        {
+          "id": "t0",
+          "type": "CHECKMARK",
+          "labelKey": "IGUI_KnoxQuest_Example_yard_Task0"
+        }
+      ],
+      "rewards": [
+        {
+          "type": "ITEM",
+          "item": "Base.Twine",
+          "count": 1,
+          "id": "r0"
+        }
+      ]
+    },
+    {
+      "id": "flock",
+      "chapterId": "homestead",
+      "titleKey": "IGUI_KnoxQuest_Example_Q_flock_Title",
+      "descKey": "IGUI_KnoxQuest_Example_Q_flock_Desc",
+      "icon": "Base.AnimalFeedBag",
+      "shape": "heart",
+      "x": 4.24,
+      "y": -0.9,
+      "dependencies": [
+        "yard"
+      ],
+      "tasks": [
+        {
+          "id": "t0",
+          "type": "ANIMAL",
+          "labelKey": "IGUI_KnoxQuest_Example_flock_Task0",
+          "action": "FEED"
+        }
+      ],
+      "rewards": [
+        {
+          "type": "ITEM",
+          "item": "Base.Egg",
+          "count": 2,
+          "id": "r0"
+        }
+      ]
+    },
+    {
+      "id": "fish",
+      "chapterId": "homestead",
+      "titleKey": "IGUI_KnoxQuest_Example_Q_fish_Title",
+      "descKey": "IGUI_KnoxQuest_Example_Q_fish_Desc",
+      "icon": "Base.FishingRod",
+      "shape": "pentagon",
+      "x": 4.24,
+      "y": 0.88,
+      "dependencies": [
+        "yard"
+      ],
+      "tasks": [
+        {
+          "id": "t0",
+          "type": "FISH",
+          "labelKey": "IGUI_KnoxQuest_Example_fish_Task0"
+        }
+      ],
+      "rewards": [
+        {
+          "type": "ITEM",
+          "item": "Base.FishingLine",
+          "count": 1,
+          "id": "r0"
+        }
+      ],
+      "optional": true
+    },
+    {
+      "id": "pantry",
+      "chapterId": "homestead",
+      "titleKey": "IGUI_KnoxQuest_Example_Q_pantry_Title",
+      "descKey": "IGUI_KnoxQuest_Example_Q_pantry_Desc",
+      "icon": "Base.TinnedBeans",
+      "shape": "diamond",
+      "x": 6.26,
+      "y": 0,
+      "dependencies": [
+        "flock",
+        "fish"
+      ],
+      "tasks": [
+        {
+          "id": "t0",
+          "type": "CHECKMARK",
+          "labelKey": "IGUI_KnoxQuest_Example_pantry_Task0"
+        }
+      ],
+      "rewards": [
+        {
+          "type": "RANDOM",
+          "tableId": "starter_crate",
+          "icon": "Base.TinnedBeans",
+          "id": "r0"
+        }
+      ],
+      "dependencyMode": "one",
+      "tier": "milestone"
+    }
+  ],
+  "quest_links": [
+    {
+      "questId": "bench",
+      "x": 0,
+      "y": 0
+    }
+  ]
+}

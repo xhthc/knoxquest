@@ -1,0 +1,10 @@
+{
+  "id": "starter_crate",
+  "titleKey": "IGUI_KnoxQuest_Example_Crate_Starter",
+  "rolls": 1,
+  "entries": [
+    {"type":"ITEM", "item":"Base.TinnedBeans", "count":2, "weight":40},
+    {"type":"ITEM", "item":"Base.AlcoholBandage", "count":2, "weight":35},
+    {"type":"ITEM", "item":"Base.Battery", "count":2, "weight":25}
+  ]
+}
