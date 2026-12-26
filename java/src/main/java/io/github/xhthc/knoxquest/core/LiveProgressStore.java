@@ -26,7 +26,7 @@ public final class LiveProgressStore extends SnapshotStore {
 
     private void clearState() {
         connected=admin=false;
-        serverDone.clear(); progress.clear(); choices.clear(); claimedRewards.clear(); toasts.clear();
+        serverDone.clear(); progress.clear(); choices.clear(); claimedRewards.clear();
         profile=Profile.EMPTY; deadlines.clear();
     }
 
@@ -54,14 +54,16 @@ public final class LiveProgressStore extends SnapshotStore {
 
     public void drain() {
         boolean dirty=false, notify=false;
-        if (rendered!=current) { rendered=current; clearState(); dirty=true; }
+        if (rendered!=current) { rendered=current; clearState(); toasts.clear(); dirty=true; }
         if (getSnapshot()==null) return;
         for (Reply reply;(reply=rendered.replies.poll())!=null;) {
             String[] tokens=reply.data().split(";");
             switch (reply.type()) {
                 case "snapshot", "admin_snapshot" -> {
-                    clearState(); connected=true; admin=reply.type().equals("admin_snapshot"); notify=false;
-                    profile=profile(tokens);
+                    var incoming=profile(tokens);
+                    if (!connected || !profile.user().equals(incoming.user())) { toasts.clear(); notify=false; }
+                    clearState(); connected=true; admin=reply.type().equals("admin_snapshot");
+                    profile=incoming;
                 }
                 case "quest_completed", "reward_ready" -> notify=true;
                 case "progress_delta", "reward_claimed" -> {}
@@ -94,7 +96,12 @@ public final class LiveProgressStore extends SnapshotStore {
 
     private void send(String intent) { if (active()) rendered.intents.add(intent); }
     @Override public void action(String command,String value) { send(command+":"+value); }
-    @Override public void toggleCheck(String id,String task) { send("submit_task:"+id+":"+task); }
+    @Override public void toggleCheck(String id,String task) {
+        var s=getSnapshot();
+        if (!active() || s.state(id).blocked()) return;
+        var q=s.book().quests().get(id);
+        for (var t:s.tasks(q)) if (t.id().equals(task)) send("submit_task:"+id+":"+task);
+    }
     @Override public void inspect(String id) { send("check_inventory:"+id); }
     @Override public void preview(String id) { if (admin()) send("dev_complete:"+id); }
     @Override public void reset() { if (admin()) send("reset_progress"); }

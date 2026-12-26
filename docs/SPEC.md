@@ -1,6 +1,6 @@
 # KnoxQuest specification
 
-## Phase 4 client [OFFLINE-VERIFIED]
+## Phase 4.6 client [OFFLINE-VERIFIED]
 
 The Project Zomboid 42.23.0 client reads external JSON at sync, first open and Ctrl+R. An acknowledged SP or MP session enables server actions. A missing handshake leaves the UI read-only except for local display settings, pins and navigation. See [pack format](PACK_FORMAT.md) for examples and [schemas](../schemas/) for field types.
 
@@ -9,6 +9,9 @@ The Project Zomboid 42.23.0 client reads external JSON at sync, first open and C
 - `dependencies` form a pack-local DAG. `dependencyMode` is `"all"` or `"one"`; a positive `minRequiredDependencies` takes precedence. `hideUntilDepsComplete`, `hideDependencyLines` and `hideLockIcon` affect presentation. `requiresMods` filters packs, groups, chapters and quests.
 - Quest `optional` excludes the quest from completion totals. Task `optional` excludes the task from required progress. Its `bonusRewards` join the claim when the task reaches its target. `autoClaim` skips choices. The preview runs no timers and cannot issue items.
 - Descriptions accept line breaks, `**bold**`, `{#RRGGBB}color{}` and `[[quest:quest_id|Label]]`. [OFFLINE-VERIFIED] Phase 4.5 retains the RGB value in parsed spans and draws emphasis in the preset accent to keep it readable on both dark and parchment panels. Chapter visits and quest jumps enter local history. Smart Pin runs once per request in the active chapter. The book keeps pins, progress, choices and cameras in memory. [Client settings](DESIGN_SYSTEM.md) live outside the JAR.
+
+- The chapter list and action rail flank a full-height canvas. The gift opens a chapter and quest list of outstanding rewards. A single claim can select an individual choice without resolving other groups. Bulk collection skips choices. Ctrl+F includes descriptions, item types, quest IDs and tags. `#tag` selects an exact tag. Hidden chapters never contribute targets to side lists, graph references or search. Edit Mode is a disabled SP/admin control.
+- A chapter or quest can require `sequentialTasks`. Each unfinished required task hides and blocks subsequent tasks. A quest's explicit setting overrides the chapter. `maxCompletableDependents` caps completed direct children. The server blocks excluded branches, and the client removes them from required totals. A parent can hide them. A chapter completion banner requires a transition from incomplete to complete. Optional completions do not repeat it.
 
 ## Task types (20) [OFFLINE-VERIFIED]
 
@@ -44,7 +47,8 @@ Dedicated servers use Lua. `request_sync`, `check_inventory`, `submit_task`, `cl
 - A quest reward normally pays each username once per cycle, including choices and physical crates. With `teamReward: true` the first successful claimant receives it for the group. A solo player counts as a group of one. `select_title` accepts a personal unlock ID in `title`, or an empty string to clear it. Titles appear only in the book.
 - Positive `cooldownSeconds`, `schedule: daily` or `schedule: weekly` imply repeatability. Use the longer of the cooldown and a rolling 24-hour or 7-day interval. `none` adds no delay. An explicit `repeatable: true` without a delay has a one-second minimum. The window starts at completion and extends on payout. At expiry the quest needs fresh progress before another claim. Other quests, stages and titles persist.
 - Repeatable level, stage, survival and visit tasks require an explicit Check each cycle. The server checks its own values. Both loaders use direct parent completions for prerequisites, including when a more distant ancestor resets. Missing shared claim history blocks access to a saved team.
-- Settings → Emergency items reads `emergency_items.json` from each active pack. `claim_emergency_item` accepts only `packId` and `itemId` as selectors. The server chooses item type, quantity and cooldown. Timers belong to the username, not to a team or character. The client counts down from server seconds; reaching zero never authorizes a grant.
+- The right rail lists emergency items when a pack supplies `emergency_items.json`. `claim_emergency_item` accepts only `packId` and `itemId` as selectors. The server chooses item type, quantity and cooldown. Timers belong to the username. The client counts down from server seconds; reaching zero never authorizes a grant.
+- `request_sync.suppressAllAutoclaim` and `suppress_autoclaim.enabled` accept booleans for the sender. A shared `STAGE` updates the entire team's stage set once. A join that would overfill any branch limit leaves the invitation and both histories intact. [ADR-012](DECISIONS.md) defines reset and merge behavior.
 
 [UNVERIFIED] Validate the Teams modal, long localized names, timer display, native deliveries and save/reconnect behavior in SP and MP. See [ADR-010](DECISIONS.md#adr-010-team-membership-claims-and-cooldowns-offline-verified).
 

@@ -33,7 +33,7 @@
         "x":{"type":"number"}, "y":{"type":"number"}, "size":{"$ref":"#/$defs/size"}, "shape":{"$ref":"#/$defs/shape"},
         "nodePreset":{"$ref":"pack.schema.json#/$defs/id"}, "iconScale":{"$ref":"#/$defs/iconScale"},
         "hideDependentLines":{"type":"boolean"}, "sequentialTasks":{"type":"boolean"},
-        "maxCompletableDependents":{"type":"integer","minimum":1}, "hideExcludedDependents":{"type":"boolean"},
+        "maxCompletableDependents":{"$ref":"pack.schema.json#/$defs/count"}, "hideExcludedDependents":{"type":"boolean"},
         "tags":{"type":"array","uniqueItems":true,"items":{"$ref":"pack.schema.json#/$defs/text"}},
         "optional":{"type":"boolean"}, "tier":{"enum":["standard","milestone","key"]},
         "dependencies":{"type":"array","uniqueItems":true,"items":{"$ref":"pack.schema.json#/$defs/id"}},

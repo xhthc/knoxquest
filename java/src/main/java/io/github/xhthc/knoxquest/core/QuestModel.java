@@ -7,7 +7,8 @@ public final class QuestModel {
     private QuestModel() {}
 
     public enum QuestState {
-        LOCKED, AVAILABLE, IN_PROGRESS, COMPLETE_UNCLAIMED, CLAIMED;
+        LOCKED, AVAILABLE, IN_PROGRESS, COMPLETE_UNCLAIMED, CLAIMED, EXCLUDED;
+        public boolean blocked() { return this==LOCKED || this==EXCLUDED; }
         public boolean done() { return this == COMPLETE_UNCLAIMED || this == CLAIMED; }
     }
     public enum TaskType { CHECKMARK, ITEM, FLUID, SKILL, KILL, CRAFT, BUILD, EAT, SURVIVE, ANIMAL,
@@ -29,11 +30,21 @@ public final class QuestModel {
     }
     private static double luminance(int c) { return .05+.2126*linear(c)+.7152*linear(c>>8)+.0722*linear(c>>16); }
     public static int readable(int color,int surface) {
+        return contrast(color,surface,4.5);
+    }
+    public static int canvasEdge(int color,int bg,float opacity) {
+        // Check the brightest possible backdrop for a dark preset, the darkest for parchment.
+        int world=luminance(bg)>.229?0:255, surface=0xff000000;
+        for (int shift=0;shift<24;shift+=8)
+            surface|=Math.round((bg>>shift&255)*opacity+world*(1-opacity))<<shift;
+        return contrast(color,surface,opacity<1?3.3:3);
+    }
+    private static int contrast(int color,int surface,double minimum) {
         double bg=luminance(surface);
         int target=bg>.229 ? 0 : 255, result=color;
         for (int step=1;step<=16;step++) {
             double ratio=luminance(result)/bg;
-            if (ratio>=4.5 || ratio<=1/4.5) break;
+            if (ratio>=minimum || ratio<=1/minimum) break;
             result=0xff000000;
             for (int shift=0;shift<24;shift+=8)
                 result|=(((color>>shift&255)*(16-step)+target*step)/16)<<shift;
@@ -66,7 +77,8 @@ public final class QuestModel {
                         String dependencyMode, int minRequiredDependencies, boolean hideUntilDepsComplete,
                         boolean hideDependencyLines, boolean hideLockIcon, boolean autoClaim, boolean repeatable,
                         int cooldownSeconds, String schedule, List<String> requiresMods, List<TaskSpec> tasks, List<RewardSpec> rewards,
-                        float iconScale, boolean hideDependentLines, List<String> tags) {
+                        float iconScale, boolean hideDependentLines, List<String> tags, boolean sequentialTasks,
+                        int maxCompletableDependents, boolean hideExcludedDependents) {
         public float scale() { return size; }
         public int needed() {
             if (minRequiredDependencies > 0) return minRequiredDependencies;
@@ -115,7 +127,7 @@ public final class QuestModel {
         }
     }
     public record Camera(float panX, float panY, float zoom) {}
-    public record Toast(String questId, long started, boolean ready) {}
+    public record Toast(String questId, long started, boolean ready, boolean chapter) {}
     public record Count(int done, int total, int ready) {}
     public record Profile(String user,String name,String owner,String color,List<String> members,
                           Map<String,String> invites,String title,List<String> titles) {
@@ -135,8 +147,21 @@ public final class QuestModel {
         public boolean shown(Zone z) { return !z.hideUntilUnlocked || state(z.unlockQuestId).done(); }
         public List<RewardSpec> rewards(Quest q) { return q.earned(progress); }
         public int value(Quest q, TaskSpec t) { return progress.getOrDefault(q.id + ":" + t.id, 0); }
+        public List<TaskSpec> tasks(Quest q) {
+            if (q.sequentialTasks) for (int i=0;i<q.tasks.size();i++) {
+                var t=q.tasks.get(i);
+                if (!t.optional && value(q,t)<t.target) return q.tasks.subList(0,i+1);
+            }
+            return q.tasks;
+        }
+        public List<String> wingIds(Quest q,int dir) {
+            return (dir<0?q.dependencies:book.unlocks.getOrDefault(q.id,List.of())).stream().filter(visible::contains).toList();
+        }
         public boolean claimed(Quest q, RewardSpec r) { return claimedRewards.contains(q.id+":"+r.id); }
-        public int choice(Quest q, RewardSpec r) { return choices.getOrDefault(q.id + ":" + r.id, -1); }
+        public int choice(Quest q, RewardSpec r) {
+            int index=choices.getOrDefault(q.id+":"+r.id,-1);
+            return index>=0 && r.type==RewardType.CHOICE && index<book.tables.get(r.tableId).entries.size()?index:-1;
+        }
         public float fraction(Quest q) {
             if (state(q.id).done()) return 1;
             float sum = 0; int required=0;

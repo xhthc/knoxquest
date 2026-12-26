@@ -76,8 +76,18 @@ function S.snapshot(p,c)
 end
 
 local function dispatch(p,cmd,a,c)
+    local steps={}
     if cmd=='request_sync' or cmd=='reset_progress' then
         local now=getTimestampMs()
+        if cmd=='request_sync' then
+            if type(a.suppressAllAutoclaim)=='boolean' then c.state.suppressAllAutoclaim=a.suppressAllAutoclaim
+            elseif c.state.suppressAllAutoclaim==nil then c.state.suppressAllAutoclaim=false end
+            local deferred=c.deferred
+            c.deferred=nil
+            if deferred and not c.state.suppressAllAutoclaim then
+                for id,q in pairs(deferred) do if D.quests[id]==q then S.claim(p,c,{q}) end end
+            end
+        end
         if cmd=='request_sync' and a.packs and (not c.probeAt or now<c.probeAt or now-c.probeAt>=30000) then
             c.probeAt=now
             D.include(a.packs)
@@ -88,8 +98,11 @@ local function dispatch(p,cmd,a,c)
             if not S.admin(p) or c.team then return end
             c=S.context(p,true)
         end
-        if S.refresh then S.refresh(p,c) end
+        if S.refresh then S.refresh(p,c,steps) end
         S.snapshot(p,c)
+    elseif cmd=='suppress_autoclaim' then
+        if type(a.enabled)=='boolean' then c.state.suppressAllAutoclaim=a.enabled end
+        return
     elseif string.sub(cmd,1,5)=='team_' then return S.teamCommand(p,c,cmd,a)
     elseif cmd=='claim_emergency_item' then S.emergency(p,c,a.packId,a.itemId)
     elseif cmd=='select_title' then
@@ -101,17 +114,17 @@ local function dispatch(p,cmd,a,c)
     elseif cmd=='open_crate' then S.openCrate(p,c,a.itemId)
     elseif cmd=='loot_source' and S.source then S.source(p,c,a)
     elseif cmd=='loot' and S.loot then S.loot(p,c,a.itemId)
-    elseif cmd=='check_inventory' and not a.questId then S.inventory(p,c)
+    elseif cmd=='check_inventory' and not a.questId then S.inventory(p,c,nil,nil,steps)
     else
         local q=D.quests[a.questId]
-        if not q or not K.unlocked(q,c.done) then return end
-        if cmd=='check_inventory' then S.inventory(p,c,q.id)
+        if not q or not S.available(c,q) then return end
+        if cmd=='check_inventory' then S.inventory(p,c,q.id,nil,steps)
         elseif cmd=='submit_task' and type(a.taskId)=='string' then
             for _,t in ipairs(q.tasks) do
                 if t.id==a.taskId then
-                    if t.type=='CHECKMARK' then S.advance(p,c,q,t,1)
-                    elseif t.type=='ITEM' or t.type=='FLUID' then S.inventory(p,c,q.id,t.id)
-                    elseif S.condition and S.duration(q) then S.condition(p,c,q,t,true) end
+                    if t.type=='CHECKMARK' then S.advance(p,c,q,t,1,steps)
+                    elseif t.type=='ITEM' or t.type=='FLUID' then S.inventory(p,c,q.id,t.id,steps)
+                    elseif S.condition and S.duration(q) then S.condition(p,c,q,t,true,steps) end
                     break
                 end
             end
@@ -120,7 +133,7 @@ local function dispatch(p,cmd,a,c)
             for _,t in ipairs(q.tasks) do S.advance(p,c,q,t,K.target(t)) end
         end
     end
-    if c.refresh and S.refresh then S.refresh(p,c) end
+    if c.refresh and S.refresh then S.refresh(p,c,steps) end
 end
 
 function S.handle(p,cmd,args)

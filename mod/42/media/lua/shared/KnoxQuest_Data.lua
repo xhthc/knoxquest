@@ -38,6 +38,10 @@ end
 
 local function checkQuest(q, tables)
     local tasks, rewards, deps = {},{},{}
+    assert(q.sequentialTasks==nil or type(q.sequentialTasks)=='boolean','Invalid task sequence flag')
+    assert(q.hideExcludedDependents==nil or type(q.hideExcludedDependents)=='boolean','Invalid exclusion flag')
+    local cap=q.maxCompletableDependents
+    assert(cap==nil or type(cap)=='number' and cap>0 and cap<=2147483647 and cap==math.floor(cap),'Invalid dependent limit')
     assert(q.repeatable==nil or type(q.repeatable)=='boolean','Invalid repeat flag')
     local delay=q.cooldownSeconds==nil and 0 or q.cooldownSeconds
     assert(type(delay)=='number' and delay>=0 and delay<=2147483647 and delay==math.floor(delay),'Invalid cooldown')
@@ -51,6 +55,7 @@ local function checkQuest(q, tables)
     assert(#q.tasks>0, 'Missing tasks')
     for _,t in ipairs(q.tasks) do
         register(tasks,t.id,true)
+        assert(t.optional==nil or type(t.optional)=='boolean','Invalid optional task flag')
         local n=K.target(t)
         assert(type(n)=='number' and n>0 and n==math.floor(n) and n<=2147483647, 'Invalid target')
         if t.type=='CHECKMARK' then assert(n==1) end
@@ -123,8 +128,10 @@ function D.load(extra)
         for _,ch in ipairs(documents(mod,path..'chapters')) do
             register(chapterIds,ch.id,true)
             assert(groups[ch.groupId]~=nil, 'Unknown group')
+            assert(ch.sequentialTasks==nil or type(ch.sequentialTasks)=='boolean','Invalid chapter sequence flag')
             for _,q in ipairs(ch.quests) do
                 register(all,q.id,true)
+                if q.sequentialTasks==nil then q.sequentialTasks=ch.sequentialTasks end
                 checkQuest(q,localTables)
                 localQuests[q.id]=q
                 enabled[q.id]=groups[ch.groupId] and K.enabled(ch,mods) and K.enabled(q,mods)

@@ -170,6 +170,7 @@ task.consume=nil
 local incoming={'submit_task:ex_welcome:t_read_intro','claim_reward:ex_welcome:r0'}
 local replies={}
 KnoxQuestBridge={isOverlayOpen=function() return false end, disconnect=function() end,
+    suppressAllAutoclaim=function() return true end,
     pollIntent=function() return table.remove(incoming,1) end,
     receive=function(cmd,data) replies[cmd]=data end}
 function getSpecificPlayer() return p end
@@ -178,11 +179,37 @@ local clientTick=Events.OnTick.fire
 p=player('local')
 Events.OnTick.fire()
 assert(replies.admin_snapshot and replies.reward_claimed=='c:ex_welcome:r0=1' and #p:getInventory().items==2)
+assert(saved['local'].suppressAllAutoclaim==true,'missing sync preference')
+do
+    local speed,reads,writes,open=3,0,0,false
+    function getGameSpeed() reads=reads+1; return speed end
+    function setGameSpeed(n) writes=writes+1; speed=n end
+    function KnoxQuestBridge.pauseInSingleplayer() return true end
+    function KnoxQuestBridge.isOverlayOpen() return open end
+    local function pauseTick(visible) open=visible; Events.OnTickEvenPaused.fire() end
+    incoming={'suppress_autoclaim:false'}
+    pauseTick(true); pauseTick(true)
+    assert(speed==0 and writes==1 and #incoming==1 and saved['local'].suppressAllAutoclaim,'pause dispatched or rewrote speed')
+    pauseTick(false); assert(speed==3 and writes==2,'failed to restore fast-forward')
+    speed=0; pauseTick(true); pauseTick(false)
+    assert(speed==0 and writes==2,'book took ownership of an existing pause')
+    local before,client=reads,isClient
+    speed=2; mp=true; pauseTick(true); pauseTick(false); mp=false
+    isClient=function() return true end; pauseTick(true); pauseTick(false); isClient=client
+    assert(reads==before and writes==2 and speed==2,'multiplayer touched game speed')
+    getGameSpeed,setGameSpeed,KnoxQuestBridge.pauseInSingleplayer=nil,nil,nil
+end
 Events.OnTick.fire()
 assert(#p:getInventory().items==2)
+assert(saved['local'].suppressAllAutoclaim==false,'toggle did not re-enable autoclaim')
+incoming={'suppress_autoclaim:true'}; Events.OnTick.fire()
+assert(saved['local'].suppressAllAutoclaim==true and not saved.tester.suppressAllAutoclaim,'toggle not bound to sender')
+KnoxQuestBridge.suppressAllAutoclaim=nil
 p=player('replacement')
 p.slot='local'
 Events.OnTick.fire()
+assert(saved['local'].suppressAllAutoclaim==true,'missing optional bridge getter cleared preference')
+incoming={'suppress_autoclaim:false'}; Events.OnTick.fire()
 command('claim_reward','ex_welcome',nil,'r0')
 assert(#p:getInventory().items==0 and KnoxQuestServer.context(p).state.done.ex_welcome)
 local S,D=KnoxQuestServer,KnoxQuestData
@@ -217,6 +244,7 @@ load('server/KnoxQuest_Trackers')
 Events.OnGameStart.fire()
 command('submit_task','bench','t0')
 local tracker=S.context(p).state
+assert(tracker.claims['bench:r0'] and #p:getInventory().items==10,'client toggle failed to resume automatic grants')
 local make={character=p,craftRecipe={getName=function() return 'SawLogs' end}}
 ISHandcraftAction.performRecipe(make)
 assert(not tracker.done.sawing)
@@ -735,8 +763,205 @@ end
 filters()
 local total=0
 D.quests.eq.rewards={{type='ITEM',id='reserved',item='Base.Pencil'}}
+local grant=Actions.addOrDropItem
 Actions.addOrDropItem=function() total=total+1; error('Injected failure after grant') end
 command('claim_reward','eq',nil,'reserved')
 command('claim_reward','eq',nil,'reserved')
 assert(total==1 and tracker.pending['eq:reserved'] and not tracker.claims['eq:reserved'])
+Actions.addOrDropItem=grant
+
+local function progression()
+    mp=true
+    local failures={}
+    local function verify(ok,msg) if not ok then failures[#failures+1]=msg end end
+    local function demo(fields)
+        remote[base..'chapters/demo.json']='{"id":"ec","groupId":"eg",'..fields..'}'
+        return pcall(D.load,{Story={extra=true}})
+    end
+    local quest='"quests":[{"id":"eq","tasks":[{"type":"CHECKMARK","id":"t"}]'
+    verify(not demo('"sequentialTasks":1,'..quest..'}]'),'invalid chapter sequence')
+    verify(not demo(string.gsub(quest,'"id":"t"','"id":"t","optional":"false"')..'}]'),'invalid optional gate')
+    for _,field in ipairs({'"sequentialTasks":"false"','"hideExcludedDependents":1',
+        '"maxCompletableDependents":0','"maxCompletableDependents":-1','"maxCompletableDependents":1.5','"maxCompletableDependents":"2"'}) do
+        verify(not demo(quest..','..field..'}]'),'accepted '..field)
+    end
+    assert(demo(quest..',"sequentialTasks":true}]'))
+    verify(D.quests.eq.sequentialTasks,'quest opt-in')
+    assert(demo([["sequentialTasks":true,"quests":[
+        {"id":"trail","tasks":[{"type":"KILL","id":"a"},{"type":"CHECKMARK","id":"extra","optional":true},
+            {"type":"KILL","id":"b"}]},
+        {"id":"free","sequentialTasks":false,"tasks":[{"type":"KILL","id":"a"},{"type":"KILL","id":"b"}]},
+        {"id":"take","tasks":[{"type":"CHECKMARK","id":"a"},{"type":"LOOT","id":"b"}]},
+        {"id":"supply","tasks":[{"type":"CHECKMARK","id":"a"},{"type":"ITEM","id":"b","item":"Base.Pencil"},
+            {"type":"ITEM","id":"c","item":"Base.Pencil"},{"type":"ITEM","id":"d","item":"Base.Pencil","consume":true}]},
+        {"id":"passive","tasks":[{"type":"CHECKMARK","id":"a"},{"type":"SKILL","id":"b","perk":"Woodwork"},
+            {"type":"STAGE","id":"c","stage":"base"}]},
+        {"id":"manual","repeatable":true,"tasks":[{"type":"CHECKMARK","id":"a"},{"type":"STAGE","id":"b","stage":"base"}]}
+    ] ]]))
+    local a,b=player('lead'),player('guest')
+    function getOnlinePlayers() return list({a,b}) end
+    local function send(who,cmd,fields)
+        fields=fields or {}; fields.username=who==a and 'guest' or 'lead'; fields.admin=true
+        S.handle(who,cmd,fields)
+    end
+    local function submit(who,id,t) send(who,'submit_task',{questId=id,taskId=t or 'a'}) end
+    local function claim(who,id,r,i) send(who,'claim_reward',{questId=id,rewardId=r,choiceIndex=i}) end
+    local function count(who) return #who:getInventory().items end
+    local function kill(who)
+        local victim=zombie(); function victim:getAttackedBy() return who end
+        Events.OnZombieDead.fire(victim); Events.OnZombieDead.fire(victim)
+    end
+    local function create()
+        send(a,'team_create',{name='Camp'}); send(b,'request_sync')
+        send(a,'team_invite',{target='guest'})
+        return saved.teams.t1
+    end
+    local function accept() send(b,'team_accept',{teamId='t1'}) end
+    saved={}
+    local team=create(); accept()
+    local progress=team.taskProgress
+    local function listed(kind,id)
+        for _,e in ipairs(S.index(S.context(b))[kind] or {}) do if e.key==id then return true end end
+    end
+    verify(D.quests.trail.sequentialTasks and D.quests.free.sequentialTasks==false,'chapter inheritance or override')
+    verify(listed('KILL','trail:a') and not listed('KILL','trail:b') and not listed('CHECKMARK','trail:extra'),'tracker revealed later task')
+    send(a,'request_sync'); packets.track_loot=nil; submit(a,'take')
+    verify(packets.track_loot and packets.track_loot.enabled,'loot tracker stayed off after reveal')
+    submit(b,'trail','extra'); kill(a)
+    verify(progress['trail:a']==1 and not progress['trail:b'] and not progress['trail:extra'] and team.completedQuests.free,'single kill or optional gate')
+    verify(listed('KILL','trail:b') and listed('CHECKMARK','trail:extra'),'stale peer frontier')
+    kill(b); verify(team.completedQuests.trail and not progress['trail:extra'],'optional blocked sequence')
+    submit(a,'trail','extra'); verify(progress['trail:extra']==1,'late optional task')
+    b:getInventory():AddItem(instanceItem('Base.Pencil'))
+    send(b,'check_inventory'); submit(b,'supply','d')
+    verify(count(b)==1 and not progress['supply:b'] and not progress['supply:d'],'early inventory or consumption')
+    submit(a,'supply'); send(b,'check_inventory',{questId='supply'})
+    verify(progress['supply:b']==1 and not progress['supply:c'],'one scan advanced twice')
+    send(b,'check_inventory'); submit(b,'supply','d'); submit(b,'supply','d')
+    verify(team.completedQuests.supply and count(b)==0,'ordered consumption')
+    team.stages.base=true; b.level=3
+    send(b,'request_sync'); submit(b,'manual','b')
+    verify(not progress['passive:b'] and not progress['passive:c'] and not progress['manual:b'],'passive or explicit recheck skipped gate')
+    submit(b,'passive'); verify(not progress['passive:b'],'one submit also credited skill')
+    Events.AddXP.fire(b,'Woodwork',1)
+    verify(progress['passive:b']==1 and not progress['passive:c'],'passive chain advanced twice')
+    send(a,'request_sync'); submit(a,'manual'); submit(b,'manual','b')
+    verify(team.completedQuests.passive and team.completedQuests.manual,'passive frontier did not reopen')
+
+    assert(demo([["quests":[
+        {"id":"root","maxCompletableDependents":1,"hideExcludedDependents":false,"cooldownSeconds":2,"tasks":[{"type":"CHECKMARK","id":"a"}]},
+        {"id":"alt","tasks":[{"type":"CHECKMARK","id":"a"}]},
+        {"id":"left","dependencies":["root","alt"],"dependencyMode":"one","cooldownSeconds":5,
+            "tasks":[{"type":"KILL","id":"a"}],"rewards":[{"type":"XP","id":"r","perk":"Woodwork","amount":1}]},
+        {"id":"right","dependencies":["root","alt"],"minRequiredDependencies":1,"tasks":[{"type":"KILL","id":"a"},
+            {"type":"ITEM","id":"b","item":"Base.Pencil","consume":true},{"type":"CHECKMARK","id":"c"},
+            {"type":"STAGE","stage":"base","id":"d"}],"rewards":[{"type":"XP","id":"r","perk":"Woodwork","amount":10}]},
+        {"id":"other","dependencies":["root"],"tasks":[{"type":"CHECKMARK","id":"a"}]},
+        {"id":"grandchild","dependencies":["left"],"tasks":[{"type":"CHECKMARK","id":"a"}]}
+    ] ]]))
+    saved={}; team=create(); accept(); progress=team.taskProgress
+    submit(a,'alt'); verify(listed('KILL','right:a'),'missing alternative dependency')
+    kill(a); team.stages.base=true; submit(a,'root'); submit(b,'grandchild')
+    b:getInventory():AddItem(instanceItem('Base.Pencil'))
+    send(b,'request_sync'); submit(b,'right','b'); submit(b,'right','c'); submit(a,'other')
+    local role=b.getRole; b.getRole=admin.getRole; send(b,'dev_complete',{questId='right'}); b.getRole=role
+    claim(b,'right','r'); claim(b,'left','r'); send(b,'claim_all')
+    verify(team.completedQuests.left and team.completedQuests.grandchild and not team.completedQuests.other
+        and not progress['right:a'] and not progress['right:b'] and not progress['right:c'] and not progress['right:d']
+        and count(b)==1 and b.xp==1 and not listed('KILL','right:a'),'cap bypass or stale tracker')
+    time=time+2000; submit(b,'right','c'); verify(not team.completedQuests.root and not progress['right:c'],'parent reset released child slot')
+    time=time+3000; submit(b,'right','c')
+    verify(not team.completedQuests.left and progress['right:c']==1 and team.completedQuests.grandchild,'child expiry kept slot')
+
+    saved={}; team=create(); submit(a,'root'); submit(a,'other'); submit(b,'alt'); kill(b); claim(b,'left','r')
+    local version,claims=team.version,saved.guest.claims
+    accept()
+    verify(not saved.guest.teamId and saved.guest.claims==claims and saved.guest.done.left and not team.members.guest
+        and team.invites.guest and not team.playerClaims.guest and not team.completedQuests.alt and not team.taskProgress['left:a']
+        and not team.expires.left and team.version==version,'conflicting join mutated state')
+    time=time+5000; accept(); verify(team.members.guest and not team.completedQuests.left,'expired branch blocked join')
+    saved={}; team=create(); submit(a,'alt'); kill(a); submit(b,'root'); submit(b,'other')
+    time=time+5000; accept()
+    verify(team.members.guest and not team.completedQuests.left and team.completedQuests.other,'offline team expiry blocked join')
+    D.quests.root.maxCompletableDependents=2
+    saved={}; team=create(); submit(a,'root'); submit(a,'other'); submit(b,'alt'); kill(b); accept(); submit(b,'right','c')
+    verify(team.members.guest and team.completedQuests.other and team.completedQuests.left and not team.taskProgress['right:c'],'two slots or alternative cap')
+    D.quests.root.maxCompletableDependents=1
+    for _,id in ipairs({'left','right'}) do
+        D.quests[id].tasks={{id='a',type='CHECKMARK'},{id='b',type='CHECKMARK'}}
+    end
+    saved={}; team=create(); submit(a,'alt'); submit(b,'alt')
+    for _,id in ipairs({'left','right'}) do submit(a,id); submit(b,id,'b') end
+    accept()
+    verify(not team.members.guest and team.invites.guest and not team.taskProgress['left:b'] and not team.completedQuests.left
+        and not team.completedQuests.right,'complementary progress exceeded cap')
+    -- An automatic title grant takes a snapshot between two complementary completions.
+    D.quests.alt.tasks[2]={id='b',type='CHECKMARK'}
+    D.quests.alt.autoClaim=true; D.quests.alt.rewards={{id='name',type='TITLE',title='Camp'}}
+    saved={}; team=create(); submit(a,'root'); submit(b,'root')
+    for _,id in ipairs({'alt','left'}) do submit(a,id); submit(b,id,'b') end
+    accept()
+    verify(team.completedQuests.left and saved.guest.titles.Camp and listed('CHECKMARK','grandchild:a')
+        and not listed('CHECKMARK','right:a'),'mid-join snapshot cached stale branches')
+
+    -- Both permanent branches were legal before this pack acquired a cap.
+    saved={}; team=create(); local legacy=S.context(b)
+    legacy.done.ex_welcome=true; legacy.done.triage=true; legacy.done.clean=true; legacy.done.guard=true
+    legacy.claims['guard:r0']=true
+    saved=copySave(saved); team=saved.teams.t1; accept()
+    verify(team.members.guest and team.completedQuests.clean and team.completedQuests.guard
+        and team.playerClaims.guest['guard:r0'],'legacy completions or claims lost on join')
+    send(b,'team_leave'); claim(b,'guard','r0')
+    verify(saved.guest.claims['guard:r0'] and saved.guest.done.clean and saved.guest.done.guard,'legacy split replay')
+
+    assert(demo([["quests":[{"id":"early","autoClaim":true,"tasks":[{"type":"SKILL","id":"a","perk":"Woodwork"}],
+        "rewards":[{"type":"ITEM","id":"r","item":"Base.Pencil"}]}] ]]))
+    for _,suppress in ipairs({true,false}) do
+        saved={}; local fresh=player('fresh'); fresh.level=2
+        Events.OnCreatePlayer.fire(0,fresh)
+        verify(count(fresh)==0,'passive payout before preference sync')
+        send(fresh,'request_sync',{suppressAllAutoclaim=suppress}); send(fresh,'request_sync')
+        verify(saved.fresh.done.early and count(fresh)==(suppress and 0 or 1),'initial preference or deferred replay')
+    end
+
+    assert(demo([["quests":[
+        {"id":"camp","autoClaim":true,"tasks":[{"type":"CHECKMARK","id":"a"}],"rewards":[
+            {"type":"STAGE","id":"flag","teamReward":true,"stage":"camp"},
+            {"type":"XP","id":"xp","perk":"Woodwork","amount":4}]},
+        {"id":"welcome","autoClaim":true,"tasks":[{"type":"STAGE","id":"a","stage":"camp"}],
+            "rewards":[{"type":"ITEM","id":"r","item":"Base.Pencil"}]},
+        {"id":"again","autoClaim":true,"tasks":[{"type":"CHECKMARK","id":"a"}],
+            "rewards":[{"type":"ITEM","id":"r","item":"Base.Pencil"}]}
+    ] ]]))
+    D.quests.camp.rewards[3]={type='CHOICE',id='pick',tableId='starter_crate'}
+    saved={}; a=player('lead'); b=player('guest')
+    send(a,'request_sync',{suppressAllAutoclaim=true}); team=create(); accept()
+    send(a,'suppress_autoclaim',{enabled='false'}); send(a,'request_sync',{suppressAllAutoclaim=0})
+    submit(a,'camp')
+    verify(not team.stages.camp and a.xp==0 and count(a)==0 and not team.claimedTeamRewards['camp:flag'],'sync suppression lost or invalid toggle')
+    for i=1,2 do claim(a,'camp','xp'); claim(a,'camp','pick',1) end
+    local picks=D.tables.starter_crate.entries[1].count
+    verify(a.xp==4 and count(a)==picks and not team.stages.camp,'single reward or choice replay')
+    S.index(S.context(a)); claim(b,'camp','flag')
+    verify(team.stages.camp and team.completedQuests.welcome and team.claimedTeamRewards['camp:flag']
+        and count(b)==1 and count(a)==picks and a.messages.reward_claimed=='c:camp:flag=1'
+        and a.messages.quest_completed=='d:welcome=1','peer stage or sender isolation')
+    a.messages.reward_claimed=nil; claim(a,'camp','flag'); verify(not a.messages.reward_claimed,'team stage replay')
+    send(b,'suppress_autoclaim',{enabled=true}); submit(b,'again')
+    verify(count(b)==1 and not team.playerClaims.guest['again:r'],'toggle ignored')
+    for i=1,2 do send(a,'claim_all'); send(b,'claim_all') end
+    verify(a.xp==4 and b.xp==4 and count(a)==picks+2 and count(b)==2 and not team.playerClaims.guest['camp:pick'],'claim all replay or implicit choice')
+    send(b,'team_leave'); saved=copySave(saved); send(b,'claim_all'); claim(b,'camp','flag'); claim(b,'camp','pick',1); claim(b,'camp','pick',2)
+    verify(saved.guest.stages.camp and count(b)==2+picks and b.xp==4,'stage or choice replay after split')
+    saved={}; send(a,'request_sync',{suppressAllAutoclaim=true}); send(a,'suppress_autoclaim',{enabled=false}); submit(a,'again')
+    verify(count(a)==picks+3,'boolean false did not resume autoclaim')
+    saved={}; a=player('lead'); a.getRole=admin.getRole; S.context(a).group.stages.camp=true
+    send(a,'request_sync',{suppressAllAutoclaim=true})
+    verify(saved.lead.done.welcome and count(a)==0,'sync applied preference after passive reward')
+    send(a,'reset_progress'); submit(a,'again'); verify(count(a)==0,'progress reset lost autoclaim preference')
+    send(a,'request_sync',{suppressAllAutoclaim=false}); submit(a,'camp')
+    verify(a.xp==4 and count(a)==1,'sync false did not resume autoclaim')
+    assert(#failures==0,table.concat(failures,', '))
+end
+progression()
 return true

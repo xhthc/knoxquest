@@ -39,7 +39,7 @@ class ValidationTests(unittest.TestCase):
                                      (ch, 'canvasLabels', [dict(id='x', textKey='k', x=0, y=0, scale=0.49)]),
                                      (ch, 'canvasLabels', [dict(id='x', textKey='k', x=0, y=0)] * 2),
                                      (q, 'nodePreset', 'missing'), (q, 'size', 2.51), (q, 'iconScale', 0.29),
-                                     (q, 'maxCompletableDependents', 0), (q, 'tags', ['a', 'a']),
+                                     (q, 'maxCompletableDependents', 0), (q, 'maxCompletableDependents', 2147483648), (q, 'tags', ['a', 'a']),
                                      (q, 'sequentialTasks', 1)]:
                 original = target[key]
                 target[key] = bad

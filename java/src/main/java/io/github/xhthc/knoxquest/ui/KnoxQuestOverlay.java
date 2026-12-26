@@ -61,6 +61,7 @@ public final class KnoxQuestOverlay {
 
     // Cross-thread overlay toggle state (read from MainThread/Lua, updated on RenderThread/Lua)
     private static volatile boolean open;
+    public static volatile boolean pauseBook;
     private static volatile boolean disabledByCircuitBreaker;
     private static int consecutiveErrors;
 

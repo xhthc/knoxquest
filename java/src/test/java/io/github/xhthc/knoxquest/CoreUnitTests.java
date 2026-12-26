@@ -25,6 +25,7 @@ public final class CoreUnitTests {
         showcase();
         example();
         live();
+        progression();
         teams();
         packs();
         System.out.println("[PASS] CoreUnitTests: " + passed + " assertion groups passed.");
@@ -58,8 +59,38 @@ public final class CoreUnitTests {
         store.claimReward("ex_tools","r_choice_tool"); eq(null,store.poll()); passed++;
         store.claim("ex_tools"); eq(null,store.poll()); store.choose("ex_tools","r_choice_tool",0); store.claim("ex_tools");
         eq("claim_reward:ex_tools:r_choice_tool:1",store.poll());
+        store.reloadFromDisk(ROOT,Set.of()); store.claimReward("ex_tools","r_choice_tool");
+        eq(null,store.poll()); eq(Map.of(),store.getSnapshot().choices()); passed++;
         store.claimAll(); store.disconnect(); store.drain(); eq(null,store.poll());
         eq(false,store.active()); eq(AVAILABLE,store.getSnapshot().state("ex_welcome")); passed++;
+    }
+
+    private static void progression() {
+        var store=new LiveProgressStore();
+        var book=store.reloadFromDisk(ROOT,Set.of()).book();
+        var q=book.quests().get("triage");
+        store.receive("snapshot","d:ex_welcome=1;"); store.drain();
+        eq(1,store.getSnapshot().tasks(q).size());
+        store.toggleCheck("triage","t1"); eq(null,store.poll());
+        store.receive("progress_delta","t:triage:t0=1;"); store.drain();
+        eq(2,store.getSnapshot().tasks(q).size());
+        store.receive("quest_completed","d:triage=1;t:triage:t1=1;d:clean=1;"); store.drain();
+        var s=store.getSnapshot(); eq(3,s.tasks(q).size()); eq(EXCLUDED,s.state("guard"));
+        eq(AVAILABLE,s.state("night")); eq(3,s.counts().get("first_aid").total());
+        store.toggleCheck("guard","t0"); store.claim("guard"); eq(null,store.poll());
+        store.receive("snapshot","d:ex_welcome=1;d:triage=1;"); store.drain();
+        eq(AVAILABLE,store.getSnapshot().state("guard")); passed++;
+        store.receive("quest_completed","d:ex_water=1;d:ex_tools=1;d:ex_first_shelter=1;"); store.drain();
+        var chapter=store.getSnapshot().toasts().stream().filter(Toast::chapter).findFirst().orElseThrow();
+        store.receive("quest_completed","d:ex_route=1;"); store.drain();
+        eq(List.of(chapter),store.getSnapshot().toasts().stream().filter(Toast::chapter).toList()); passed++;
+        String base="f:user=Alex;d:ex_welcome=1;d:triage=1;d:clean=1;";
+        store.receive("snapshot",base); store.drain();
+        store.receive("quest_completed","d:night=1"); store.receive("reward_claimed","c:night:r0=1");
+        store.receive("snapshot",base+"d:night=1;c:night:r0=1;u:0=night_watch;"); store.drain();
+        eq(1L,store.getSnapshot().toasts().stream().filter(Toast::chapter).count());
+        store.receive("snapshot",base+"d:night=1;c:night:r0=1;"); store.drain();
+        eq(1L,store.getSnapshot().toasts().stream().filter(Toast::chapter).count()); passed++;
     }
 
     private static void teams() {
@@ -104,6 +135,12 @@ public final class CoreUnitTests {
             var canvas=ClientPrefs.load(file);
             eq("auto",canvas.showLabelsMode); eq("chevron",canvas.edgeStyle); canvas.save(file);
             eq("tile",ClientPrefs.load(file).canvasPattern); eq(.86f,ClientPrefs.load(file).canvasOpacity); passed++;
+            canvas.notificationStyle="chat"; canvas.pinnedHudMode="titles_only"; canvas.pinnedHudScale=1.4f;
+            canvas.suppressAllAutoclaim=canvas.pauseInSingleplayer=true; canvas.save(file);
+            var read=ClientPrefs.load(file); eq("chat",read.notificationStyle); eq("titles_only",read.pinnedHudMode);
+            eq(1.4f,read.pinnedHudScale); eq(true,read.pauseInSingleplayer && read.suppressAllAutoclaim);
+            Files.writeString(file,"{\"canvasOpacity\":0,\"pinnedHudScale\":90}");
+            eq(.65f,ClientPrefs.load(file).canvasOpacity); eq(1.4f,ClientPrefs.load(file).pinnedHudScale); passed++;
             for (String legacy:List.of("ftb_classic","knox_atlas","blueprint")) {
                 Files.writeString(file,"{\"themePreset\":\""+legacy+"\",\"edgeStyle\":\"bezier\",\"lang\":\"RU\",\"sidebarPinned\":false}");
                 var migrated=ClientPrefs.load(file);
@@ -115,7 +152,7 @@ public final class CoreUnitTests {
             passed++;
             Files.writeString(file,"{\"x\":0.25,\"y\":0.75,\"enabled\":false}");
             var prefs=ClientPrefs.load(file);
-            eq(5,prefs.autoPinLimit); eq(.25f,prefs.x); eq(false,prefs.pinnedHudVisible);
+            eq(5,prefs.autoPinLimit); eq(.25f,prefs.x); eq(false,prefs.hudVisible());
             prefs.collapsedGroups.add("basics"); prefs.themePreset="field_manual"; prefs.uiScale=1.25f;
             prefs.sidebarPinned=false; prefs.showLabelsMode="hover"; prefs.edgeStyle="straight";
             prefs.reducedMotion=true; prefs.lang="RU"; prefs.autoPinLimit=3;
@@ -123,7 +160,7 @@ public final class CoreUnitTests {
             eq("field_manual",loaded.themePreset); eq(1.25f,loaded.uiScale); eq(false,loaded.sidebarPinned);
             eq(Set.of("basics"),loaded.collapsedGroups); eq("hover",loaded.showLabelsMode); eq("straight",loaded.edgeStyle);
             eq(true,loaded.reducedMotion); eq("RU",loaded.lang); eq(3,loaded.autoPinLimit); eq(.75f,loaded.y);
-            eq(false,loaded.pinnedHudVisible); passed++;
+            eq(false,loaded.hudVisible()); passed++;
             Files.writeString(file,"{\"x\":-2,\"y\":0,\"enabled\":false}");
             eq(.98f,ClientPrefs.load(file).x);
             Files.writeString(file,"{\"uiScale\":0}"); eq(1f,ClientPrefs.load(file).uiScale);
@@ -171,6 +208,9 @@ public final class CoreUnitTests {
         var first=book.chapters().getFirst();
         eq("ex_welcome",first.autofocusQuestId()); eq(2f,book.quests().get(first.autofocusQuestId()).scale());
         eq(true,first.canvasLabels().size()>=2); eq(.68f,book.quests().get("ex_tools").iconScale());
+        var framed=new GraphCamera();
+        framed.approach(GraphCamera.fit(first.nodes(),first.zones(),first.canvasLabels(),l->200,800,614),1);
+        eq(true,framed.worldToScreenY(first.canvasLabels().getFirst().y(),307)>30);
         eq(true,first.edges().stream().anyMatch(e -> e.to().quest().hideDependencyLines())); passed++;
         eq(List.of("knox_native","ftb_tactile","field_manual","tactical_slate"),ClientPrefs.THEMES);
         eq(theme.palette(),theme.presets().get("knox_native")); eq("orthogonal",theme.edgeStyle());
@@ -188,6 +228,16 @@ public final class CoreUnitTests {
             for (String key:List.of("edge_locked","edge_unlocked","edge_completed","dependencyRequiresColor","dependencyRequiredForColor")) {
                 double ratio=luminance(p.get(key))/luminance(p.get("canvas_bg"));
                 eq(true,Math.max(ratio,1/ratio)>=3);
+                for (float opacity:List.of(.65f,.75f,.86f,1f)) {
+                    int bg=p.get("canvas_bg");
+                    int edge=QuestModel.canvasEdge(p.get(key),bg,opacity);
+                    for (int world:List.of(0,255)) {
+                        int surface=0xff000000;
+                        for (int shift=0;shift<24;shift+=8) surface|=Math.round((bg>>shift&255)*opacity+world*(1-opacity))<<shift;
+                        ratio=luminance(edge)/luminance(surface);
+                        eq(true,Math.max(ratio,1/ratio)>=3);
+                    }
+                }
             }
             for (int color:p.values()) eq(255,color>>>24);
             for (String bg:List.of("canvas_bg","panel_bg","panel_elevated","slot_bg"))
@@ -217,7 +267,7 @@ public final class CoreUnitTests {
             if (i>=25) edges.add(new Edge(nodes.get(i-25),n));
         }
         eq(1200,edges.size()); var camera=new GraphCamera();
-        camera.approach(GraphCamera.fit(nodes,List.of(),1060,620),1);
+        camera.approach(GraphCamera.fit(nodes,List.of(),List.of(),l->0,1060,620),1);
         eq(true,GraphCamera.compact(theme.baseNodeSizePx()*.5f*q.scale()*camera.getZoom())); eq(false,GraphCamera.compact(12));
         for (var n:nodes) eq(true,GraphCamera.isNodeVisible(camera.worldToScreenX(n.x(),530),camera.worldToScreenY(n.y(),310),0,0,0,1060,620));
         passed++;
@@ -316,6 +366,22 @@ public final class CoreUnitTests {
             eq(4f, s.book().chapters().getFirst().zones().getFirst().w());
             Path first=data.resolve("a/chapters/first.json");
             String original=Files.readString(first);
+            Files.writeString(extra,fixture.replace("\"groupId\":\"a\"", "\"groupId\":\"a\",\"hideUntilUnlocked\":true")
+                    .replace("\"dependencies\":[],\"optional\":true","\"dependencies\":[\"a\"],\"optional\":true"));
+            var hidden=store.reloadFromDisk(root,Set.of());
+            eq(Set.of("a"),hidden.visible()); eq(List.of(),hidden.wingIds(hidden.book().quests().get("a"),1));
+            Files.writeString(first,original.replace("\"autoClaim\":true","\"autoClaim\":true,\"maxCompletableDependents\":1,\"hideExcludedDependents\":true"));
+            Files.writeString(extra,fixture); var capped=new LiveProgressStore(); capped.reloadFromDisk(root,Set.of());
+            capped.receive("snapshot","d:a=1;d:any=1;"); capped.drain();
+            eq(EXCLUDED,capped.getSnapshot().state("all")); eq(false,capped.getSnapshot().visible().contains("all"));
+            eq(List.of("any"),capped.getSnapshot().wingIds(capped.getSnapshot().book().quests().get("a"),1));
+            Files.writeString(first,Files.readString(first).replace("\"hideExcludedDependents\":true","\"hideExcludedDependents\":false"));
+            Files.writeString(extra,fixture.replace("\"dependencyMode\":\"all\"","\"dependencyMode\":\"all\",\"hideUntilDepsComplete\":true"));
+            var masked=capped.reloadFromDisk(root,Set.of());
+            eq(EXCLUDED,masked.state("all")); eq(false,masked.visible().contains("all"));
+            capped.receive("quest_completed","d:d=1"); capped.drain(); eq(true,capped.getSnapshot().visible().contains("all")); passed++;
+            Files.writeString(first,original);
+            Files.writeString(extra,fixture); passed++;
             Files.writeString(first,original.replace("\"x\":0,\"y\":1,",""));
             var log=new java.io.ByteArrayOutputStream(); var err=System.err;
             try (var capture=new java.io.PrintStream(log)) {

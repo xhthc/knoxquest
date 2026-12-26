@@ -35,42 +35,44 @@ local function matchesTarget(t,target,item,action,crawler)
     return not t.target or t.target==target or t.target==item or t.target==action
 end
 
-local function event(p,kind,action,target,item,amount,crawler)
+local function event(p,kind,action,target,item,amount,crawler,steps)
     local c=S.context(p)
     if not c then return end
     local list=S.index(c)[kind]
     if not list then return end
+    steps=steps or {}
     for _,e in ipairs(list) do
         local t=e.t
         if (not t.action or t.action==action) and S.matchesItem(t,item)
             and matchesTarget(t,target,item,action,crawler) and inWindow(t.window)
             and (not t.animalType or t.animalType==target) then
-            S.advance(p,c,e.q,t,(c.progress[e.key] or 0)+(amount or 1))
+            S.advance(p,c,e.q,t,(c.progress[e.key] or 0)+(amount or 1),steps)
         end
     end
-    if c.refresh then S.refresh(p,c) end
+    if c.refresh then S.refresh(p,c,steps) end
 end
 
 -- A passive condition must not restart a repeatable quest on every timer expiry.
-function S.condition(p,c,q,t,submitted)
+function S.condition(p,c,q,t,submitted,steps)
     if not submitted and S.duration(q) then return end
     if t.type=='SKILL' then
         local perk=Perks.FromString(t.perk)
-        if perk and perk~=Perks.MAX and perk~=Perks.None then S.advance(p,c,q,t,p:getPerkLevel(perk)) end
+        if perk and perk~=Perks.MAX and perk~=Perks.None then S.advance(p,c,q,t,p:getPerkLevel(perk),steps) end
     elseif t.type=='STAGE' then
-        if c.group.stages[t.stage or t.target] then S.advance(p,c,q,t,K.target(t)) end
+        if c.group.stages[t.stage or t.target] then S.advance(p,c,q,t,K.target(t),steps) end
     elseif t.type=='SURVIVE' then
-        S.advance(p,c,q,t,math.floor(p:getHoursSurvived()/(t.unit=='days' and 24 or 1)))
+        S.advance(p,c,q,t,math.floor(p:getHoursSurvived()/(t.unit=='days' and 24 or 1)),steps)
     elseif t.type=='VISIT' and t.x and t.y and (not t.z or t.z==math.floor(p:getZ()))
-        and (p:getX()-t.x)^2+(p:getY()-t.y)^2<=(t.radius or 1)^2 then S.advance(p,c,q,t,K.target(t)) end
+        and (p:getX()-t.x)^2+(p:getY()-t.y)^2<=(t.radius or 1)^2 then S.advance(p,c,q,t,K.target(t),steps) end
 end
 
-function S.refresh(p,c)
+function S.refresh(p,c,steps)
+    steps=steps or {}
     repeat
         c.refresh=false
         local index=S.index(c)
         for _,kind in ipairs({'SKILL','STAGE','SURVIVE'}) do
-            for _,e in ipairs(index[kind] or {}) do S.condition(p,c,e.q,e.t) end
+            for _,e in ipairs(index[kind] or {}) do S.condition(p,c,e.q,e.t,false,steps) end
         end
     until not c.refresh
     local index=S.index(c)
@@ -104,11 +106,12 @@ end)
 local function travel(p)
     local c=S.context(p)
     if not c then return end
-    if c.refresh then S.refresh(p,c) end
+    local steps={}
+    if c.refresh then S.refresh(p,c,steps) end
     local index=S.index(c)
     if not index.VISIT and not index.DRIVE then c.last=nil; return end
     local x,y=p:getX(),p:getY()
-    for _,e in ipairs(index.VISIT or {}) do S.condition(p,c,e.q,e.t) end
+    for _,e in ipairs(index.VISIT or {}) do S.condition(p,c,e.q,e.t,false,steps) end
     local v=index.DRIVE and p:getVehicle()
     local last,now=c.last,getTimestampMs()
     c.last=nil
@@ -117,17 +120,17 @@ local function travel(p)
         if last and last.vehicle==v and now>=last.time and now-last.time<=6000 then
             local distance=math.sqrt((x-last.x)^2+(y-last.y)^2)
             if distance>0 and distance<=(now-last.time)*0.1+2 then
-                event(p,'DRIVE',nil,v:getScriptName(),nil,distance)
+                event(p,'DRIVE',nil,v:getScriptName(),nil,distance,nil,steps)
                 for _,e in ipairs(index.DRIVE) do
                     local t=e.t
                     if t.action=='ARRIVE' and t.x and t.y and (x-t.x)^2+(y-t.y)^2<=(t.radius or 1)^2 then
-                        S.advance(p,c,e.q,t,K.target(t))
+                        S.advance(p,c,e.q,t,K.target(t),steps)
                     end
                 end
             end
         end
     end
-    if c.refresh then S.refresh(p,c) end
+    if c.refresh then S.refresh(p,c,steps) end
 end
 local function eachPlayer(fn)
     if isServer() then

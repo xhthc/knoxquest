@@ -114,6 +114,7 @@ function S.context(p, reset)
     end
     if reset or not root[key] then
         root[key]={progress={},done={},claims={},pending={},stages={},titles={},crates={},seen={},
+            suppressAllAutoclaim=root[key] and root[key].suppressAllAutoclaim,
             emergency=root[key] and root[key].emergency or {}}
     end
     local user=root[key]
@@ -139,11 +140,51 @@ function S.context(p, reset)
     return c
 end
 
+-- Each active completion occupies a slot under every direct parent, even an alternative.
+function S.childCounts(done)
+    local counts={}
+    for id in pairs(done) do
+        local child=D.quests[id]
+        if child and child.dependencies then
+            for _,parent in ipairs(child.dependencies) do
+                if D.quests[parent] and D.quests[parent].maxCompletableDependents then
+                    counts[parent]=(counts[parent] or 0)+1
+                end
+            end
+        end
+    end
+    return counts
+end
+
+function S.available(c,q,counts)
+    if not K.unlocked(q,c.done) then return false end
+    if c.done[q.id] or not q.dependencies then return true end
+    for _,id in ipairs(q.dependencies) do
+        local cap=D.quests[id] and D.quests[id].maxCompletableDependents
+        if cap then
+            counts=counts or S.childCounts(c.done)
+            if (counts[id] or 0)>=cap then return false end
+        end
+    end
+    return true
+end
+
+local function taskOpen(c,q,t,steps)
+    if not S.available(c,q) then return false end
+    if not q.sequentialTasks then return true end
+    if steps and steps[q] and not t.optional then return false end
+    for _,prior in ipairs(q.tasks) do
+        if prior==t then return true end
+        if not prior.optional and (c.progress[q.id..':'..prior.id] or 0)<K.target(prior) then return false end
+    end
+    return false
+end
+
 function S.index(c)
     if c.active and c.order==D.order and c.version==c.group.version then return c.active end
-    local active={}
+    local active,counts={},S.childCounts(c.done)
     for _,q in ipairs(D.order) do
-        if K.unlocked(q,c.done) then
+        if S.available(c,q,counts) then
             for _,t in ipairs(q.tasks) do
                 local key=q.id..':'..t.id
                 if (c.progress[key] or 0)<K.target(t) then
@@ -151,6 +192,7 @@ function S.index(c)
                     list[#list+1]={q=q,t=t,key=key}
                     active[t.type]=list
                     if t.type=='FARM' and t.action=='COMPOST' then active.compost=true end
+                    if q.sequentialTasks and not t.optional then break end
                 end
             end
         end
@@ -315,7 +357,7 @@ end
 function S.claim(p,c,quests,rewardId,choice)
     local batch,keys={},{}
     for _,q in ipairs(quests) do
-        if c.done[q.id] and K.unlocked(q,c.done) then
+        if c.done[q.id] and S.available(c,q) then
             for _,r in ipairs(S.earned(q,c)) do
                 local key=q.id..':'..r.id
                 if (r.id==rewardId or (not rewardId and r.type~='CHOICE')) and not S.claimed(c,q.id,key,r.teamReward) then
@@ -348,14 +390,24 @@ function S.claim(p,c,quests,rewardId,choice)
     return true
 end
 
+function S.ready(q,progress,other)
+    local any=false
+    for _,task in ipairs(q.tasks) do
+        local key=q.id..':'..task.id
+        local target=K.target(task)
+        if (progress[key] or 0)>=target or (other and (other[key] or 0)>=target) then any=true
+        elseif not task.optional then return false end
+    end
+    return any
+end
+
 function S.finish(p,c,q)
+    if not S.available(c,q) then return end
+    -- A grant can snapshot the tracker between complementary completions on join.
+    c.active=nil
+    c.group.version=(c.group.version or 0)+1
     if not c.done[q.id] then
-        local any=false
-        for _,task in ipairs(q.tasks) do
-            if (c.progress[q.id..':'..task.id] or 0)>=K.target(task) then any=true
-            elseif not task.optional then return end
-        end
-        if not any then return end
+        if not S.ready(q,c.progress) then return end
         c.done[q.id]=true
         c.refresh=true
         S.delta(p,'quest_completed','d:'..q.id,1,c)
@@ -365,22 +417,31 @@ function S.finish(p,c,q)
             S.delta(p,'progress_delta','r:'..q.id,math.ceil((due-now)/1000),c)
         end
     end
-    if q.autoClaim then S.claim(p,c,{q}) end
+    if q.autoClaim and not c.state.suppressAllAutoclaim then
+        -- Creation and tracker events can precede the first preference handshake.
+        if c.state.suppressAllAutoclaim==nil and not c.busy then
+            c.deferred=c.deferred or {}
+            c.deferred[q.id]=q
+        else S.claim(p,c,{q}) end
+    end
     for _,r in ipairs(S.earned(q,c)) do
         if not S.claimed(c,q.id,q.id..':'..r.id,r.teamReward) then S.delta(p,'reward_ready','d:'..q.id,1); break end
     end
 end
 
-function S.advance(p,c,q,t,value)
+function S.advance(p,c,q,t,value,steps)
     local key,target=q.id..':'..t.id,K.target(t)
     local current=c.progress[key] or 0
     value=math.min(target,value)
-    if current>=target or value==current or (c.team and value<current) or not K.unlocked(q,c.done) then return end
+    if current>=target or value==current or (c.team and value<current) or not taskOpen(c,q,t,steps) then return end
     c.progress[key]=value
     S.delta(p,'progress_delta','t:'..key,math.floor(value),c)
     if value<target then return end
-    c.active=nil
-    c.group.version=(c.group.version or 0)+1
+    -- Refresh can rebuild the index during this same event. Keep its frontier fixed.
+    if q.sequentialTasks and not t.optional then
+        if steps then steps[q]=true end
+        c.refresh=true
+    end
     S.finish(p,c,q)
 end
 
@@ -402,7 +463,7 @@ function S.matchesItem(t,name)
     return false
 end
 
-local function check(p,c,entry,items,submit)
+local function check(p,c,entry,items,submit,steps)
     local t,key=entry.t,entry.key
     local target,found,parts=K.target(t),0,{}
     for _,item in ipairs(items) do
@@ -433,16 +494,17 @@ local function check(p,c,entry,items,submit)
             else remove(p,part.item) end
         end
     end
-    S.advance(p,c,entry.q,t,found)
+    S.advance(p,c,entry.q,t,found,steps)
 end
 
-function S.inventory(p,c,questId,taskId)
+function S.inventory(p,c,questId,taskId,steps)
     local index,items=S.index(c),nil
     for _,kind in ipairs({'ITEM','FLUID'}) do
         for _,entry in ipairs(index[kind] or {}) do
-            if (not questId or questId==entry.q.id) and (not taskId or taskId==entry.t.id) then
+            if (not questId or questId==entry.q.id) and (not taskId or taskId==entry.t.id)
+                and taskOpen(c,entry.q,entry.t,steps) then
                 if not items then items={}; collect(p:getInventory(),items) end
-                check(p,c,entry,items,taskId~=nil)
+                check(p,c,entry,items,taskId~=nil,steps)
             end
         end
     end

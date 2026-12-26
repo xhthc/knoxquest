@@ -6,6 +6,22 @@ KnoxQuestBridgeLua.anchor = nil
 KnoxQuestBridgeLua.wasOpen = false
 
 local player, synced, parts, retry, folders = nil, false, {}, 0, nil
+local resumeSpeed
+
+local function pauseBook()
+    if isClient() or isServer() then resumeSpeed=nil; return end
+    local bridge=KnoxQuestBridge
+    if player and synced and bridge and bridge.pauseInSingleplayer and bridge.pauseInSingleplayer() and bridge.isOverlayOpen() then
+        if not resumeSpeed and getGameSpeed()>0 then
+            resumeSpeed=getGameSpeed()
+            setGameSpeed(0)
+        end
+    elseif resumeSpeed then
+        if getGameSpeed()==0 then setGameSpeed(resumeSpeed) end
+        resumeSpeed=nil
+    end
+end
+Events.OnTickEvenPaused.Add(pauseBook)
 
 function KnoxQuestIntent(p,cmd,args)
     if isClient() then sendClientCommand(p,'KnoxQuest',cmd,args)
@@ -35,6 +51,7 @@ Events.OnServerCommand.Add(KnoxQuestReceive)
 local function disconnect()
     if KnoxQuestBridge and KnoxQuestBridge.disconnect then KnoxQuestBridge.disconnect() end
     player, synced, parts, retry, folders = nil, false, {}, 0, nil
+    pauseBook()
     KnoxQuestLootActive=false
 end
 Events.OnDisconnect.Add(disconnect)
@@ -53,6 +70,7 @@ local function dispatch(raw)
         return
     end
     local value=string.sub(raw,#cmd+2)
+    if cmd=='suppress_autoclaim' then return KnoxQuestIntent(player,cmd,{enabled=value=='true'}) end
     if cmd=='team_create' or cmd=='team_rename' then return KnoxQuestIntent(player,cmd,{name=value}) end
     if cmd=='team_color' then return KnoxQuestIntent(player,cmd,{color=value}) end
     if cmd=='team_invite' or cmd=='team_kick' then return KnoxQuestIntent(player,cmd,{target=value}) end
@@ -95,7 +113,7 @@ local function onTick()
             retry=getTimestampMs()+5000
             parts={}
             folders=folders or (bridge.packFolders and bridge.packFolders()) or ''
-            KnoxQuestIntent(player,'request_sync',{packs=folders})
+            KnoxQuestIntent(player,'request_sync',{packs=folders,suppressAllAutoclaim=bridge.suppressAllAutoclaim and bridge.suppressAllAutoclaim()})
         end
         if synced then
             if isOpen and not KnoxQuestBridgeLua.wasOpen then KnoxQuestIntent(player,'check_inventory',{}) end

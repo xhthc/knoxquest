@@ -9,6 +9,28 @@ local function merge(dst,src)
     return dst
 end
 
+-- Project the same topological reconciliation as join, without consuming the invitation,
+-- expiring the team's records or paying out a newly completed branch.
+local function compatible(c,team)
+    local now=math.max(c.root['$clock'] or 0,getTimestampMs())
+    local done,existing=merge({},c.done),{}
+    for _,q in ipairs(D.order) do
+        local due=team.expires[q.id]
+        local active=not due or due>now
+        if active and team.completedQuests[q.id] then existing[q.id]=true end
+        if active and team.completedQuests[q.id] or
+            K.unlocked(q,done) and S.ready(q,c.progress,active and team.taskProgress) then
+            done[q.id]=true
+        end
+    end
+    -- Older packs allowed more branches. Keep those completions but never add to the excess.
+    local solo,group=S.childCounts(c.done),S.childCounts(existing)
+    for id,n in pairs(S.childCounts(done)) do
+        if n>math.max(D.quests[id].maxCompletableDependents,solo[id] or 0,group[id] or 0) then return false end
+    end
+    return true
+end
+
 -- Move personal claims, never copy them into another member's ledger. Keep a single
 -- persisted copy of the active cycle; ModData does not preserve Lua table identity.
 local function join(p,c,team)
@@ -34,7 +56,7 @@ local function join(p,c,team)
     user.finished,user.retainedBy=nil,nil
     local joined=S.context(p)
     for _,q in ipairs(D.order) do
-        if not joined.done[q.id] and K.unlocked(q,joined.done) then
+        if not joined.done[q.id] then
             for _,t in ipairs(q.tasks) do
                 if joined.progress[q.id..':'..t.id] then S.finish(p,joined,q); break end
             end
@@ -97,7 +119,7 @@ function S.teamCommand(p,c,cmd,a)
         team=root.teams[a.teamId]
         if not team or not team.claimedTeamRewards or not team.invites[name] then return end
         if cmd=='team_accept' then
-            if c.team then return end
+            if c.team or not compatible(c,team) then return end
             join(p,c,team)
         else team.invites[name]=nil; S.snapshot(p,c); return end
     elseif not team then return

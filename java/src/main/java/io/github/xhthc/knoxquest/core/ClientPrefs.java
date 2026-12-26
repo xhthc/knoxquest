@@ -10,11 +10,14 @@ public final class ClientPrefs {
     public static final List<Float> SCALES=List.of(.85f,1f,1.15f,1.25f);
     public static final List<String> LABELS=List.of("hover","auto","always"), EDGES=List.of("orthogonal","chevron","bezier","straight");
     public static final List<String> PATTERNS=List.of("none","grid","tile");
+    public static final List<String> NOTIFICATIONS=List.of("toast","chat","off"), HUD_MODES=List.of("full","titles_only","hidden");
     public String themePreset=THEMES.getFirst(), showLabelsMode="hover", edgeStyle="orthogonal", lang="EN";
-    public String canvasPattern="none";
-    public float canvasOpacity=1;
+    public String canvasPattern="none", notificationStyle="toast", pinnedHudMode="full";
+    public float canvasOpacity=1, pinnedHudScale=1;
+    public boolean pauseInSingleplayer, suppressAllAutoclaim;
     public float uiScale=1, x=.98f, y=.23f;
-    public boolean sidebarPinned=true, reducedMotion, pinnedHudVisible=true;
+    public boolean sidebarPinned=true, reducedMotion;
+    public boolean hudVisible() { return !pinnedHudMode.equals("hidden"); }
     public int autoPinLimit=5;
     public final Set<String> collapsedGroups=new TreeSet<>();
 
@@ -26,7 +29,12 @@ public final class ClientPrefs {
             if (pos.containsKey("x") || pos.containsKey("y")) {
                 p.x=((Number)pos.get("x")).floatValue(); p.y=((Number)pos.get("y")).floatValue();
             }
-            p.pinnedHudVisible=(boolean)m.getOrDefault("pinnedHudVisible",m.getOrDefault("enabled",true));
+            boolean visible=(boolean)m.getOrDefault("pinnedHudVisible",m.getOrDefault("enabled",true));
+            p.pinnedHudMode=(String)m.getOrDefault("pinnedHudMode",visible?"full":"hidden");
+            p.pinnedHudScale=Math.clamp(((Number)m.getOrDefault("pinnedHudScale",1)).floatValue(),.75f,1.4f);
+            p.notificationStyle=(String)m.getOrDefault("notificationStyle","toast");
+            p.pauseInSingleplayer=(boolean)m.getOrDefault("pauseInSingleplayer",false);
+            p.suppressAllAutoclaim=(boolean)m.getOrDefault("suppressAllAutoclaim",false);
             p.sidebarPinned=(boolean)m.getOrDefault("sidebarPinned",true);
             p.reducedMotion=(boolean)m.getOrDefault("reducedMotion",defaults.reducedMotion);
             String saved=(String)m.getOrDefault("themePreset",p.themePreset);
@@ -56,6 +64,7 @@ public final class ClientPrefs {
         return x>=0 && x<=1 && y>=0 && y<=1 && THEMES.contains(themePreset) && SCALES.contains(uiScale)
                 && LABELS.contains(showLabelsMode) && EDGES.contains(edgeStyle) && Set.of("EN","RU").contains(lang)
                 && PATTERNS.contains(canvasPattern) && canvasOpacity>=.65f && canvasOpacity<=1
+                && HUD_MODES.contains(pinnedHudMode) && pinnedHudScale>=.75f && pinnedHudScale<=1.4f && NOTIFICATIONS.contains(notificationStyle)
                 && autoPinLimit>0 && collapsedGroups.stream().allMatch(id -> id.matches("[a-z0-9_]+"));
     }
     public void save(Path file) throws IOException {
@@ -65,9 +74,10 @@ public final class ClientPrefs {
                 {"themePreset":"%s","uiScale":%s,"sidebarPinned":%s,"collapsedGroups":[%s],
                  "showLabelsMode":"%s","edgeStyle":"%s","reducedMotion":%s,"lang":"%s","autoPinLimit":%s,
                  "canvasPattern":"%s","canvasOpacity":%s,
-                 "pinnedHudPos":{"x":%s,"y":%s},"pinnedHudVisible":%s}
+                 "pinnedHudPos":{"x":%s,"y":%s},"pinnedHudMode":"%s","pinnedHudScale":%s,"notificationStyle":"%s",
+                 "pauseInSingleplayer":%s,"suppressAllAutoclaim":%s}
                 """.formatted(themePreset,uiScale,sidebarPinned,groups,showLabelsMode,edgeStyle,reducedMotion,lang,autoPinLimit,
-                        canvasPattern,canvasOpacity,x,y,pinnedHudVisible);
+                        canvasPattern,canvasOpacity,x,y,pinnedHudMode,pinnedHudScale,notificationStyle,pauseInSingleplayer,suppressAllAutoclaim);
         Files.createDirectories(file.getParent());
         Path tmp=Files.createTempFile(file.getParent(),"prefs-",".tmp");
         try {

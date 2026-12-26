@@ -2,7 +2,14 @@
 
 All notable changes to **KnoxQuest** are documented in this file.
 
-## [Unreleased] - Phase 4.5 / 2026-12-27
+## [Unreleased] - Phase 4.6 / 2026-12-27
+
+- [OFFLINE-VERIFIED] The quest map now fills the screen between two rails. Choose labels, patterns, opacity, moving chevrons, HUD size, notifications and SP pause in Settings. Ctrl+F accepts IDs and `#tag`.
+- [OFFLINE-VERIFIED] Open the gift to collect one reward, choose an item or claim all non-choice rewards. The new example shows a large hub, floating labels, ordered tasks and two mutually exclusive routes.
+- [OFFLINE-VERIFIED] The server checks task order, branch limits and team joins. Optional completions no longer trigger another chapter banner. See [ADR-012](docs/DECISIONS.md).
+- [UNVERIFIED] Test SP and dedicated multiplayer before rollout.
+
+## Phase 4.5 / 2026-12-27
 
 - [OFFLINE-VERIFIED] The book opens in Knox Native by default. Choose FTB Tactile, Field Manual or Tactical Slate in Settings. [ADR-011](docs/DECISIONS.md) explains how existing preferences migrate.
 - [OFFLINE-VERIFIED] Added condensed headings, two body weights, fixed-width digits and a missing-font warning. See the [font and license list](mod/42/media/fonts/README.md).

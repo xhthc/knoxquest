@@ -14,7 +14,7 @@ packs/example_pack/
   emergency_items.json
 ```
 
-The vanilla example contains 3 groups, 5 chapters, 22 quests, 10 zones and 3 references. In an acknowledged session, confirm **Last broadcast**, go to **Field medicine**, then check both required steps of **Red kit**. Pick a tile and claim it. The first reward remains available to Collect All. The workshop uses a two-of-three threshold. The county roads chapter links back to the tool roll.
+The vanilla example contains 3 groups, 5 chapters, 22 quests, 10 zones and 3 references. Confirm **Last broadcast**, go to **Field medicine**, then check both required steps of **Red kit** in order. Pick a tile in Collect rewards. Hand in two bandages or kill three zombies. The first completed branch closes the other for the team. Either opens **First watch**. The workshop uses a two-of-three threshold. The county roads chapter links back to the tool roll.
 
 ## Discovery and filters [OFFLINE-VERIFIED]
 
@@ -44,7 +44,16 @@ See [manifest](../schemas/pack.schema.json), [groups](../schemas/chapter_group.s
 - An `optional: true` task can include `bonusRewards` with the same format as `rewards`. Keep reward IDs unique throughout the quest. Required steps alone suffice. A later bonus can become claimable without reopening earlier payouts.
 - `schedule` defaults to `none`; `daily`, `weekly` or positive `cooldownSeconds` imply `repeatable`. The radio quest in `roads.json` displays a daily schedule and 86,400 seconds. No penalties apply.
 - `hideUntilUnlocked` on a chapter waits for any local quest to unlock. In a zone, `unlockQuestId` names a quest in the same pack. By default the zone and local nodes whose centers lie inside it stay hidden until that quest completes. Set `hideUntilUnlocked: false` to keep the zone visible. Put the unlocking quest outside the hidden region. Mixed automatic coordinates and explicit zones produce a reload warning; review placement before publishing.
-- Optional [emergency_items.json](../schemas/emergency_items.schema.json) contains `items` with pack-local `id`, `labelKey`, `item`, optional positive `count` and positive `cooldownSeconds`. Settings shows the replacement item and remaining delay. The server checks the pack and item IDs and reserves a per-username cooldown before delivery.
+- Optional [emergency_items.json](../schemas/emergency_items.schema.json) contains `items` with pack-local `id`, `labelKey`, `item`, optional positive `count` and positive `cooldownSeconds`. The emergency action on the right shows replacement items and delays. The server checks the pack and item IDs and reserves a per-username cooldown before delivery.
+
+## Canvas and progression [OFFLINE-VERIFIED]
+
+- Add `titleColor: "#RRGGBB"` to a group or chapter. The book adjusts contrast separately on each surface. The chapter's `autofocusQuestId` must name a local quest. The first visit centers on it when visible; later visits restore the camera.
+- Define `nodePresets` in `pack.json` or a chapter. For example, `{"hub":{"shape":"hexagon","size":2,"iconScale":0.68}}`. A chapter replaces a same-named pack preset. Reference it with `"nodePreset":"hub"`. Quest values override preset fields. `size` accepts 0.75–2.5. An explicit size replaces the tier multiplier. `iconScale` is a fraction of the diameter (0.3–1, default 0.68). See [Day zero](../mod/42/media/data/packs/example_pack/chapters/getting_started.json).
+- A chapter `canvasLabels` entry looks like `{"id":"base","textKey":"Base_Title","x":0,"y":-2,"color":"#94D2A0","scale":1.2,"lockPosition":true}`. Coordinates specify the center. Scale accepts 0.5–3. `lockPosition` reserves a placement constraint for the editor. Without `clickQuestId` a label passes input to the graph. A target must belong to the same pack and be visible.
+- `hideDependencyLines` hides incoming edges and `hideDependentLines` hides outgoing edges until either endpoint is hovered. Both endpoints must be visible. Choose Chevrons in Settings to see direction on Day zero. Theme palettes can override `dependencyRequiresColor` and `dependencyRequiredForColor`. Quests accept unique `tags` such as `["combat"]`. Ctrl+F accepts `#combat`. The first matching `theme.json` `tagColors` entry in quest order colors the available label.
+- `sequentialTasks: true` reveals steps through the first unfinished required task. A quest can override the chapter with `false`. The server rejects early submissions before consuming items. Optional steps can be completed later. A single event cannot advance two required steps of a sequence.
+- Put `maxCompletableDependents: 1` on a parent to allow one completed direct child. The limit accepts integers from 1 to 2147483647. Alternative dependencies still occupy a slot. Incomplete siblings become `EXCLUDED` and leave the chapter total. Set `hideExcludedDependents: true` on the parent to hide them. Use `dependencyMode: "one"` where the branches meet so either path works. A team join cannot create or increase an excess. Existing completions from older packs remain valid. A repeating child releases its slot when its cycle expires. A parent reset alone does not. A shared `STAGE` belongs to the group, including members who later leave.
 
 ## Phase 3 companion mods [OFFLINE-VERIFIED]
 

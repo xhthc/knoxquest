@@ -17,11 +17,11 @@ Use the accent for selected controls, links, emphasized spans and unclaimed rewa
 
 ## Layout and navigation [OFFLINE-VERIFIED]
 
-`FieldAtlas` draws in logical pixels through the isolated ImGui host. The 52 px strip holds the rail toggle, history arrows, group and chapter, claims, Teams, Smart Pin, search, filter, Guide, Settings and Close. Narrow windows use icons for secondary controls. The claim action skips choices. Teams shows invitations, members and personal titles after server sync. Only the owner can invite or remove members. Disbanding requires confirmation.
+`FieldAtlas` draws in logical pixels through the isolated ImGui host. The canvas spans the viewport height. The right rail reserves 38 px for Collect rewards, Smart Pin and HUD visibility, Search, Teams, Filter and Guide. Emergency items, Settings, Edit and Close sit at the bottom. Edit is disabled and visible only in SP or to a confirmed MP admin. MP without a handshake displays a warning over the canvas. Teams shows invitations, members and personal titles after sync. Only the owner can invite or remove members. Disbanding requires confirmation.
 
-The pinned rail reserves 254 px. Hover the 18 px tab to reveal an unpinned rail over the graph. A 50 px row holds an item icon, chapter title and right-aligned completion count. The current row uses neutral fill and bold accent text. The rail footer tracks required quests in the current pack. More than eight chapters enable the chapter filter. Scroll with the wheel or drag the scrollbar.
+The pinned rail reserves 254 px. Hover the 18 px tab to reveal an unpinned rail over the graph. Each 50 px row holds a 20 px icon, title, optional gift and right-aligned count. The current row uses a neutral fill and bold text. Adapt `titleColor` to the current surface, including hover and selection, for 4.5:1 contrast. The footer tracks required quests in the current pack. More than eight chapters enable the chapter filter. Scroll with the wheel or drag the scrollbar.
 
-Chapter selection clears the current quest. Search, description links, graph references and side lists open the target quest directly. Backspace, mouse buttons 4 and 5, and strip arrows navigate history. Ctrl+F searches EN and RU. Literal title matches precede fuzzy matches; Enter opens the first visible result. Esc dismisses the active sheet, text entry, HUD positioning or quest window before it closes the book. F9 toggles the book. Ctrl+R reloads data. Ctrl+Shift+D shows diagnostics and Copy ID. Only authorized players see completion and reset controls.
+Chapter selection clears the current quest. Search, description links, graph references and side lists open visible targets. Backspace, mouse buttons 4 and 5, and the chapter header arrows navigate history. Ctrl+F searches both languages, descriptions, item types, IDs and tags. Use `#combat` for an exact tag. Enter opens the first result. Esc dismisses the active sheet, text entry, HUD positioning or quest window before it closes the book. F9 toggles the book. Ctrl+R reloads data. Ctrl+Shift+D shows diagnostics and Copy ID. Only authorized players see completion and reset controls.
 
 ## Quest window [OFFLINE-VERIFIED]
 
@@ -31,13 +31,15 @@ Tasks use 48 px square wells. Partial progress has a thin bar. Optional steps sh
 
 ## Settings [OFFLINE-VERIFIED]
 
-Settings shows all four presets and lists emergency items only when a pack supplies them. The Guide explains states, controls, optional tasks, team rules and rewards.
+The gift count includes outstanding choices and bonuses. Open it to claim one reward, pick a choice, or collect everything that needs no choice. Long reward tables scroll with the wheel while their tooltip is open. The Guide explains states, controls, optional tasks, team rules and rewards.
 
-`<cache>/KnoxQuest/prefs.json` stores `themePreset`, `uiScale` (0.85, 1, 1.15 or 1.25), `sidebarPinned`, `collapsedGroups`, `showLabelsMode` (`auto`, `always`, `hover`), `edgeStyle` (`bezier`, `orthogonal`, `straight`), `reducedMotion`, `lang` (`EN`, `RU`), `autoPinLimit` (default 5), `pinnedHudPos` (normalized `x`, `y`) and `pinnedHudVisible`. Legacy `x`, `y`, `enabled` values migrate on save. Pins, history, cameras, choices and preview progress are session-local.
+`<cache>/KnoxQuest/prefs.json` stores `themePreset`, `uiScale` (0.85, 1, 1.15 or 1.25), `sidebarPinned`, `collapsedGroups`, `showLabelsMode` (`hover` by default, `auto`, `always`), `edgeStyle` (`orthogonal`, `chevron`, `bezier`, `straight`), `reducedMotion`, `lang` (`EN`, `RU`), `autoPinLimit` (default 5) and `pinnedHudPos` (normalized `x`, `y`). Pins, history, cameras and choices last for the session.
+
+`canvasOpacity` defaults to 1 and accepts 0.65–1. `canvasPattern` accepts `none`, `grid` or `tile`. Choose `toast`, `chat` or `off` for `notificationStyle` and `full`, `titles_only` or `hidden` for `pinnedHudMode`. `pinnedHudScale` accepts 0.75–1.4. `pauseInSingleplayer` and `suppressAllAutoclaim` default to false. [ADR-012](DECISIONS.md) covers legacy settings.
 
 ## Canvas and HUD [OFFLINE-VERIFIED]
 
-Drag or use WASD and arrows to pan. Wheel zoom anchors at the cursor. Home, Fit or a background double-click frames the chapter above the 52 px legend and zoom strip. At 100%, one world unit is 108 logical pixels. Below a 12 px radius, nodes become dots. Auto shows two-line labels above 52% zoom and on focus. Heart icons sit 2 px above center. Hover highlights the prerequisite chain and immediate children. Only item textures dim under filtering. Labels and edges keep opaque foreground colors. Tooltips wait 140 ms, offset 18 px on each axis and flip near screen edges. Reduced Motion removes easing and the 120 ms chapter fade.
+Drag or use WASD and arrows to pan. Wheel zoom anchors at the cursor. Home, Fit or a background double-click frames the chapter. Floating zoom controls sit at bottom right. At 100%, one world unit is 108 logical pixels. Below a 12 px radius, nodes become dots. Hover mode shows details in a tooltip. Auto shows two-line labels above 52% zoom and on focus. Heart icons sit 2 px above center. Hover highlights prerequisites and immediate children in different colors. Tooltips wait 140 ms, offset 18 px on each axis and flip near screen edges. Reduced Motion stops chevron travel, easing and the 120 ms chapter fade.
 
 Smart Pin adds available and unfinished quests in the current chapter up to `autoPinLimit` on request. Existing manual pins remain. To move the HUD, pin a quest, enable the HUD in Settings and select Drag pinned quests. Release to save or press Esc to cancel. With the book closed, the HUD and 3.6-second banners use the foreground draw list without creating interactive windows.
 

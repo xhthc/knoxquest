@@ -1,71 +1,37 @@
-# KnoxQuest Architecture
+# KnoxQuest architecture
 
-## 1. Target topology [UNVERIFIED]
+## Runtime boundaries [OFFLINE-VERIFIED]
 
-[OFFLINE-VERIFIED] Phase 2 runs a local client preview. The server protocol, game trackers, edit mode and rewards below are future work.
+The Project Zomboid 42.23.0 client runs the book in `KnoxQuest_Client.jar`. ZombieBuddy 2.3.4 skips `media/java/client/` on a dedicated server. The server runs Lua and reads its own packs. Singleplayer calls the same server handler locally. The [API audit](API_CONTRACT_ZB_B4223.md) distinguishes installed signatures from runtime observations.
 
-```
-+---------------------------------------------------------+
-|                   CLIENT (PZ 42.23.0)                   |
-|                                                         |
-|  [External JSON Packs + theme.json] (mod/42/media/data) |
-|                    |  (hot-reloadable, outside JAR)     |
-|                    v                                    |
-|  [Java Client: KnoxQuest_Client.jar (ZombieBuddy 2.3.4)]|
-|    - Isolated ImGuiContext + ImGuiImplGl3 (RenderThread)|
-|    - ImDrawList DAG Canvas, Inspector, Edit Mode        |
-|    - Item Icon Texture Bridge (Texture.getID())         |
-|    - Thin Lua Bridge (Exposer / EventsAPI)              |
-|                    ^                                    |
-|                    |  (Client-side Lua mirror)          |
-|  [Lua Client: mod/42/media/lua/client/]                 |
-|    - Keybind & minimal modal anchor (Viewpoint-safe)    |
-|    - Sends intents via sendClientCommand(...)           |
-|    - Receives snapshots/deltas via OnServerCommand      |
-+----------------------------|----------------------------+
-                             |  PZ MP Net / SP Local Bridge
-                             v
-+---------------------------------------------------------+
-|             DEDICATED SERVER (PURE LUA ONLY)            |
-|     (ZombieBuddy skips media/java/client/ on server)    |
-|                                                         |
-|  [Lua Shared: mod/42/media/lua/shared/]                 |
-|    - Pack registry & schema-validated DAG model         |
-|    - Pure 7-bit ASCII, Kahlua / Lua 5.1 compliant       |
-|                                                         |
-|  [Lua Server: mod/42/media/lua/server/]                 |
-|    - OnClientCommand intent validator                   |
-|    - Event-driven task listeners (kill/XP/craft/etc.)   |
-|    - Atomic anti-dupe reward dispenser                  |
-|    - ModData persistence keyed by username              |
-|    - Admin Edit Mode draft -> publish pipeline          |
-+---------------------------------------------------------+
+```text
+RenderThread: FieldAtlas -> LiveProgressStore intents
+                                | pollIntent()
+MainThread:   client Lua -> sendClientCommand / SP direct call
+                                |
+Server Lua:   ServerNet -> ServerState, ServerTeams, Trackers -> ModData
+                                | sendServerCommand / SP local reply
+MainThread:   client Lua -> KnoxQuestBridge.receive(type, data)
+                                |
+RenderThread: drain replies -> publish immutable RenderSnapshot -> draw
 ```
 
-## 2. Client boundaries [OFFLINE-VERIFIED]
+Each session owns two concurrent queues of scalar values. Disconnect replaces the queues. Lua joins multipart snapshots before handing them to Java. The renderer drains replies even with the book closed. Only the render thread writes the book model and publishes snapshots through an atomic reference. A missing handshake leaves gameplay actions disabled. The preview warning appears in MP. Local chat notifications return to the main thread through the intent queue.
 
-1. **Zero Java on Dedicated Server:** ZombieBuddy `2.3.4` (`JavaModInfo.validateAndCreate`) automatically skips `media/java/client/*` on dedicated servers. Server owners do not need ZombieBuddy or JAR approvals on headless Linux/Windows servers.
-2. **Zero Approval Churn (`mod_approvals.json`):** `KnoxQuest_Client.jar` contains **only engine code**. All quest graphs, reward tables, layouts, and `theme.json` live in external files under `media/data/` (and in third-party Quest Pack mods). Editing quests never changes the client JAR SHA-256.
-3. **Graph rendering [OFFLINE-VERIFIED]:** The bundled ImGui binding builds draw lists for the canvas after frustum culling. In-game FPS and GPU cost remain [UNVERIFIED].
-4. **Coexistence with Viewpoint `0.1.7.2` & ArcFrame:** Client ImGui runs in its own isolated `ImGuiContext` with strict context + FBO save/restore on `Display.update` (RenderThread) — see `docs/API_CONTRACT_ZB_B4223.md` and `ADR-005`.
+## Data discovery [OFFLINE-VERIFIED]
 
-## 3. External JSON Pack Discovery & Hot-Reload
+`PackLoader` reads `media/data/theme.json`, `media/data/packs/*/pack.json` and the `media/data/knoxquest_packs/` roots of active mods. `KnoxQuestData` reads indexes and checks client folder hints against server files and active mods. Publish an `index.json` for reliable discovery before login. Pack priority, required mods, ID scope, language fallback and examples are in [PACK_FORMAT](PACK_FORMAT.md). Ctrl+R reloads client data transactionally. A failed reload keeps the last book. Restart for server definitions and font changes. The JAR carries no JSON, fonts or textures.
 
-1. **Discovery Order [OFFLINE-VERIFIED]:**
-   - Base engine default theme: `KnoxQuest/42/media/data/theme.json`
-   - `KnoxQuest/42/media/data/packs/*/pack.json` in descending priority, then ID. See [pack format](PACK_FORMAT.md) for active mod requirements and ID scope.
-2. **Hot-Reload Flow (Dev & Edit Mode):**
-   - [OFFLINE-VERIFIED] Ctrl+R reloads JSON and palette tokens. Font atlas changes require a restart.
-    - [UNVERIFIED] Publication will validate the draft and DAG before broadcasting `packRevision` to clients.
+## Progress and payment [OFFLINE-VERIFIED]
 
-### Phase 3 external discovery [UNVERIFIED]
+`OnClientCommand` supplies the actor. The server resolves the username and group, expires elapsed cycles and checks direct prerequisites, sibling limits and task order before credit. The tracker index groups eligible tasks by event and expires when the group version or registry changes. Timed actions check outcomes. Travel uses a bounded sample every two seconds. Inventory checks run on request. The client cannot set progress, select a payout amount or supply a deadline.
 
-Take a snapshot of `ZomboidFileSystem.getModIDs()` and resolve each active mod's own directory with `getModDir`. Enumerate `<modDir>/42/media/data/knoxquest_packs/<pack_id>/pack.json` alongside the built-in registry at load and explicit reload. Keep manifest priority, unique IDs, pack-local references and transactional publication. Resolve optional pack-local `lang/{EN,RU}.json` before engine fallback as specified in [pack format](PACK_FORMAT.md). Workshop packs and the private 624-quest `CoopPack_QuestPack` own their content and translations. They require no writes to the engine directory or its `IG_UI.json`.
+`KnoxQuest_State` holds personal records, team progress and claim ledgers. A proposed join checks the union of completions and the maximum per task before moving any claims. A shared stage updates the group's stage set. The server plans the batch, reserves each key before delivery and publishes shared progress separately from personal rewards. Uncertain grants stay reserved. See [ADR-010 and ADR-012](DECISIONS.md) for timer, split and branch rules.
 
-[OFFLINE-VERIFIED] Phase 2.6 uses active IDs only for `requiresMods`. `ClientPrefs` reads `<cache>/KnoxQuest/prefs.json`. Pins, history, camera memory and progress last for the session. A chained GLFW callback records press coordinates between frames. The RenderThread processes chapter input before drawing the graph. The isolated ImGui host maps window input and framebuffer scale to the same logical coordinates.
+## Rendering and input [OFFLINE-VERIFIED]
 
-## 4. Planned multiplayer threading [UNVERIFIED]
+Four thin advice classes target `Display.update(Z)V`, `Mouse.update()V`, `KeyboardState.isKeyDown(I)Z` and `UIManager.isModalVisible()Z`. The no-argument display overload stays untouched. The renderer saves and restores the current ImGui context and draw FBO, owns its GL3 backend and chains GLFW input callbacks. It skips vanilla debug ImGui. The HUD uses the foreground draw list without an interactive window. A queued press retains its coordinates through the next frame; chapter selection runs before graph drawing. Item textures are resolved on demand and retain atlas UVs. See [the design system](DESIGN_SYSTEM.md) and [ADR-005](DECISIONS.md).
 
-- **MainThread (PZ Simulation / Lua):** Handles `OnClientCommand`, `OnServerCommand`, task events, `Core.EndFrameUI()`, and pushes immutable UI snapshots into a thread-safe atomic reference for the renderer.
-- **RenderThread (OpenGL Context Owner):** Reads the latest immutable UI snapshot, renders `ImGui` onto FBO `0` inside `Display.update` `@OnEnter`, and enqueues user intents (`claim`, `submit`, `close`, `draft_edit`) back into a lock-free queue drained by MainThread on the next tick.
-- **Texture Resolution (`Texture.getID()`):** Resolved lazily and cached on the RenderThread (or checked for valid positive GL texture ID before calling `ImDrawList.addImage`).
+## Live acceptance [UNVERIFIED]
+
+Check dedicated networking, save/restart, interrupted grants, SP pause restoration, chat availability, cursor recapture and Viewpoint/FrameGen order in game. Inventory and ModData saves have no common transaction. Editing and draft publication remain Phase 5 work.

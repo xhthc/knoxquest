@@ -151,7 +151,7 @@ public final class PackLoader {
                 String name=str(item,"nodePreset","");
                 require(name.isEmpty() || presets.containsKey(name),"Unknown node preset: "+name);
                 var preset=map(presets.getOrDefault(name,Map.of()));
-                Quest q = quest(item, cid, shape(preset,"shape",shape), size, preset, tableIds);
+                Quest q = quest(item, cid, shape(preset,"shape",shape), size, preset, tableIds,flag(m,"sequentialTasks"));
                 local.put(q.id(), q);
                 positions.put(q.id(), node(item, q, false));
             }
@@ -231,7 +231,7 @@ public final class PackLoader {
         return new Node(q, coord(m,"x"), coord(m,"y"), link);
     }
 
-    private Quest quest(Map<String,Object> m, String cid, String shape, float size, Map<String,Object> preset, Set<String> tables) {
+    private Quest quest(Map<String,Object> m, String cid, String shape, float size, Map<String,Object> preset, Set<String> tables,boolean sequential) {
         String id = id(m), tier = str(m,"tier","standard"), mode = str(m,"dependencyMode","all");
         var deps = strings(m,"dependencies");
         int min = integer(m,"minRequiredDependencies",0);
@@ -264,7 +264,9 @@ public final class PackLoader {
                 shape(m,"shape",shape), text(m,"icon"), flag(m,"optional"), tier, deps, mode, min,
                 flag(m,"hideUntilDepsComplete"), flag(m,"hideDependencyLines"), flag(m,"hideLockIcon"),
                 flag(m,"autoClaim"), flag(m,"repeatable") || cooldown>0 || !schedule.equals("none"), cooldown,schedule,
-                strings(m,"requiresMods"), List.copyOf(tasks), List.copyOf(rewards),iconScale,flag(m,"hideDependentLines"),strings(m,"tags"));
+                strings(m,"requiresMods"), List.copyOf(tasks), List.copyOf(rewards),iconScale,flag(m,"hideDependentLines"),strings(m,"tags"),
+                (boolean)m.getOrDefault("sequentialTasks",sequential),m.containsKey("maxCompletableDependents")?positive(m,"maxCompletableDependents",0):0,
+                flag(m,"hideExcludedDependents"));
     }
 
     private RewardSpec reward(Map<String,Object> m, boolean entry, Set<String> tables) {

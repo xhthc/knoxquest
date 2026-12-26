@@ -13,7 +13,9 @@ public final class GraphCamera {
 
     public static boolean canPan(boolean textInput, boolean searchOpen) { return !textInput && !searchOpen; }
     public static boolean compact(float radius) { return radius<12; }
-    public static QuestModel.Camera fit(List<QuestModel.Node> nodes,List<QuestModel.Zone> zones,float width,float height) {
+    public static QuestModel.Camera fit(List<QuestModel.Node> nodes,List<QuestModel.Zone> zones,
+            List<QuestModel.CanvasLabel> labels, java.util.function.ToDoubleFunction<QuestModel.CanvasLabel> labelWidth,
+            float width,float height) {
         float x0=Float.MAX_VALUE,x1=-x0,y0=x0,y1=-x0;
         for (var n:nodes) {
             float r=max(.8f,n.quest().scale()*.45f);
@@ -21,6 +23,11 @@ public final class GraphCamera {
         }
         for (var z:zones) {
             x0=min(x0,z.x()); x1=max(x1,z.x()+z.w()); y0=min(y0,z.y()); y1=max(y1,z.y()+z.h());
+        }
+        for (var l:labels) {
+            float half=(float)labelWidth.applyAsDouble(l)*l.scale()/(2*WORLD_UNIT_PX);
+            x0=min(x0,l.x()-half); x1=max(x1,l.x()+half);
+            y0=min(y0,l.y()-.15f*l.scale()); y1=max(y1,l.y()+.15f*l.scale());
         }
         if (x1<x0) return new QuestModel.Camera(0,0,1);
         float zoom=clamp(min((width-68)/(x1-x0),(height-112)/(y1-y0))/WORLD_UNIT_PX,MIN_ZOOM,1.4f);
