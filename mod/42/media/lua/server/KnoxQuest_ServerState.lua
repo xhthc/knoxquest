@@ -10,6 +10,79 @@ function S.admin(p)
     return role and role:getDefaults():contains('Admin') or false
 end
 
+function S.now(root)
+    local now=math.max(root['$clock'] or 0,getTimestampMs())
+    root['$clock']=now
+    return now
+end
+
+function S.duration(q)
+    local seconds=math.max(q.cooldownSeconds or 0,q.schedule=='daily' and 86400 or q.schedule=='weekly' and 604800 or 0)
+    if seconds>0 or q.repeatable then return math.max(1,seconds)*1000 end
+end
+
+local function timer(group,q,now)
+    local delay=S.duration(q)
+    if not delay then return end
+    group.finished[q.id]=group.finished[q.id] or now
+    local due=now+delay
+    group.expires[q.id]=math.max(group.expires[q.id] or 0,due)
+    group.nextReset=math.min(group.nextReset or due,due)
+    return due
+end
+
+function S.expire(root,group,progress,done)
+    if not group.nextReset then return end
+    local now=S.now(root)
+    if now<group.nextReset then return end
+    group.nextReset=nil
+    local expired={}
+    for id,due in pairs(group.expires) do
+        if due<=now and D.quests[id] then expired[#expired+1]=id
+        elseif due>now then group.nextReset=math.min(group.nextReset or due,due) end
+    end
+    for _,id in ipairs(expired) do
+        for _,t in ipairs(D.quests[id].tasks) do progress[id..':'..t.id]=nil end
+        group.retainedBy[id]=nil
+        done[id],group.expires[id],group.finished[id]=nil,nil,nil
+    end
+    if #expired>0 then group.version=(group.version or 0)+1; return true end
+end
+
+-- Keep the phase 3 username layout without colliding with the team registry or metadata.
+function S.userKey(name)
+    if name=='teams' or string.sub(name,1,1)=='$' then return '$user:'..name end
+    return name
+end
+
+-- Old saves lack timestamps; a companion pack may first appear during request_sync.
+function S.restoreTimers(c)
+    if c.catalog==D.order then return end
+    c.catalog=D.order
+    local group=c.group
+    local migrated
+    for id in pairs(c.done) do
+        local q=D.quests[id]
+        if q and S.duration(q) then
+            local due=group.expires[id]
+            if due then group.nextReset=math.min(group.nextReset or due,due)
+            else
+                migrated=migrated or {}
+                migrated[id]=timer(group,q,S.now(c.root))
+            end
+        end
+    end
+    if not migrated then return end
+    local function restore(claims)
+        for key,value in pairs(claims) do
+            local due=migrated[string.match(key,'^([^:]+):')]
+            if value==true and due then claims[key]=due end
+        end
+    end
+    if c.team then for _,claims in pairs(group.playerClaims) do restore(claims) end
+    else restore(c.claims) end
+end
+
 function S.context(p, reset)
     if not p or p:isDead() then return end
     local name=p:getUsername()
@@ -22,33 +95,67 @@ function S.context(p, reset)
         root[slot]=root[slot] or name
         name=root[slot]
     end
-    if reset or not root[name] then
-        root[name]={progress={},done={},claims={},pending={},stages={},titles={},crates={},seen={}}
+    if not root.teams or root.teams.progress then
+        local moved={}
+        for old,record in pairs(root) do
+            if type(record)=='table' and S.userKey(old)~=old then moved[old]=record end
+        end
+        for old in pairs(moved) do root[old]=nil end
+        for old,record in pairs(moved) do root[S.userKey(old)]=record end
+        root.teams={}
     end
+    local key=S.userKey(name)
     local c=sessions[name]
-    if not c or c.state~=root[name] then
-        c={state=root[name]}
+    if not c or c.state~=root[key] or reset then
+        for id,record in pairs(root.teams) do
+            if (record.members[name] or record.playerClaims[name]) and
+                (not root[key] or root[key].teamId~=id or reset) then return end
+        end
+    end
+    if reset or not root[key] then
+        root[key]={progress={},done={},claims={},pending={},stages={},titles={},crates={},seen={},
+            emergency=root[key] and root[key].emergency or {}}
+    end
+    local user=root[key]
+    local team=user.teamId and root.teams[user.teamId]
+    if user.teamId and (not team or not team.members[name] or not team.playerClaims[name] or not team.claimedTeamRewards) then return end
+    if not team and (user.expires or user.finished or user.retainedBy) and not user.claimedTeamRewards then return end
+    if not c or c.state~=user or c.team~=team then
+        user.emergency=user.emergency or {}
+        local group=team or user
+        group.expires=group.expires or {}
+        group.finished=group.finished or {}
+        -- Only a new or pre-team solo record can legitimately lack this ledger.
+        group.claimedTeamRewards=group.claimedTeamRewards or {}
+        group.retainedBy=group.retainedBy or {}
+        c={state=user,name=name,root=root,team=team,group=team or user,
+            progress=team and team.taskProgress or user.progress,done=team and team.completedQuests or user.done,
+            claims=team and team.playerClaims[name] or user.claims}
         sessions[name]=c
     end
+    S.restoreTimers(c)
+    if not c.busy and S.expire(root,c.group,c.progress,c.done) then S.syncGroup(p,c) end
+    if c.version~=c.group.version then c.active=nil; c.refresh=true end
     return c
 end
 
 function S.index(c)
-    if c.active and c.order==D.order then return c.active end
-    local active,state={},c.state
+    if c.active and c.order==D.order and c.version==c.group.version then return c.active end
+    local active={}
     for _,q in ipairs(D.order) do
-        if K.unlocked(q,state.done) then
+        if K.unlocked(q,c.done) then
             for _,t in ipairs(q.tasks) do
                 local key=q.id..':'..t.id
-                if (state.progress[key] or 0)<K.target(t) then
+                if (c.progress[key] or 0)<K.target(t) then
                     local list=active[t.type] or {}
                     list[#list+1]={q=q,t=t,key=key}
                     active[t.type]=list
+                    if t.type=='FARM' and t.action=='COMPOST' then active.compost=true end
                 end
             end
         end
     end
-    c.active,c.order=active,D.order
+    c.active,c.order,c.version=active,D.order,c.group.version
     return active
 end
 
@@ -58,7 +165,6 @@ local function roll(tab) return K.weighted(tab.entries,ZombRand(1000000)/1000000
 
 -- Build a complete grant plan before changing inventory, flags or claim keys.
 local function plan(p, batch, r, choice)
-    if r.teamReward then return false end
     local kind,tab=r.type,D.tables[r.tableId]
     if kind=='CHOICE' then
         return tab and positive(choice) and choice<=#tab.entries and plan(p,batch,tab.entries[choice])
@@ -143,9 +249,26 @@ local function apply(p,c,batch)
             local x,y=math.floor(r.x-r.w/2),math.floor(r.y-r.h/2)
             if isServer() then WorldMapVisitedServer.getInstance():setKnownInSquares(p,x,y,x+r.w-1,y+r.h-1) end
             S.send(p,'map_reveal',{x=x,y=y,x2=x+r.w-1,y2=y+r.h-1})
-        elseif r.type=='TITLE' then c.state.titles[r.title]=true
-        elseif r.type=='STAGE' then c.state.stages[r.stage]=true; c.refresh=true end
+        elseif r.type=='TITLE' then c.state.titles[r.title]=true; c.profileChanged=true
+        elseif r.type=='STAGE' then c.group.stages[r.stage]=true; c.refresh=true end
     end
+end
+
+function S.emergency(p,c,packId,id)
+    local items=D.emergency[packId]
+    local item=items and items[id]
+    if not item then return end
+    local key=packId..':'..id
+    local now=S.now(c.root)
+    local due=c.state.emergency[key] or 0
+    if now>=due then
+        local batch={}
+        if not plan(p,batch,{type='ITEM',item=item.item,count=item.count}) then return end
+        due=now+item.cooldownSeconds*1000
+        c.state.emergency[key]=due
+        S.delta(p,'progress_delta','e:'..key,item.cooldownSeconds)
+        apply(p,c,batch)
+    else S.delta(p,'progress_delta','e:'..key,math.ceil((due-now)/1000)) end
 end
 
 local function remove(p,item)
@@ -167,68 +290,98 @@ function S.openCrate(p,c,id)
     c.state.crates[key]=nil
     remove(p,item)
     apply(p,c,batch)
+    if c.profileChanged then c.profileChanged=nil; S.snapshot(p,c) end
 end
 
-local function earned(q,state)
+function S.earned(q,c)
     local list={}
     for _,r in ipairs(q.rewards or {}) do list[#list+1]=r end
     for _,t in ipairs(q.tasks) do
-        if t.bonusRewards and (state.progress[q.id..':'..t.id] or 0)>=K.target(t) then
+        if t.bonusRewards and (c.progress[q.id..':'..t.id] or 0)>=K.target(t) then
             for _,r in ipairs(t.bonusRewards) do list[#list+1]=r end
         end
     end
     return list
 end
 
+-- Expired numeric reservations still block importing an older completion from another team.
+function S.claimed(c,id,key,teamReward)
+    if teamReward and c.group.retainedBy[id] then return true end
+    local shared,personal=c.group.claimedTeamRewards[key],c.claims[key]
+    if c.state.pending[key] or shared==true or personal==true then return true end
+    return math.max(shared or 0,personal or 0)>(c.group.finished[id] or 0)
+end
+
 function S.claim(p,c,quests,rewardId,choice)
-    local state,batch,keys=c.state,{},{}
+    local batch,keys={},{}
     for _,q in ipairs(quests) do
-        if state.done[q.id] and K.unlocked(q,state.done) then
-            for _,r in ipairs(earned(q,state)) do
+        if c.done[q.id] and K.unlocked(q,c.done) then
+            for _,r in ipairs(S.earned(q,c)) do
                 local key=q.id..':'..r.id
-                if (r.id==rewardId or (not rewardId and r.type~='CHOICE')) and not state.claims[key] and not state.pending[key] then
+                if (r.id==rewardId or (not rewardId and r.type~='CHOICE')) and not S.claimed(c,q.id,key,r.teamReward) then
                     if not plan(p,batch,r,choice) then return false end
-                    keys[#keys+1]=key
+                    keys[#keys+1]={key=key,q=q,team=r.teamReward}
                 end
             end
         end
     end
     if #keys==0 then return false end
     -- A failed engine call may already have mutated the world. Keep uncertain grants reserved.
-    for _,key in ipairs(keys) do state.pending[key]=true end
+    for _,entry in ipairs(keys) do
+        if entry.team then c.group.claimedTeamRewards[entry.key]=true
+        else c.state.pending[entry.key]=true end
+    end
     apply(p,c,batch)
-    local data=''
-    for _,key in ipairs(keys) do
-        state.claims[key]=true
-        state.pending[key]=nil
+    local data,now='',S.now(c.root)
+    for _,entry in ipairs(keys) do
+        local key=entry.key
+        local due=timer(c.group,entry.q,now)
+        if entry.team then c.group.claimedTeamRewards[key]=due or true
+        else c.claims[key]=due or true; c.state.pending[key]=nil end
+        if entry.team then S.peers(c,'reward_claimed',{data='c:'..key..'=1'}) end
+        if due then S.delta(p,'progress_delta','r:'..entry.q.id,math.ceil((due-now)/1000),c) end
         if #data>6000 then S.send(p,'reward_claimed',{data=data}); data='' end
         data=data..(data=='' and '' or ';')..'c:'..key..'=1'
     end
     S.send(p,'reward_claimed',{data=data})
+    if c.profileChanged then c.profileChanged=nil; S.snapshot(p,c) end
     return true
 end
 
-function S.advance(p,c,q,t,value)
-    local state,key,target=c.state,q.id..':'..t.id,K.target(t)
-    local current=state.progress[key] or 0
-    value=math.min(target,value)
-    if current>=target or value==current or not K.unlocked(q,state.done) then return end
-    state.progress[key]=value
-    S.delta(p,'progress_delta','t:'..key,math.floor(value))
-    if value<target then return end
-    c.active=nil
-    if not state.done[q.id] then
+function S.finish(p,c,q)
+    if not c.done[q.id] then
+        local any=false
         for _,task in ipairs(q.tasks) do
-            if not task.optional and (state.progress[q.id..':'..task.id] or 0)<K.target(task) then return end
+            if (c.progress[q.id..':'..task.id] or 0)>=K.target(task) then any=true
+            elseif not task.optional then return end
         end
-        state.done[q.id]=true
+        if not any then return end
+        c.done[q.id]=true
         c.refresh=true
-        S.delta(p,'quest_completed','d:'..q.id,1)
+        S.delta(p,'quest_completed','d:'..q.id,1,c)
+        if S.duration(q) then
+            local now=S.now(c.root)
+            local due=timer(c.group,q,now)
+            S.delta(p,'progress_delta','r:'..q.id,math.ceil((due-now)/1000),c)
+        end
     end
     if q.autoClaim then S.claim(p,c,{q}) end
-    for _,r in ipairs(earned(q,state)) do
-        if not state.claims[q.id..':'..r.id] then S.delta(p,'reward_ready','d:'..q.id,1); break end
+    for _,r in ipairs(S.earned(q,c)) do
+        if not S.claimed(c,q.id,q.id..':'..r.id,r.teamReward) then S.delta(p,'reward_ready','d:'..q.id,1); break end
     end
+end
+
+function S.advance(p,c,q,t,value)
+    local key,target=q.id..':'..t.id,K.target(t)
+    local current=c.progress[key] or 0
+    value=math.min(target,value)
+    if current>=target or value==current or (c.team and value<current) or not K.unlocked(q,c.done) then return end
+    c.progress[key]=value
+    S.delta(p,'progress_delta','t:'..key,math.floor(value),c)
+    if value<target then return end
+    c.active=nil
+    c.group.version=(c.group.version or 0)+1
+    S.finish(p,c,q)
 end
 
 -- One traversal per explicit request, including bags. Never trust a client count or item reference.
@@ -241,12 +394,20 @@ local function collect(container,items)
     end
 end
 
+function S.matchesItem(t,name)
+    if not t.item or name==t.item then return true end
+    if t.items then
+        for _,id in ipairs(t.items) do if name==id then return true end end
+    end
+    return false
+end
+
 local function check(p,c,entry,items,submit)
     local t,key=entry.t,entry.key
     local target,found,parts=K.target(t),0,{}
     for _,item in ipairs(items) do
         local amount,fluid=0,nil
-        if t.type=='ITEM' and item:getFullType()==t.item and not (t.consume and instanceof(item,'InventoryContainer')
+        if t.type=='ITEM' and t.item and S.matchesItem(t,item:getFullType()) and not (t.consume and instanceof(item,'InventoryContainer')
             and item:getItemContainer():getItems():size()>0) then
             amount=1
         elseif t.type=='FLUID' and (not t.item or item:getFullType()==t.item) then

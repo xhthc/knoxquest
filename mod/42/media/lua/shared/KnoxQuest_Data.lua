@@ -38,8 +38,13 @@ end
 
 local function checkQuest(q, tables)
     local tasks, rewards, deps = {},{},{}
+    assert(q.repeatable==nil or type(q.repeatable)=='boolean','Invalid repeat flag')
+    local delay=q.cooldownSeconds==nil and 0 or q.cooldownSeconds
+    assert(type(delay)=='number' and delay>=0 and delay<=2147483647 and delay==math.floor(delay),'Invalid cooldown')
+    assert(q.schedule==nil or q.schedule=='none' or q.schedule=='daily' or q.schedule=='weekly','Invalid schedule')
     local function reward(r)
         register(rewards,r.id,true)
+        assert(r.teamReward==nil or type(r.teamReward)=='boolean','Invalid reward scope')
         if r.tableId then assert(tables[r.tableId], 'Unknown reward table') end
     end
     for _,r in ipairs(q.rewards or {}) do reward(r) end
@@ -88,9 +93,22 @@ function D.load(extra)
         if a.priority==b.priority then return a.id<b.id end
         return a.priority>b.priority
     end)
-    local quests,tables,order,all,groupIds,chapterIds = {},{},{},{},{},{}
+    local quests,tables,order,all,groupIds,chapterIds,emergency = {},{},{},{},{},{},{}
     for _,pack in ipairs(packs) do
         local mod,path=roots[pack.id].mod,roots[pack.id].path
+        local replacements=read(mod,path..'emergency_items.json',true)
+        if replacements then
+            local items={}
+            for _,item in ipairs(replacements.items) do
+                register(items,item.id,item)
+                local delay=item.cooldownSeconds
+                assert(type(delay)=='number' and delay>0 and delay<=2147483647 and delay==math.floor(delay),'Invalid emergency cooldown')
+                local count=item.count
+                assert(count==nil or type(count)=='number' and count>0 and count<=2147483647 and count==math.floor(count),'Invalid emergency count')
+                assert(type(item.item)=='string' and item.item~='','Missing emergency item')
+            end
+            emergency[pack.id]=items
+        end
         local groups,localTables,localQuests,enabled,ids = {},{},{},{},{}
         for _,g in ipairs(read(mod,path..'chapter_groups.json').groups) do
             register(groupIds,g.id,true)
@@ -140,7 +158,7 @@ function D.load(extra)
         end
         assert(#queue==#ids,'Quest cycle')
     end
-    D.quests,D.tables,D.order,D.packs = quests,tables,order,packs
+    D.quests,D.tables,D.order,D.packs,D.emergency = quests,tables,order,packs,emergency
     D.mods,D.ids,D.extra=mods,packIds,extra or {}
 end
 

@@ -7,6 +7,9 @@ Every human contributor and AI agent working in this repository MUST follow thes
 - **Chat with repository owner:** Russian.
 - **Engineering artifacts (code, docs, comments, schemas, commit messages, PRs):** English.
 - **Localized game strings:** Store in `mod/42/media/lua/shared/Translate/{EN,RU}/IG_UI.json` (UTF-8 JSON), never embedded in `.lua` source.
+- **Game UI:** Follow [pz-game-ui](.opencode/skills/pz-game-ui/SKILL.md) for ImDrawList work.
+- **Quest text, Guide and README:** Use `no-ai-slop` for English and `avoid-ai-writing-russian` for Russian. Cut clichés and bureaucratese.
+- **Reporting:** Lead with deviations. After two failed attempts at the same issue, stop and report both attempts and the evidence.
 
 ## 2. Clean-Room, Trademark & Open-Source Safety
 

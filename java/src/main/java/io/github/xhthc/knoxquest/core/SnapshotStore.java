@@ -12,6 +12,8 @@ public class SnapshotStore implements ProgressStore {
     private final Set<String> claimed = new HashSet<>(), pins = new LinkedHashSet<>();
     final Map<String,Integer> progress = new HashMap<>(), choices = new HashMap<>();
     final Set<String> claimedRewards = new HashSet<>();
+    Profile profile=Profile.EMPTY;
+    final Map<String,Long> deadlines=new HashMap<>();
     Set<String> serverDone;
     private final Map<String,Camera> cameras = new HashMap<>();
     final Deque<Toast> toasts = new ArrayDeque<>();
@@ -28,6 +30,7 @@ public class SnapshotStore implements ProgressStore {
     public void inspect(String id) {}
     public void reset() {}
     public void map(int x,int y) {}
+    public void action(String command,String value) {}
 
     public RenderSnapshot reloadFromDisk(Path root, Set<String> mods) {
         return reloadFromDisk(root,mods,Map.of());
@@ -122,7 +125,7 @@ public class SnapshotStore implements ProgressStore {
         if (camera.equals(cameras.put(chapter,camera))) return;
         var s = getSnapshot();
         published.set(new RenderSnapshot(revision,book,errors,s.states(),s.progress(),s.choices(),s.counts(),s.claimable(),
-                s.pinnedQuestIds(),s.toasts(),Map.copyOf(cameras),filter,query,s.results(),s.visible(),s.claimedRewards()));
+                s.pinnedQuestIds(),s.toasts(),Map.copyOf(cameras),filter,query,s.results(),s.visible(),s.claimedRewards(),s.profile(),s.deadlines()));
     }
 
     RenderSnapshot publish(boolean notify) {
@@ -131,7 +134,9 @@ public class SnapshotStore implements ProgressStore {
         for (var q : book.quests().values()) {
             String id = q.id();
             int done = 0;
-            for (String parent : q.dependencies()) if (states.getOrDefault(parent,LOCKED).done()) done++;
+            for (String parent : q.dependencies()) {
+                if (previewOnly() ? states.getOrDefault(parent,LOCKED).done() : serverDone.contains(parent)) done++;
+            }
             QuestState state = LOCKED;
             if (done < q.needed()) { if (previewOnly()) clear(q); }
             else {
@@ -207,7 +212,7 @@ public class SnapshotStore implements ProgressStore {
         pins.retainAll(visible);
         var s = new RenderSnapshot(revision,book,errors,Map.copyOf(states),Map.copyOf(progress),Map.copyOf(choices),
                 Map.copyOf(counts),claimable,List.copyOf(pins),List.copyOf(toasts),Map.copyOf(cameras),filter,query,
-                List.copyOf(results),Set.copyOf(visible),Set.copyOf(claimedRewards));
+                List.copyOf(results),Set.copyOf(visible),Set.copyOf(claimedRewards),profile,Map.copyOf(deadlines));
         published.set(s);
         return s;
     }

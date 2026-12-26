@@ -20,12 +20,13 @@ function KnoxQuestReceive(module,cmd,args)
     elseif KnoxQuestBridge then
         if cmd=='sync_part' then parts[#parts+1]=args.data
         elseif cmd=='snapshot' and args.serverActive==true then
+            local first=not synced
             synced=true
             KnoxQuestLootActive=args.trackLoot==true
             parts[#parts+1]=args.data
             KnoxQuestBridge.receive(args.admin and 'admin_snapshot' or 'snapshot',table.concat(parts))
             parts={}
-            if KnoxQuestBridge.isOverlayOpen() and isClient() then KnoxQuestIntent(player,'check_inventory',{}) end
+            if first and KnoxQuestBridge.isOverlayOpen() and isClient() then KnoxQuestIntent(player,'check_inventory',{}) end
         elseif synced and args.data then KnoxQuestBridge.receive(cmd,args.data) end
     end
 end
@@ -51,6 +52,13 @@ local function dispatch(raw)
         end
         return
     end
+    local value=string.sub(raw,#cmd+2)
+    if cmd=='team_create' or cmd=='team_rename' then return KnoxQuestIntent(player,cmd,{name=value}) end
+    if cmd=='team_color' then return KnoxQuestIntent(player,cmd,{color=value}) end
+    if cmd=='team_invite' or cmd=='team_kick' then return KnoxQuestIntent(player,cmd,{target=value}) end
+    if cmd=='team_accept' or cmd=='team_decline' then return KnoxQuestIntent(player,cmd,{teamId=value}) end
+    if cmd=='select_title' then return KnoxQuestIntent(player,cmd,{title=value}) end
+    if cmd=='claim_emergency_item' then return KnoxQuestIntent(player,cmd,{packId=fields[2],itemId=fields[3]}) end
     local args={questId=fields[2]}
     if cmd=='submit_task' then args.taskId=fields[3] end
     if cmd=='claim_reward' then

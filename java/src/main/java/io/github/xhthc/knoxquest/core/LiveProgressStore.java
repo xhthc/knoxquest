@@ -1,6 +1,6 @@
 package io.github.xhthc.knoxquest.core;
 
-import java.util.HashSet;
+import java.util.*;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import static io.github.xhthc.knoxquest.core.QuestModel.*;
 
@@ -27,6 +27,29 @@ public final class LiveProgressStore extends SnapshotStore {
     private void clearState() {
         connected=admin=false;
         serverDone.clear(); progress.clear(); choices.clear(); claimedRewards.clear(); toasts.clear();
+        profile=Profile.EMPTY; deadlines.clear();
+    }
+
+    private static Profile profile(String[] tokens) {
+        var fields=new HashMap<String,String>();
+        var invites=new TreeMap<String,String>();
+        var members=new ArrayList<String>();
+        var titles=new ArrayList<String>();
+        for (String token:tokens) {
+            int sep=token.indexOf('=');
+            if (sep<3 || token.charAt(1)!=':' || "fimu".indexOf(token.charAt(0))<0) continue;
+            String text=token.substring(sep+1).replace("%3B",";").replace("%25","%");
+            switch (token.charAt(0)) {
+                case 'f' -> fields.put(token.substring(2,sep),text);
+                case 'i' -> invites.put(token.substring(2,sep),text);
+                case 'm' -> members.add(text);
+                case 'u' -> titles.add(text);
+            }
+        }
+        Collections.sort(members); Collections.sort(titles);
+        return new Profile(fields.getOrDefault("user",""),fields.getOrDefault("name",""),fields.getOrDefault("owner",""),
+                fields.getOrDefault("color",""),List.copyOf(members),Collections.unmodifiableMap(invites),
+                fields.getOrDefault("title",""),List.copyOf(titles));
     }
 
     public void drain() {
@@ -34,18 +57,21 @@ public final class LiveProgressStore extends SnapshotStore {
         if (rendered!=current) { rendered=current; clearState(); dirty=true; }
         if (getSnapshot()==null) return;
         for (Reply reply;(reply=rendered.replies.poll())!=null;) {
+            String[] tokens=reply.data().split(";");
             switch (reply.type()) {
                 case "snapshot", "admin_snapshot" -> {
                     clearState(); connected=true; admin=reply.type().equals("admin_snapshot"); notify=false;
+                    profile=profile(tokens);
                 }
                 case "quest_completed", "reward_ready" -> notify=true;
                 case "progress_delta", "reward_claimed" -> {}
                 default -> { continue; }
             }
             if (!connected) continue;
-            for (String token:reply.data().split(";")) {
+            long now=System.nanoTime();
+            for (String token:tokens) {
                 int sep=token.indexOf('=');
-                if (sep<3 || token.charAt(1)!=':') continue;
+                if (sep<3 || token.charAt(1)!=':' || "thdcre".indexOf(token.charAt(0))<0) continue;
                 String key=token.substring(2,sep);
                 int value;
                 try { value=Integer.parseInt(token.substring(sep+1)); }
@@ -55,6 +81,10 @@ public final class LiveProgressStore extends SnapshotStore {
                     case 'h' -> progress.put("h:"+key,value);
                     case 'd' -> serverDone.add(key);
                     case 'c' -> claimedRewards.add(key);
+                    case 'r', 'e' -> {
+                        if (value<=0) deadlines.remove(token.substring(0,sep));
+                        else deadlines.put(token.substring(0,sep),now+value*1_000_000_000L);
+                    }
                 }
             }
             dirty=true;
@@ -63,6 +93,7 @@ public final class LiveProgressStore extends SnapshotStore {
     }
 
     private void send(String intent) { if (active()) rendered.intents.add(intent); }
+    @Override public void action(String command,String value) { send(command+":"+value); }
     @Override public void toggleCheck(String id,String task) { send("submit_task:"+id+":"+task); }
     @Override public void inspect(String id) { send("check_inventory:"+id); }
     @Override public void preview(String id) { if (admin()) send("dev_complete:"+id); }

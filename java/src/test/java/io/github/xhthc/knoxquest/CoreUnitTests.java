@@ -25,6 +25,7 @@ public final class CoreUnitTests {
         showcase();
         example();
         live();
+        teams();
         packs();
         System.out.println("[PASS] CoreUnitTests: " + passed + " assertion groups passed.");
     }
@@ -56,6 +57,37 @@ public final class CoreUnitTests {
         eq("claim_reward:ex_tools:r_choice_tool:1",store.poll());
         store.claimAll(); store.disconnect(); store.drain(); eq(null,store.poll());
         eq(false,store.active()); eq(AVAILABLE,store.getSnapshot().state("ex_welcome")); passed++;
+    }
+
+    private static void teams() {
+        var store=new LiveProgressStore();
+        store.reloadFromDisk(ROOT,Set.of());
+        store.action("team_create","Solo"); eq(null,store.poll());
+        store.receive("snapshot","f:user=A;f:name=Camp%3B%25;f:owner=A;f:color=#abcdef;m:0=B;m:1=A;"
+                +"i:t2=Other;f:title=Title: Scout;u:0=Title: Scout;r:signal=9;e:example_pack:pencil=12;");
+        store.drain(); var original=store.getSnapshot(); var profile=original.profile();
+        eq("A",profile.user()); eq("Camp;%",profile.name()); eq("A",profile.owner()); eq("#abcdef",profile.color());
+        eq(List.of("A","B"),profile.members()); eq(Map.of("t2","Other"),profile.invites());
+        eq("Title: Scout",profile.title()); eq(List.of(profile.title()),profile.titles());
+        eq("Title: Night watch",original.book().title("night_watch",false));
+        eq("Title: Scout",original.book().title(profile.title(),false));
+        long due=original.deadlines().get("r:signal");
+        eq(1,original.remaining("r:signal",due-1)); eq(0,original.remaining("r:signal",due));
+        eq(3,original.remaining("e:example_pack:pencil",due));
+        store.remember("first",new Camera(0,0,1)); eq(profile,store.getSnapshot().profile()); passed++;
+        for (String action:List.of("team_invite:B","team_kick:B","team_rename:Base: A","team_color:#aabbcc",
+                "team_invite_safehouse:","team_leave:","team_accept:t2","team_decline:t2","select_title:Title: Scout",
+                "claim_emergency_item:example_pack:pencil")) {
+            int colon=action.indexOf(':'); store.action(action.substring(0,colon),action.substring(colon+1)); eq(action,store.poll());
+        }
+        store.receive("progress_delta","e:example_pack:pencil=0"); store.drain();
+        eq(false,store.getSnapshot().deadlines().containsKey("e:example_pack:pencil"));
+        store.receive("snapshot","f:user=B;"); store.drain(); eq(List.of(),store.getSnapshot().profile().members());
+        eq("Camp;%",original.profile().name()); eq(2,original.deadlines().size());
+        // A directly completed parent still counts when its own repeatable prerequisite resets.
+        store.receive("snapshot","d:ex_tools=1;"); store.drain();
+        eq(AVAILABLE,store.getSnapshot().state("roadkit")); passed++;
+        store.disconnect(); store.drain(); eq("",store.getSnapshot().profile().user()); passed++;
     }
 
     private static void prefs() throws Exception {

@@ -1,8 +1,14 @@
 # KnoxQuest fullscreen book
 
+## Design studies [OFFLINE-VERIFIED]
+
+The sections below describe the shipping book. Use [pz-game-ui](../.opencode/skills/pz-game-ui/SKILL.md) for new studies. Phase 4 keeps the installed typeface and theme while the owner compares four designs. No study changes ADR-004 or the client JAR.
+
+`DesignLabRenderer` runs separately with the local game directory and an optional UTF-8 translation file. It reads vanilla textures in memory. The local `build/design_lab/` directory holds fonts, licenses, sources, Russian labels and two comparison sheets. Read each sheet left to right: Fira Sans, PT Serif with PT Sans, PT Sans Narrow with IBM Plex Sans, then PT Sans. Each view is 1920 × 1080. The studies are static; test input and scaling in the book itself [UNVERIFIED].
+
 ## Layout and navigation [OFFLINE-VERIFIED]
 
-`FieldAtlas` draws in logical pixels through the isolated ImGui host. The 42 px strip holds the rail toggle, back and forward, chapter title and group, Collect All, Smart Pin, search, filter, Settings, Guide and Close. Collect All counts non-choice claims. The filter dot indicates a selection other than All. The zoom controls sit at the bottom right with 33 px targets.
+`FieldAtlas` draws in logical pixels through the isolated ImGui host. The 42 px strip holds the rail toggle, back and forward, chapter title and group, Collect All, Teams, Smart Pin, search, filter, Settings, Guide and Close. Collect All counts non-choice claims. Teams shows incoming invitations, the roster and personal titles after server sync. Only the owner sees invitation and removal controls. Disbanding requires confirmation. The filter dot indicates a selection other than All. The zoom controls sit at the bottom right with 33 px targets.
 
 The pinned rail reserves 224 px. Unpinning returns the entire viewport width to the graph. Hover the 18 px tab to slide the rail over it. Each 46 px chapter row has a 20 px icon, a count, a 2 px progress bar and an amber dot for pending rewards. A 3 px accent marks the current chapter. The footer tracks required quests in the current pack. More than eight chapters enable the chapter filter. Scroll with the wheel or drag the scrollbar.
 

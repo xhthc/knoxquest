@@ -24,8 +24,10 @@ class ServerLuaTests {
         try (var paths = Files.walk(root.resolve("media"))) {
             for (Path path : paths.filter(Files::isRegularFile).toList()) {
                 String name = root.relativize(path).toString().replace('\\', '/');
-                if (name.endsWith(".json") || name.endsWith(".lua")) files.rawset(name, Files.readString(path));
-                if (name.endsWith(".lua")) LuaCompiler.loadstring(Files.readString(path), name, env);
+                if (!name.endsWith(".json") && !name.endsWith(".lua")) continue;
+                String source = Files.readString(path);
+                files.rawset(name, source);
+                if (name.endsWith(".lua")) LuaCompiler.loadstring(source, name, env);
             }
         }
         env.rawset("loadModule", (JavaFunction)(frame, n) -> {
@@ -33,10 +35,22 @@ class ServerLuaTests {
             try { return frame.push(LuaCompiler.loadstring((String)files.rawget(name), name, env)); }
             catch (Exception e) { throw new IllegalArgumentException(name, e); }
         });
+        env.rawset("copySave", (JavaFunction)(frame,n) -> frame.push(copySave((KahluaTable)frame.get(0))));
         var test = LuaCompiler.loadstring(Files.readString(Path.of("scripts/test_server.lua")), "test_server.lua", env);
         var result = vm.pcall(test, new Object[0]);
         if (!Boolean.TRUE.equals(result[0]) || result.length < 2 || !Boolean.TRUE.equals(result[1]))
             throw new AssertionError(Arrays.toString(result));
-        System.out.println("[PASS] Kahlua ServerLuaTests");
+        System.out.println("[PASS] Kahlua ServerLuaTests: gameplay, teams, cooldowns and profiles");
+    }
+    // Validate the game's persistence types and rebuild nested tables without shared references.
+    private static KahluaTable copySave(KahluaTable source) {
+        var copy=J2SEPlatform.getInstance().newTable();
+        var it=source.iterator();
+        while (it.advance()) {
+            Object key=it.getKey(),value=it.getValue();
+            if (!KahluaTableImpl.canSave(key,value)) throw new AssertionError("Cannot persist " + key);
+            copy.rawset(key,value instanceof KahluaTable table ? copySave(table) : value);
+        }
+        return copy;
     }
 }

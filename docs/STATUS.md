@@ -1,6 +1,6 @@
 # KnoxQuest Project Status
 
-**Current Phase:** Phase 3.3 gameplay engine installed on PC #1 [OFFLINE-VERIFIED].
+**Current Phase:** Phase 4 teams, profiles and timers [OFFLINE-VERIFIED].
 **Next Milestone:** SP acceptance, then a dedicated MP test with two clients [UNVERIFIED].
 
 > **Evidence Tags:** `[LIVE-VERIFIED]` (in-game PZ 42.23.0 + logs), `[TESTER-CLAIM]` (tester report awaiting log repro), `[OFFLINE-VERIFIED]` (`javap`/unit tests/offline `PatchEngine.applyPatches`), `[UNVERIFIED]` (untested runtime behavior).
@@ -8,6 +8,14 @@
 ---
 
 ## Active Baton
+
+- [OFFLINE-VERIFIED] Phase 4 builds on `a79f05b`. [ADR-010](DECISIONS.md#adr-010-team-membership-claims-and-cooldowns-offline-verified) records membership, claim ownership, reset intervals and split rules. See the [B42.23.0 audit](API_CONTRACT_ZB_B4223.md#7-phase-4-membership-and-clock-audit-offline-verified) and [pack format](PACK_FORMAT.md#phase-4-distribution-and-timers-offline-verified).
+- [OFFLINE-VERIFIED] Two Java 21 builds produced the same 140,747-byte JAR, SHA-256 `101bc97088daa642e5ec7ba702ac617f65e220ce3af60421d803939eb811395c`. It contains 56 classes and the manifest, zero JSON and no study classes. All 31 core groups and four exact ASM targets passed. `Display.update()V` stays untouched. Byte Buddy still emits a `sun.misc.Unsafe` deprecation warning on JDK 25.
+- [OFFLINE-VERIFIED] Real Kahlua with simulated game objects covers team changes, independent and shared payouts, failed grants after delivery, title selection, safehouse invites, daily and weekly deadlines, replacement items, incomplete saves, clock rollback and tracker filters. Removing the emergency cooldown check in a temporary copy failed the replay test. Nine engine Lua files and the harness passed ASCII, bare `next` and `OnPlayerUpdate` checks. EN/RU: 234 keys each. Five Python tests passed. The validator reported zero errors. OpenCode 2.6.7 loaded the three scoped profiles and the read-only reviewer.
+- [OFFLINE-VERIFIED] Native Arc B580 captures in `build/phase4/` exercised the current book at 1366x768 with test icons, Inter, injected presses and mock replies. Checked preview gating, Cyrillic input, team controls, titles, emergency claims and timers. Separate `build/design_lab/` studies rendered eight 1920x1080 views with 25 vanilla icons and two 3840x2160 comparison sheets. Keep the current style pending the owner's selection.
+- [UNVERIFIED] Use a disposable SP world, then a dedicated server and two clients. Test save/reload, simultaneous claims, changes of team, SafeHouse, clock changes, replacement item overflow, compost transfers, UI focus and other mods. Do not enable additional packs until their item providers and restricted objectives have been checked. A grant interrupted by an engine exception can require manual recovery.
+
+## Phase 3 history
 
 - [OFFLINE-VERIFIED] Phase 3.1 `d5d4122` records the [B42.23.0 audit](API_CONTRACT_ZB_B4223.md#6-phase-3-server-and-transport-audit-offline-verified). Phase 3.2 `838d6a2` adds Lua authority, per-username claims, physical crates, a Kahlua harness and a session-scoped bridge. Phase 3.3 adds trackers, active mod discovery, local translations, native player field sync and book controls.
 - [OFFLINE-VERIFIED] Two Java 21 builds were byte-identical: 134,146 bytes, SHA-256 `0d0e4f3e4f66b53245269bc66a73f0147e0f41213e7b04ca1d314589f5a00632`, 55 classes, zero JSON. All 28 core groups and 4 exact ASM targets passed. `Display.update()V` stays untouched. The bundled Byte Buddy emitted a JDK 25 `sun.misc.Unsafe` deprecation warning.
@@ -61,7 +69,8 @@
   - [x] 2.6.1: input, shapes, history, client preferences, presets, markup, bonuses, conditional zones, schedules and emergency items
   - [x] 2.6.2: sliding rail, icon strip, quest modal, dependency lists, search, settings, guide and HUD
 - [x] **Phase 3: Lua authority, intent bridge, gameplay trackers and external pack discovery** [OFFLINE-VERIFIED]
-- [ ] **Phase 4: SP and dedicated MP acceptance, team distribution and repeat rules** [UNVERIFIED]
+- [x] **Phase 4: Team distribution, repeat rules and emergency items** [OFFLINE-VERIFIED]
+- [ ] **Phase 4: SP and dedicated MP acceptance** [UNVERIFIED]
 - [ ] **Phase 5: Authoring, draft publication, dedicated server soak and release** [UNVERIFIED]
 
 ---
@@ -90,3 +99,4 @@
 | 2026-12-26 | Phase 2.6.2 | `KnoxQuest_Client.jar` | `2ab0365419e39be4d4a1d3747d242260b6e54d2a54909cdb0abbb9292c14c561` | 125,469 bytes; 24 core groups, 4 ASM targets [OFFLINE-VERIFIED] |
 | 2026-12-26 | Phase 3.2 | `KnoxQuest_Client.jar` | `744f1dd9dec9f24603a08582ce352b97970a33777427c849898b813aba612fb0` | 131,359 bytes; 26 core groups, Kahlua, 4 ASM targets [OFFLINE-VERIFIED] |
 | 2026-12-26 | Phase 3.3 | `KnoxQuest_Client.jar` | `0d0e4f3e4f66b53245269bc66a73f0147e0f41213e7b04ca1d314589f5a00632` | 134,146 bytes; 28 core groups, Kahlua, 4 ASM targets; PC #1 [OFFLINE-VERIFIED] |
+| 2026-12-26 | Phase 4 | `KnoxQuest_Client.jar` | `101bc97088daa642e5ec7ba702ac617f65e220ce3af60421d803939eb811395c` | 140,747 bytes; 31 core groups, Kahlua, 4 ASM targets, zero JSON [OFFLINE-VERIFIED] |

@@ -1,15 +1,22 @@
 -- B42 calls checkQueueList before creating an MP transaction and before SP transfers.
 local function witness(a)
     local group=a.queueList[1]
-    if not group or not a.destContainer:isInCharacterInventory(a.character)
-        or a.srcContainer:isInCharacterInventory(a.character) then return end
+    if not group then return end
+    local deposit=a.srcContainer:isInCharacterInventory(a.character)
+    if deposit then
+        if not instanceof(a.destContainer:getParent(),'IsoCompost') then return end
+    elseif not a.destContainer:isInCharacterInventory(a.character) then return end
     local ids={}
     for _,item in ipairs(group.items) do
-        local world=item:getWorldItem()
-        local square=world and world:getSquare() or a.srcContainer:getSourceGrid()
+        local square
+        if deposit then square=a.destContainer:getSourceGrid()
+        else
+            local world=item:getWorldItem()
+            square=world and world:getSquare() or a.srcContainer:getSourceGrid()
+        end
         if square then
             ids[#ids+1]=item:getID()
-            KnoxQuestIntent(a.character,'loot_source',{itemId=item:getID(),x=square:getX(),y=square:getY(),z=square:getZ()})
+            KnoxQuestIntent(a.character,'loot_source',{itemId=item:getID(),x=square:getX(),y=square:getY(),z=square:getZ(),deposit=deposit})
         end
     end
     a.knoxQuestLoot=ids

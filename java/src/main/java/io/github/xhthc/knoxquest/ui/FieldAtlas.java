@@ -14,7 +14,7 @@ import static java.lang.Math.*;
 /** Atlas geometry is in logical window pixels. Only the host touches GLFW or GL state. */
 final class FieldAtlas {
     private static final float TOP=42, RAIL=224, TAB=18, TAU=(float)(PI*2);
-    private enum Panel { NONE, FILTER, SETTINGS, GUIDE, EMERGENCY }
+    private enum Panel { NONE, FILTER, SETTINGS, GUIDE, EMERGENCY, TEAMS }
     private Panel sheet=Panel.NONE;
     private final SnapshotStore store;
     private final ProgressStore intents;
@@ -31,6 +31,9 @@ final class FieldAtlas {
     private Set<String> chain = Set.of(), matches = Set.of();
     private boolean rail=true, dev, reduced, blocked, click, editHud, moving, filtering, sidebarDrag;
     private String chapterQuery="", richText;
+    private String teamEntry="";
+    private float teamScroll;
+    private double confirmDisband;
     private List<Markup.Span> spans=List.of();
     private int wing, wingOffset, emergencyOffset;
     private float railWidth=RAIL, fade, descScroll, descLimit, bodyScroll, bodyLimit;
@@ -70,6 +73,11 @@ final class FieldAtlas {
     private void closeSearch() { searching = false; store.search(store.getSnapshot().filter(), ""); }
     void type(int cp) {
         if (Character.isISOControl(cp)) return;
+        if (sheet==Panel.TEAMS) {
+            if (!s.profile().owner().isEmpty() && !s.profile().leader()) return;
+            if (teamEntry.length()+Character.charCount(cp)<=64) teamEntry+=Character.toString(cp);
+            return;
+        }
         if (filtering && chapterQuery.length()<40) { chapterQuery+=Character.toString(cp); railScroll=0; }
         if (!searching) return;
         var now = store.getSnapshot();
@@ -77,6 +85,10 @@ final class FieldAtlas {
         searchOffset = 0;
     }
     void backspace() {
+        if (sheet==Panel.TEAMS) {
+            if (!teamEntry.isEmpty()) teamEntry=teamEntry.substring(0,teamEntry.offsetByCodePoints(teamEntry.length(),-1));
+            return;
+        }
         if (filtering) {
             if (!chapterQuery.isEmpty()) chapterQuery=chapterQuery.substring(0,chapterQuery.offsetByCodePoints(chapterQuery.length(),-1));
             return;
@@ -87,6 +99,11 @@ final class FieldAtlas {
         searchOffset = 0;
     }
     void enter() {
+        if (sheet==Panel.TEAMS) {
+            if (s.profile().owner().isEmpty()) submitTeam("team_create");
+            else if (s.profile().leader()) submitTeam("team_invite");
+            return;
+        }
         if (!searching) return;
         var hits = store.getSnapshot().results();
         if (searchOffset < hits.size()) select(hits.get(searchOffset));
@@ -143,6 +160,9 @@ final class FieldAtlas {
     }
     private void update(RenderSnapshot snap) {
         if (s == null || s.results() != snap.results()) matches = Set.copyOf(snap.results());
+        if (sheet==Panel.TEAMS && (!s.profile().user().equals(snap.profile().user()) || !s.profile().owner().equals(snap.profile().owner()))) {
+            teamEntry=""; teamScroll=0; confirmDisband=0;
+        }
         s = snap;
         if (book!=s.book()) {
             book=s.book(); theme=book.theme(); focus=null; navigation=new Navigation();
@@ -159,6 +179,7 @@ final class FieldAtlas {
         }
         if (selected!=null && (!s.visible().contains(selected) || chapter==null || !book.quests().get(selected).chapterId().equals(chapter.id()))) selected=jump=null;
         if (sheet==Panel.EMERGENCY && book.emergency().isEmpty()) sheet=Panel.NONE;
+        if (sheet==Panel.TEAMS && (!store.active() || s.profile().user().isEmpty())) sheet=Panel.NONE;
         if (chapter == null || !shown(chapter)) {
             switchTo(book.chapters().stream().filter(this::shown).findFirst().orElse(null));
             if (chapter!=null) navigation.visit(chapter.id(),null);
@@ -298,6 +319,10 @@ final class FieldAtlas {
         if (s.filter()!=Filter.ALL) d.addCircleFilled(x+29,9,4,gold());
         if (tool(x-=37,"Search",searching,true)) { if (searching) closeSearch(); else find(); }
         if (tool(x-=37,"SmartPin",false,chapter!=null)) { store.smartPin(chapter,prefs.autoPinLimit); pinFeedback=ImGui.getTime()+1.6; }
+        if (tool(x-=37,"Teams",sheet==Panel.TEAMS,store.active() && !s.profile().user().isEmpty())) {
+            toggle(Panel.TEAMS); teamEntry=""; teamScroll=0; confirmDisband=0;
+        }
+        if (!s.profile().invites().isEmpty()) small(x+25,4,gold(),Integer.toString(s.profile().invites().size()));
         if (ImGui.getTime()<pinFeedback) hint=ui("Pinned")+"   "+s.pinnedQuestIds().size();
         boolean ready=store.active() && s.claimable()>0;
         String label=ui("ClaimAll"), count=String.valueOf(s.claimable());
@@ -351,6 +376,13 @@ final class FieldAtlas {
             }
             case "Search" -> { d.addCircle(x-2,y-2,6,c,24,1.8f); d.addLine(x+2,y+2,x+8,y+8,c,2); }
             case "Filter" -> { for(int i=0;i<3;i++) d.addLine(x-9+3*i,y-5+5*i,x+9-3*i,y-5+5*i,c,2); }
+            case "Teams" -> {
+                for (int sign=-1;sign<=1;sign+=2) {
+                    float center=x+sign*5;
+                    d.addCircle(center,y-4,3,c,16,1.5f);
+                    d.addRect(center-4,y+2,center+4,y+8,c,2,0,1.5f);
+                }
+            }
             case "Settings" -> {
                 d.addCircle(x,y,6.8f,c,22,2); d.addCircle(x,y,2.4f,c,18,1.6f);
                 for(int i=0;i<8;i++) { float a=(float)cos(i*TAU/8),b=(float)sin(i*TAU/8); d.addLine(x+a*6,y+b*6,x+a*9.5f,y+b*9.5f,c,2.6f); }
@@ -490,12 +522,14 @@ final class FieldAtlas {
     }
     private void popover() {
         float x=w-398,y=TOP+10,width=386,height=book.emergency().isEmpty()?421:462;
+        int rows=max(1,min(6,(int)((h-y-112)/64)));
         if (sheet==Panel.FILTER) { x=w-327; width=216; height=214; }
         if (sheet==Panel.GUIDE) { width=604; height=454; x=(w-width)/2; y=(h+TOP-height)/2; d.addRectFilled(0,TOP,w,h,withAlpha(bg,155)); }
-        if (sheet==Panel.EMERGENCY) height=106+min(book.emergency().size(),6)*64;
+        if (sheet==Panel.EMERGENCY) { width=460; x=w-width-12; height=106+min(book.emergency().size(),rows)*64; }
+        if (sheet==Panel.TEAMS) { width=min(556,w-24); height=min(488,h-TOP-24); x=(w-width)/2; y=(h+TOP-height)/2; d.addRectFilled(0,TOP,w,h,withAlpha(bg,155)); }
         if (pressed(my>=TOP && !hit(x,y,width,height))) { sheet=Panel.NONE; return; }
         surface(x,y,width,height);
-        heading(x+18,y+15,ui(switch(sheet){case SETTINGS->"Settings";case GUIDE->"Guide";case FILTER->"Filter";default->"Emergency";}));
+        heading(x+18,y+15,ui(switch(sheet){case SETTINGS->"Settings";case GUIDE->"Guide";case FILTER->"Filter";case TEAMS->"Teams";default->"Emergency";}));
         if (button(x+width-43,y+10,30,29,"×",false,true)) { sheet=Panel.NONE; return; }
         x+=17; y+=53; width-=34;
         switch(sheet) {
@@ -511,18 +545,104 @@ final class FieldAtlas {
             }
             case SETTINGS -> settings(x,y,width);
             case GUIDE -> guide(x,y,width);
+            case TEAMS -> teams(x,y,width,height-70);
             case EMERGENCY -> {
-                var items=book.emergency(); emergencyOffset=(int)clamp(emergencyOffset-wheel,0,max(0,items.size()-6));
-                for (int i=emergencyOffset;i<min(items.size(),emergencyOffset+6);i++) {
+                boolean live=store.active() && !s.profile().user().isEmpty();
+                var items=book.emergency(); emergencyOffset=(int)clamp(emergencyOffset-wheel,0,max(0,items.size()-rows));
+                scrollbar(x+width+6,y,rows*64,emergencyOffset*64,(items.size()-rows)*64);
+                for (int i=emergencyOffset;i<min(items.size(),emergencyOffset+rows);i++) {
                     var item=items.get(i);
-                    box(x,y,width,57,card,line,5); icon(item.item(),x+27,y+28,32,255);
-                    text(x+54,y+9,ink,shorten(tr(item.labelKey())+"  ×"+item.count(),width-62));
-                    small(x+54,y+32,sub,ui("Cooldown")+"  "+duration(item.cooldownSeconds())); y+=64;
+                    var key=item.packId()+":"+item.id();
+                    int remaining=s.remaining("e:"+key,System.nanoTime());
+                    box(x,y,width,57,card,line,3); icon(item.item(),x+27,y+28,32,255);
+                    String label=tr(item.labelKey())+"  ×"+item.count();
+                    text(x+54,y+9,ink,shorten(label,width-201));
+                    if (hit(x,y,width-140,57)) hint=label;
+                    small(x+54,y+32,sub,ui("Cooldown")+"  "+duration(item.cooldownSeconds()));
+                    if (button(x+width-139,y+12,130,33,remaining>0?countdown(remaining):ui("Take"),false,live && remaining==0))
+                        store.action("claim_emergency_item",key);
+                    y+=64;
                 }
-                small(x,y+8,muted,ui("Preview"));
+                if (!live) small(x,y+8,muted,ui("Preview"));
             }
             default -> {}
         }
+    }
+    private void submitTeam(String command) {
+        if (!teamEntry.isBlank()) { store.action(command,teamEntry.strip()); teamEntry=""; }
+    }
+    private void teams(float x,float y,float width,float height) {
+        var profile=s.profile();
+        boolean joined=!profile.owner().isEmpty(), leader=profile.leader();
+        float bottom=y+height, end=x+width;
+        if (joined) {
+            box(x,y+6,18,18,parseHexAbgr(profile.color(),brass),ink,2);
+            text(x+28,y+7,ink,shorten(profile.name(),width-207));
+            if (hit(x,y,width-174,32)) hint=profile.name();
+            boolean confirm=leader && ImGui.getTime()<confirmDisband;
+            if (button(end-172,y,172,31,ui(leader?confirm?"DisbandConfirm":"Disband":"Leave"),false,true)) {
+                if (leader && !confirm) confirmDisband=ImGui.getTime()+3;
+                else { store.action("team_leave",""); confirmDisband=0; teamEntry=""; }
+            }
+            y+=40;
+        }
+        if (!joined || leader) {
+            float field=width-(leader?260:130);
+            box(x,y,field,32,bg,brass,2);
+            String value=teamEntry.isEmpty()?ui(leader?"TeamEntry":"TeamName"):teamEntry+"|";
+            d.pushClipRect(x+7,y,x+field-7,y+32,true);
+            text(x+8+min(0,field-16-width(value)),y+7,teamEntry.isEmpty()?sub:ink,value);
+            d.popClipRect();
+            if (button(end-122,y,122,32,ui(leader?"Invite":"Create"),false,!teamEntry.isBlank()))
+                submitTeam(leader?"team_invite":"team_create");
+            if (leader && button(end-252,y,122,32,ui("Rename"),false,!teamEntry.isBlank())) submitTeam("team_rename");
+            y+=40;
+            if (leader) {
+                if (button(x,y,236,32,ui("InviteSafehouse"),false,zombie.network.GameClient.client)) store.action("team_invite_safehouse","");
+                text(x+250,y+8,sub,ui("TeamColor"));
+                float bx=end-180;
+                for (String hex:List.of("#D4AC68","#89C3F2","#8DD49D","#D58678","#C5ADFA")) {
+                    boolean hover=hit(bx,y,32,32);
+                    box(bx,y,32,32,parseHexAbgr(hex,brass),hover?ink:rim,2);
+                    if (profile.color().equalsIgnoreCase(hex)) d.addRect(bx+4,y+4,bx+28,y+28,bg,1,0,2);
+                    if (hover) hint=hex;
+                    if (pressed(hover)) store.action("team_color",hex);
+                    bx+=37;
+                }
+                y+=42;
+            }
+        }
+        float top=y;
+        int rows=profile.invites().size()+profile.members().size()+profile.titles().size()+2;
+        float limit=max(0,rows*36-(bottom-top));
+        teamScroll=clamp(teamScroll-wheel*36,0,limit);
+        scrollbar(end+6,top,bottom-top,teamScroll,limit);
+        blocked=!hit(x,top,width,bottom-top);
+        d.pushClipRect(x,top,end,bottom,true);
+        y-=teamScroll;
+        for (var invite:profile.invites().entrySet()) {
+            text(x,y+7,ink,shorten(ui("Invitation")+"  "+invite.getValue(),width-228));
+            if (hit(x,y,width-228,31)) hint=invite.getValue();
+            if (button(end-218,y,104,31,ui("Accept"),false,!joined)) store.action("team_accept",invite.getKey());
+            if (button(end-106,y,106,31,ui("Decline"),false,true)) store.action("team_decline",invite.getKey());
+            y+=36;
+        }
+        for (String member:profile.members()) {
+            boolean owner=member.equals(profile.owner());
+            text(x,y+7,ink,shorten(member,width-158));
+            if (hit(x,y,width-152,31)) hint=member;
+            if (owner) text(end-width(ui("Owner")),y+7,brass,ui("Owner"));
+            else if (leader && button(end-148,y,148,31,ui("Kick"),false,true)) store.action("team_kick",member);
+            y+=36;
+        }
+        section(x,y+8,ui("ActiveTitle"),width); y+=36;
+        for (int i=-1;i<profile.titles().size();i++) {
+            String title=i<0?"":profile.titles().get(i), label=i<0?ui("NoTitle"):book.title(title,russian);
+            if (button(x,y,width,31,label,title.equals(profile.title()),true)) store.action("select_title",title);
+            if (hit(x,y,width,31)) hint=label;
+            y+=36;
+        }
+        d.popClipRect(); blocked=false;
     }
     private static <T> T next(List<T> options,T current) { return options.get((options.indexOf(current)+1)%options.size()); }
     private boolean setting(float x,float y,String key,String value) {
@@ -910,11 +1030,12 @@ final class FieldAtlas {
         heading(x+90,y+15,shorten(tr(q.titleKey()),(end-x-94)*ImGui.getFontSize()/theme.titleSizePx()));
         chip(x+90,y+47,state);
         float subtitle=x+116+width(ui(state.name()));
-        String repeat=q.repeatable()?ui(q.schedule().equals("none")?"REPEATABLE":q.schedule())+(q.cooldownSeconds()>0?"  /  "+duration(q.cooldownSeconds()):""):"";
-        if (!repeat.isEmpty()) {
-            float start=x+width-31-width(repeat);
-            box(start,y+53,width(repeat)+14,21,bg,line,5); small(start+7,y+56,brass,repeat);
-        }
+        int remaining=s.remaining("r:"+q.id(),System.nanoTime());
+        String repeat="";
+        if (remaining>0) repeat=ui("Cooldown")+"  "+countdown(remaining);
+        else if (q.repeatable()) repeat=ui(q.schedule().equals("none")?"REPEATABLE":q.schedule())
+                +(q.cooldownSeconds()>0?"  /  "+duration(q.cooldownSeconds()):"");
+        if (!repeat.isEmpty()) text(x+width-20-width(repeat),y+51,brass,repeat);
         small(subtitle,y+51,sub,shorten(q.subtitleKey().isEmpty()?chapterTitle(q.chapterId()):tr(q.subtitleKey()),x+width-subtitle-width(repeat)-52));
         description(q,x+21,y+96,width-42);
         float a=x+20, taskWidth=round((width-66)*.545f), b=a+taskWidth+26, rewardWidth=x+width-20-b;
@@ -933,7 +1054,7 @@ final class FieldAtlas {
                 float half=(taskWidth-6)/2;
                 if (button(a,row+25,half,30,ui("DevComplete"),false,state!=LOCKED)) intents.preview(q.id());
                 boolean confirm=ImGui.getTime()<confirmReset;
-                if (button(a+half+6,row+25,half,30,ui(confirm?"ConfirmReset":"Reset"),false,true)) {
+                if (button(a+half+6,row+25,half,30,ui(confirm?"ConfirmReset":"Reset"),false,s.profile().owner().isEmpty())) {
                     if (confirm) { store.reset(); confirmReset=0; } else confirmReset=ImGui.getTime()+3;
                 }
             }
@@ -1002,6 +1123,9 @@ final class FieldAtlas {
             size=min(174,x-10);
         }
     }
+    private String countdown(int seconds) {
+        return String.format(Locale.ROOT,"%02d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60);
+    }
     private String duration(int seconds) {
         int unit=seconds%3600==0?3600:seconds%60==0?60:1;
         return seconds/unit+" "+ui(unit==3600?"Hours":unit==60?"Minutes":"Seconds");
@@ -1061,7 +1185,11 @@ final class FieldAtlas {
             if (hit(start,y+29,width(badge)+12,20)) hint=String.join("\n",t.bonusRewards().stream().map(this::itemName).toList());
         }
         float bx=x+width-94;
-        boolean manual=check || t.type()==TaskType.ITEM || t.type()==TaskType.FLUID;
+        boolean manual=switch(t.type()) {
+            case CHECKMARK, ITEM, FLUID -> true;
+            case SKILL, STAGE, SURVIVE, VISIT -> q.repeatable();
+            default -> false;
+        };
         boolean enabled=store.active() && state!=LOCKED && (store.previewOnly()?check && state!=CLAIMED:manual && !done);
         if (button(bx,y+11,84,31,ui(store.previewOnly()&&check&&done?"Undo":t.consume()?"Submit":"Check"),enabled,enabled))
             intents.toggleCheck(q.id(),t.id());
@@ -1086,12 +1214,14 @@ final class FieldAtlas {
                 for (int i=0;i<options.size();i++) {
                     float px=x+slot*62;
                     tile(px,y,q,options.get(i),chosen==i,true);
+                    if (r.teamReward() && hit(px,y,52,52)) hint+="\n"+ui("TeamReward");
                     if (state==COMPLETE_UNCLAIMED && !s.claimed(q,r) && pressed(hit(px,y,52,52))) intents.choose(q.id(),r.id(),i);
                     if (++slot==cols) { slot=0; y+=64; }
                 }
                 if (slot>0) { slot=0; y+=64; }
             } else {
                 tile(x+slot*62,y,q,r,false,false);
+                if (r.teamReward() && hit(x+slot*62,y,52,52)) hint+="\n"+ui("TeamReward");
                 if (++slot==cols) { slot=0; y+=64; }
             }
         }

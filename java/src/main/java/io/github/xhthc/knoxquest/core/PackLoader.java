@@ -11,6 +11,7 @@ public final class PackLoader {
     private final Map<String,Path> roots;
     private final Map<String,Path> directories=new HashMap<>();
     private final Map<String,String> localKeys=new HashMap<>();
+    private final Map<String,String> titles=new HashMap<>();
     private final List<Pack> packs = new ArrayList<>();
     private final List<EmergencyItem> emergency=new ArrayList<>();
     private final List<Group> groups = new ArrayList<>();
@@ -96,6 +97,10 @@ public final class PackLoader {
             depth.put(q.id(), level);
         }
         children.replaceAll((id, list) -> List.copyOf(list));
+        titles.forEach((id,label) -> {
+            if (en.containsKey(label)) en.put("$title:"+id,en.get(label));
+            if (ru.containsKey(label)) ru.put("$title:"+id,ru.get(label));
+        });
         return new Book(root, theme, List.copyOf(packs), List.copyOf(groups), List.copyOf(chapters),
                 Collections.unmodifiableMap(new LinkedHashMap<>(quests)), Map.copyOf(tables), Map.copyOf(children),
                 Map.copyOf(en),Map.copyOf(ru),longest,List.copyOf(emergency));
@@ -250,6 +255,7 @@ public final class PackLoader {
         }
         float weight = number(m,"weight",entry ? 0 : 1);
         require(weight > 0, "Invalid weight");
+        if (type==RewardType.TITLE && m.get("title") instanceof String title) titles.putIfAbsent(title,key(text(m,"labelKey")));
         return new RewardSpec(entry ? "" : id(m), type, key(str(m,"labelKey","")), str(m,"icon",str(m,"item","")),
                 positive(m,"count",positive(m,"amount",1)), table, flag(m,"teamReward"), weight, m);
     }

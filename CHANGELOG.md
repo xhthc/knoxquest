@@ -2,7 +2,15 @@
 
 All notable changes to **KnoxQuest** are documented in this file.
 
-## [Unreleased] - Phase 3 / 2026-12-27
+## [Unreleased] - Phase 4 / 2026-12-27
+
+- [OFFLINE-VERIFIED] Added Teams to the book. Create a team, invite players by name or safehouse, choose a color and select a personal title. The server shares task progress and stages. Personal rewards pay each player once. A shared reward goes to the first claimant.
+- [OFFLINE-VERIFIED] Added server timers for repeatable quests and replacement items. The book displays the remaining time. [Pack format](docs/PACK_FORMAT.md) explains reset timing and which progress stays with a team when someone leaves.
+- [OFFLINE-VERIFIED] Added mixed item counts, building keywords, driver destinations, game-hour windows, crawler kills and farming checks. The Kahlua suite covers invalid intents, team changes, partial grants, missing save fields and clock rollback.
+- [OFFLINE-VERIFIED] Added three scoped OpenCode profiles, the `pz-game-ui` skill and a standalone test renderer for four visual studies. The client keeps its existing theme and font.
+- [UNVERIFIED] Test SP and dedicated MP with two clients before rollout. A game crash can interrupt inventory and world saves independently. Review any reserved payouts manually.
+
+## Phase 3 / 2026-12-27
 
 - [OFFLINE-VERIFIED] Added pure Lua progression and rewards in SP and MP. The server tracks each username, checks submissions and choices, reserves claims before payouts and validates physical loot crates. The client switches from read-only preview after a server handshake. Dedicated servers no longer require ZombieBuddy.
 - [OFFLINE-VERIFIED] `ITEM` rewards can specify `fluid` and `fluidAmount` to fill each new container before delivery.

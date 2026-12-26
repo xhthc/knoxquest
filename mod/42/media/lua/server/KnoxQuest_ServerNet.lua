@@ -1,5 +1,5 @@
 if isClient() then return end
-require "KnoxQuest_ServerState"
+require "KnoxQuest_ServerTeams"
 local S,D,K = KnoxQuestServer,KnoxQuestData,KnoxQuestShared
 
 function S.send(p,cmd,args)
@@ -9,36 +9,94 @@ function S.send(p,cmd,args)
     if not ok then print('[KnoxQuest] Reply failed: '..cmd..' '..tostring(err)) end
 end
 
-function S.delta(p,cmd,key,n)
-    S.send(p,cmd,{data=key..'='..tostring(n)})
+local function recipients(names,fn)
+    local players=getOnlinePlayers()
+    for i=0,players:size()-1 do
+        local player=players:get(i)
+        if names[player:getUsername()] then fn(player) end
+    end
 end
 
-local function snapshot(p,c)
+function S.peers(c,cmd,args)
+    if not c.team or not isServer() then return end
+    recipients(c.team.members,function(player)
+        if player:getUsername()~=c.name then S.send(player,cmd,args) end
+    end)
+end
+
+function S.delta(p,cmd,key,n,c)
+    local args={data=key..'='..tostring(n)}
+    S.send(p,cmd,args)
+    if c then S.peers(c,cmd,args) end
+end
+
+function S.syncGroup(p,c,changed)
+    local function sync(player)
+        local context=S.context(player)
+        if context then S.snapshot(player,context) end
+    end
+    if isServer() and (changed or c.team) then recipients(changed or c.team.members,sync)
+    else sync(p) end
+end
+
+function S.snapshot(p,c)
     local data=''
-    local function add(prefix,values)
-        for key,n in pairs(values) do
-            if #data>6000 then S.send(p,'sync_part',{data=data}); data='' end
-            data=data..prefix..key..'='..tostring(n==true and 1 or math.floor(n))..';'
+    local function add(key,value)
+        if #data>6000 then S.send(p,'sync_part',{data=data}); data='' end
+        if type(value)=='string' then value=string.gsub(string.gsub(value,'%%','%%25'),';','%%3B') end
+        data=data..key..'='..tostring(value)..';'
+    end
+    local function claims(values)
+        for key in pairs(values) do
+            local id=string.match(key,'^([^:]+):')
+            if c.done[id] and S.claimed(c,id,key) then add('c:'..key,1) end
         end
     end
-    add('t:',c.state.progress)
-    add('d:',c.state.done)
-    add('c:',c.state.claims)
-    S.send(p,'snapshot',{data=data,serverActive=true,admin=S.admin(p),trackLoot=S.index(c).LOOT~=nil})
+    for key,n in pairs(c.progress) do add('t:'..key,math.floor(n)) end
+    for key in pairs(c.done) do add('d:'..key,1) end
+    claims(c.claims); claims(c.group.claimedTeamRewards); claims(c.state.pending)
+    for id in pairs(c.group.retainedBy) do
+        if D.quests[id] then
+            for _,r in ipairs(S.earned(D.quests[id],c)) do if r.teamReward then add('c:'..id..':'..r.id,1) end end
+        end
+    end
+    local now=S.now(c.root)
+    for id,due in pairs(c.group.expires) do if due>now then add('r:'..id,math.ceil((due-now)/1000)) end end
+    for key,due in pairs(c.state.emergency) do if due>now then add('e:'..key,math.ceil((due-now)/1000)) end end
+    add('f:user',c.name)
+    if c.state.activeTitle then add('f:title',c.state.activeTitle) end
+    for title in pairs(c.state.titles) do add('u:0',title) end
+    if c.team then
+        add('f:name',c.team.name); add('f:color',c.team.color); add('f:owner',c.team.owner)
+        for member in pairs(c.team.members) do add('m:0',member) end
+    end
+    for id,team in pairs(c.root.teams) do if team.invites[c.name] then add('i:'..id,team.name) end end
+    local index=S.index(c)
+    S.send(p,'snapshot',{data=data,serverActive=true,admin=S.admin(p),trackLoot=index.LOOT~=nil or index.compost==true})
 end
 
 local function dispatch(p,cmd,a,c)
     if cmd=='request_sync' or cmd=='reset_progress' then
-        if cmd=='request_sync' and a.packs and (not c.probeAt or getTimestampMs()>=c.probeAt) then
-            c.probeAt=getTimestampMs()+30000
+        local now=getTimestampMs()
+        if cmd=='request_sync' and a.packs and (not c.probeAt or now<c.probeAt or now-c.probeAt>=30000) then
+            c.probeAt=now
             D.include(a.packs)
+            S.restoreTimers(c)
+            if S.expire(c.root,c.group,c.progress,c.done) and c.team then S.syncGroup(p,c) end
         end
         if cmd=='reset_progress' then
-            if not S.admin(p) then return end
+            if not S.admin(p) or c.team then return end
             c=S.context(p,true)
         end
         if S.refresh then S.refresh(p,c) end
-        snapshot(p,c)
+        S.snapshot(p,c)
+    elseif string.sub(cmd,1,5)=='team_' then return S.teamCommand(p,c,cmd,a)
+    elseif cmd=='claim_emergency_item' then S.emergency(p,c,a.packId,a.itemId)
+    elseif cmd=='select_title' then
+        if a.title=='' then c.state.activeTitle=nil
+        elseif c.state.titles[a.title] then c.state.activeTitle=a.title
+        else return end
+        S.snapshot(p,c)
     elseif cmd=='claim_all' then S.claim(p,c,D.order)
     elseif cmd=='open_crate' then S.openCrate(p,c,a.itemId)
     elseif cmd=='loot_source' and S.source then S.source(p,c,a)
@@ -46,13 +104,14 @@ local function dispatch(p,cmd,a,c)
     elseif cmd=='check_inventory' and not a.questId then S.inventory(p,c)
     else
         local q=D.quests[a.questId]
-        if not q or not K.unlocked(q,c.state.done) then return end
+        if not q or not K.unlocked(q,c.done) then return end
         if cmd=='check_inventory' then S.inventory(p,c,q.id)
         elseif cmd=='submit_task' and type(a.taskId)=='string' then
             for _,t in ipairs(q.tasks) do
                 if t.id==a.taskId then
                     if t.type=='CHECKMARK' then S.advance(p,c,q,t,1)
-                    elseif t.type=='ITEM' or t.type=='FLUID' then S.inventory(p,c,q.id,t.id) end
+                    elseif t.type=='ITEM' or t.type=='FLUID' then S.inventory(p,c,q.id,t.id)
+                    elseif S.condition and S.duration(q) then S.condition(p,c,q,t,true) end
                     break
                 end
             end
@@ -80,7 +139,7 @@ Events.OnClientCommand.Add(function(module,cmd,p,args)
     local name,now=p:getUsername(),getTimestampMs()
     if not name then return end
     local limit=limits[name]
-    if not limit or now-limit.start>=1000 then limit={start=now,count=0}; limits[name]=limit end
+    if not limit or now<limit.start or now-limit.start>=1000 then limit={start=now,count=0}; limits[name]=limit end
     limit.count=limit.count+1
     if limit.count>64 then return end
     if cmd=='request_sync' or cmd=='check_inventory' or cmd=='claim_all' then

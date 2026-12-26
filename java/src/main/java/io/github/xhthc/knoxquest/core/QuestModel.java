@@ -75,6 +75,10 @@ public final class QuestModel {
         public String tr(String key, boolean russian) {
             return (russian ? ru : en).getOrDefault(key, en.getOrDefault(key, key));
         }
+        public String title(String id,boolean russian) {
+            String key="$title:"+id;
+            return (russian ? ru : en).getOrDefault(key,en.getOrDefault(key,id));
+        }
         public Set<String> chain(String id) {
             var chain = new HashSet<String>();
             var pending = new ArrayDeque<String>();
@@ -90,10 +94,20 @@ public final class QuestModel {
     public record Camera(float panX, float panY, float zoom) {}
     public record Toast(String questId, long started, boolean ready) {}
     public record Count(int done, int total, int ready) {}
+    public record Profile(String user,String name,String owner,String color,List<String> members,
+                          Map<String,String> invites,String title,List<String> titles) {
+        static final Profile EMPTY=new Profile("","","","",List.of(),Map.of(),"",List.of());
+        public boolean leader() { return !owner.isEmpty() && owner.equals(user); }
+    }
     public record RenderSnapshot(long revision, Book book, List<String> errors, Map<String,QuestState> states,
             Map<String,Integer> progress, Map<String,Integer> choices, Map<String,Count> counts, int claimable,
             List<String> pinnedQuestIds, List<Toast> toasts, Map<String,Camera> cameras,
-            Filter filter, String query, List<String> results, Set<String> visible, Set<String> claimedRewards) {
+            Filter filter, String query, List<String> results, Set<String> visible, Set<String> claimedRewards,
+            Profile profile, Map<String,Long> deadlines) {
+        public int remaining(String key,long nowNanos) {
+            Long due=deadlines.get(key);
+            return due==null ? 0 : (int)((Math.max(0,due-nowNanos)+999_999_999L)/1_000_000_000L);
+        }
         public QuestState state(String id) { return states.getOrDefault(id, QuestState.LOCKED); }
         public boolean shown(Zone z) { return !z.hideUntilUnlocked || state(z.unlockQuestId).done(); }
         public List<RewardSpec> rewards(Quest q) { return q.earned(progress); }

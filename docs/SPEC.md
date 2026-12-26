@@ -1,13 +1,13 @@
 # KnoxQuest specification
 
-## Phase 3 client [OFFLINE-VERIFIED]
+## Phase 4 client [OFFLINE-VERIFIED]
 
 The Project Zomboid 42.23.0 client reads external JSON at sync, first open and Ctrl+R. An acknowledged SP or MP session enables server actions. A missing handshake leaves the UI read-only except for local display settings, pins and navigation. See [pack format](PACK_FORMAT.md) for examples and [schemas](../schemas/) for field types.
 
 - Groups contain ordered chapters. A chapter supplies `groupId`, `defaultShape`, `defaultSize`, `quests`, optional `zones` and `quest_links`. `hideUntilUnlocked` hides a chapter until a local quest unlocks. A zone can use `unlockQuestId` and `hideUntilUnlocked` to hide its region and enclosed nodes.
 - Quests have `id`, `titleKey`, `descKey`, `icon`, `tasks`, optional `subtitleKey`, `rewards`, `shape`, `size`, `tier` and a pair of coordinates `x`, `y`. Omit both for automatic placement. Shapes: `circle`, `square`, `rsquare`, `diamond`, `pentagon`, `hexagon`, `octagon`, `heart`, `gear`, `none`.
 - `dependencies` form a pack-local DAG. `dependencyMode` is `"all"` or `"one"`; a positive `minRequiredDependencies` takes precedence. `hideUntilDepsComplete`, `hideDependencyLines` and `hideLockIcon` affect presentation. `requiresMods` filters packs, groups, chapters and quests.
-- Quest `optional` excludes the quest from completion totals. Task `optional` excludes the task from required progress. Its `bonusRewards` join the claim when the task reaches its target. `autoClaim` skips choices. `repeatable`, `cooldownSeconds` and `schedule` (`none`, `daily`, `weekly`) describe reset eligibility. The preview runs no timers. `emergency_items.json` lists replacement items for preview only.
+- Quest `optional` excludes the quest from completion totals. Task `optional` excludes the task from required progress. Its `bonusRewards` join the claim when the task reaches its target. `autoClaim` skips choices. The preview runs no timers and cannot issue items.
 - Descriptions accept line breaks, `**bold**`, `{#RRGGBB}color{}` and `[[quest:quest_id|Label]]`. Chapter visits and quest jumps enter local history. Smart Pin runs once per request in the active chapter. The book keeps pins, progress, choices and cameras in memory. [Client settings](DESIGN_SYSTEM.md) live outside the JAR.
 
 ## Task types (20) [OFFLINE-VERIFIED]
@@ -35,7 +35,18 @@ Each task has a local `id`, uppercase `type`, optional `labelKey`, `icon`, `cons
 
 Phase 3 indexes unlocked incomplete tasks by type, observes action outcomes and samples travel every two seconds. Inventory checks run on request. See the [API audit](API_CONTRACT_ZB_B4223.md) for exact handcraft, build and fishing paths.
 
-Dedicated servers use Lua. `request_sync`, `check_inventory`, `submit_task`, `claim_reward`, `claim_all` and `open_crate` use the authenticated player. SP calls the same handler. `loot_source` and `loot` require a verified transfer. `dev_complete` and `reset_progress` require SP or the server admin role. Persist in `ModData` by username. Preflight the entire claim, reserve keys before side effects, commit and publish deltas. Team rewards and automatic repeat resets are deferred. [UNVERIFIED] A runtime exception or crash between separate PZ mutations can leave a partial payout. No atomic disk transaction spans game saves and ModData.
+Dedicated servers use Lua. `request_sync`, `check_inventory`, `submit_task`, `claim_reward`, `claim_all` and `open_crate` use the authenticated player. SP calls the same handler. `loot_source` and `loot` require a verified transfer. `dev_complete` and `reset_progress` require SP or the server admin role. Reset applies only to solo quest progress and does not reset emergency cooldowns. Preflight the entire claim, reserve keys before side effects, commit and publish deltas. [UNVERIFIED] A runtime exception or crash between separate PZ mutations can leave a partial payout. No atomic disk transaction spans game saves and ModData.
+
+## Teams, profiles and timers [OFFLINE-VERIFIED]
+
+- The Teams button opens the roster and title selector. `team_create` and `team_rename` take `name` (1–64 characters, no control characters). Only the owner can rename, set `team_color` (`color` as `#RRGGBB`), `team_invite` a known `target` username, `team_kick` a member or `team_invite_safehouse`. The last action invites the sender's safehouse owner and members, excluding existing teammates. It does nothing in SP or without a matching safehouse.
+- `team_accept` and `team_decline` take the inviting `teamId`. Only the invited username can respond. Leave the current team before accepting another invitation. `team_leave` by the owner disbands the team. Members keep permanent quest progress, completions, stages and claim history, including when offline. Unfinished repeatable tasks and unclaimed team rewards stay with the team, or with the owner on disband.
+- A quest reward normally pays each username once per cycle, including choices and physical crates. With `teamReward: true` the first successful claimant receives it for the group. A solo player counts as a group of one. `select_title` accepts a personal unlock ID in `title`, or an empty string to clear it. Titles appear only in the book.
+- Positive `cooldownSeconds`, `schedule: daily` or `schedule: weekly` imply repeatability. Use the longer of the cooldown and a rolling 24-hour or 7-day interval. `none` adds no delay. An explicit `repeatable: true` without a delay has a one-second minimum. The window starts at completion and extends on payout. At expiry the quest needs fresh progress before another claim. Other quests, stages and titles persist.
+- Repeatable level, stage, survival and visit tasks require an explicit Check each cycle. The server checks its own values. Both loaders use direct parent completions for prerequisites, including when a more distant ancestor resets. Missing shared claim history blocks access to a saved team.
+- Settings → Emergency items reads `emergency_items.json` from each active pack. `claim_emergency_item` accepts only `packId` and `itemId` as selectors. The server chooses item type, quantity and cooldown. Timers belong to the username, not to a team or character. The client counts down from server seconds; reaching zero never authorizes a grant.
+
+[UNVERIFIED] Validate the Teams modal, long localized names, timer display, native deliveries and save/reconnect behavior in SP and MP. See [ADR-010](DECISIONS.md#adr-010-team-membership-claims-and-cooldowns-offline-verified).
 
 ## Authoring and scope [UNVERIFIED]
 

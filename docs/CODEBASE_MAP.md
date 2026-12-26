@@ -13,6 +13,10 @@
 .opencode/agents/astra-coder.md
 .opencode/agents/neon-architect.md
 .opencode/agents/reviewer.md
+.opencode/agents/sub-design-lab.md
+.opencode/agents/sub-pack-migrator.md
+.opencode/agents/sub-teams-mp.md
+.opencode/skills/pz-game-ui/SKILL.md
 AGENTS.md
 CHANGELOG.md
 CODE_OF_CONDUCT.md
@@ -60,6 +64,7 @@ java/src/main/java/io/github/xhthc/knoxquest/runtime/ViewpointCompat.java
 java/src/main/java/io/github/xhthc/knoxquest/ui/FieldAtlas.java
 java/src/main/java/io/github/xhthc/knoxquest/ui/KnoxQuestOverlay.java
 java/src/test/java/io/github/xhthc/knoxquest/CoreUnitTests.java
+java/src/test/java/io/github/xhthc/knoxquest/DesignLabRenderer.java
 java/src/test/java/io/github/xhthc/knoxquest/OfflineWeaveSmokeTest.java
 java/src/test/java/io/github/xhthc/knoxquest/TestAgent.java
 mod/42/media/data/packs/example_pack/chapter_groups.json
@@ -84,6 +89,7 @@ mod/42/media/lua/client/KnoxQuest_LootCrates.lua
 mod/42/media/lua/server/.gitkeep
 mod/42/media/lua/server/KnoxQuest_ServerNet.lua
 mod/42/media/lua/server/KnoxQuest_ServerState.lua
+mod/42/media/lua/server/KnoxQuest_ServerTeams.lua
 mod/42/media/lua/server/KnoxQuest_Trackers.lua
 mod/42/media/lua/shared/.gitkeep
 mod/42/media/lua/shared/KnoxQuest_Data.lua
