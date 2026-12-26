@@ -225,7 +225,7 @@ def document(path, name):
     return obj
 
 
-def validate_pack(pack_dir, errors, registry=None):
+def validate_pack(pack_dir, errors, registry=None, translations=None):
     keys = set()
     registry = {} if registry is None else registry
 
@@ -290,6 +290,11 @@ def validate_pack(pack_dir, errors, registry=None):
             if len(set(links)) != len(links) or set(links) - (quests.keys() - unique(ch['quests']).keys()):
                 raise ValueError(f'{cid}: invalid cross-chapter link')
             for q in ch['quests']:
+                for locale, strings in (translations or {}).items():
+                    desc = strings.get(q['descKey'], '')
+                    links = re.findall(r'\[\[quest:([a-z0-9_]+)\|[^\]\r\n]+\]\]', desc)
+                    if len(links) != desc.count('[[quest:') or set(links) - quests.keys():
+                        raise ValueError(f"{q['id']}: invalid {locale} quest link")
                 deps = q.get('dependencies', [])
                 if q.get('chapterId',cid) != cid or set(deps) - quests.keys() or q.get('minRequiredDependencies',0) > len(deps):
                     raise ValueError(f"{q['id']}: invalid chapter, dependency or threshold")
@@ -373,15 +378,9 @@ def check_secrets_and_binaries(errors: list[str]) -> None:
                     errors.append(f"[LEAK] {label} found at {r}:{lineno}")
 
 
-def check_translations(expected_keys: set[str], errors: list[str]) -> None:
-    tr_root = ROOT / "mod" / "42" / "media" / "lua" / "shared" / "Translate"
-    en_file = tr_root / "EN" / "IG_UI.json"
-    ru_file = tr_root / "RU" / "IG_UI.json"
-    if not en_file.exists() or not ru_file.exists():
-        errors.append("[I18N] Missing EN/IG_UI.json or RU/IG_UI.json")
-        return
-    en_keys = set(json.loads(en_file.read_text(encoding="utf-8")).keys())
-    ru_keys = set(json.loads(ru_file.read_text(encoding="utf-8")).keys())
+def check_translations(expected_keys: set[str], errors: list[str], translations) -> None:
+    en_keys = set(translations['EN'])
+    ru_keys = set(translations['RU'])
     missing_ru = sorted(en_keys - ru_keys)
     missing_en = sorted(ru_keys - en_keys)
     if missing_ru:
@@ -464,15 +463,25 @@ def main() -> int:
 
     packs = ROOT / 'mod/42/media/data/packs'
     registry, pack_keys = {}, set()
+    translations = {}
+    for locale in ('EN','RU'):
+        path = ROOT / 'mod/42/media/lua/shared/Translate' / locale / 'IG_UI.json'
+        try:
+            values = json.loads(path.read_text(encoding='utf-8'))
+            if not isinstance(values, dict) or not all(isinstance(v, str) for v in values.values()):
+                raise ValueError('expected a string dictionary')
+            translations[locale] = values
+        except (ValueError, OSError) as exc:
+            errors.append(f'[I18N] {locale}: {exc}')
     if not (packs / 'example_pack').is_dir():
         errors.append('[PACK] Missing packs/example_pack')
     for folder in sorted(p for p in packs.glob('*') if p.is_dir()):
-        pack_keys.update(validate_pack(folder, errors, registry))
+        pack_keys.update(validate_pack(folder, errors, registry, translations))
     if args.pack_dir:
         validate_pack(args.pack_dir.resolve(), errors)
 
-    if not any(err.startswith('[JSON]') for err in errors):
-        check_translations(pack_keys, errors)
+    if len(translations) == 2:
+        check_translations(pack_keys, errors, translations)
     check_lua_files(errors)
     check_secrets_and_binaries(errors)
     check_or_update_map(args.update_map, errors)

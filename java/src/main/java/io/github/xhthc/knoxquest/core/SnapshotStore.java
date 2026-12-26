@@ -144,6 +144,8 @@ public final class SnapshotStore implements ProgressStore {
         }
         toasts.removeIf(t -> !states.getOrDefault(t.questId(),LOCKED).done());
         var results = new ArrayList<String>();
+        var fuzzyHits=new ArrayList<String>();
+        String needle=query.strip().toLowerCase(Locale.ROOT);
         var visible = new HashSet<String>();
         var counts = new HashMap<String,Count>();
         for (var c : book.chapters()) {
@@ -174,9 +176,13 @@ public final class SnapshotStore implements ProgressStore {
                     case OPTIONAL -> q.optional();
                     case REPEATABLE -> q.repeatable();
                 };
-                if (hit && (query.isBlank() || matches(c,q))) results.add(q.id());
+                if (!hit) continue;
+                if (needle.isEmpty() || book.tr(q.titleKey(),false).toLowerCase(Locale.ROOT).contains(needle)
+                        || book.tr(q.titleKey(),true).toLowerCase(Locale.ROOT).contains(needle)) results.add(q.id());
+                else if (matches(c,q)) fuzzyHits.add(q.id());
             }
         }
+        results.addAll(fuzzyHits);
         pins.retainAll(visible);
         var s = new RenderSnapshot(revision,book,errors,Map.copyOf(states),Map.copyOf(progress),Map.copyOf(choices),
                 Map.copyOf(counts),claimable,List.copyOf(pins),List.copyOf(toasts),Map.copyOf(cameras),filter,query,

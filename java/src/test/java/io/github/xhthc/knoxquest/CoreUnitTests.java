@@ -65,6 +65,12 @@ public final class CoreUnitTests {
         eq(1f,NodeShape.rim("diamond",1,0));
         eq(true,Math.abs(NodeShape.rim("hexagon",1,0)-.866f)<.001f);
         eq(true,NodeShape.rim("heart",0,-1)<.6f); eq(true,NodeShape.rim("gear",1,0)>.79f); passed++;
+        for (String shape:QuestModel.SHAPES) for (int angle=0;angle<360;angle++) {
+            double a=Math.toRadians(angle);
+            float rim=NodeShape.rim(shape,(float)Math.cos(a),(float)Math.sin(a));
+            eq(true,rim>.35f && rim<1.42f);
+        }
+        passed++;
     }
 
     private static void showcase() {
@@ -126,6 +132,7 @@ public final class CoreUnitTests {
         eq(true, s.book().ru().containsKey("IGUI_KnoxQuest_Example_Q_Welcome_Title"));
         eq(Set.of("ex_welcome","ex_water","ex_first_shelter"),s.book().chain("ex_water"));
         store.search(Filter.ALL,"scrwdr"); eq(List.of("ex_tools","storehouse"), store.getSnapshot().results());
+        store.search(Filter.ALL,"kit"); eq("triage",store.getSnapshot().results().getFirst());
         store.search(Filter.READY,""); eq(List.of(), store.getSnapshot().results());
         store.remember("getting_started",new Camera(4,5,2));
         eq(2f,store.getSnapshot().cameras().get("getting_started").zoom());
@@ -166,7 +173,7 @@ public final class CoreUnitTests {
                 Files.writeString(pack.resolve("chapters/first.json"), """
                         {"id":"%1$s","groupId":"%1$s","titleKey":"k","icon":"Base.Hammer","order":1,
                         "zones":[{"id":"z","labelKey":"k","x":-1,"y":0,"w":4,"h":2,"tintHex":"#ABCDEF"}],
-                        "quests":[{"id":"%1$s","titleKey":"k","descKey":"k","icon":"Base.Hammer",
+                        "quests":[{"id":"%1$s","titleKey":"k","descKey":"k","icon":"Base.Hammer","x":0,"y":1,
                         "tasks":[{"id":"t","type":"CHECKMARK"},{"id":"u","type":"CHECKMARK"}],"autoClaim":true}]}
                         """.formatted(id));
             }
@@ -184,6 +191,16 @@ public final class CoreUnitTests {
             var s = store.reloadFromDisk(root, Set.of());
             eq(List.of(), s.errors()); eq(1, s.book().packs().size()); eq(5, s.book().quests().size());
             eq(4f, s.book().chapters().getFirst().zones().getFirst().w());
+            Path first=data.resolve("a/chapters/first.json");
+            String original=Files.readString(first);
+            Files.writeString(first,original.replace("\"x\":0,\"y\":1,",""));
+            var log=new java.io.ByteArrayOutputStream(); var err=System.err;
+            try (var capture=new java.io.PrintStream(log)) {
+                System.setErr(capture); eq(List.of(),store.reloadFromDisk(root,Set.of()).errors());
+            } finally { System.setErr(err); }
+            eq(true,log.toString().contains("explicit zones with automatic x/y"));
+            Files.writeString(first,original);
+            passed++;
             var chapter = s.book().chapters().getLast();
             eq(3, s.counts().get("c").total()); eq(5, chapter.nodes().size());
             eq(true, chapter.nodes().stream().anyMatch(n -> n.link() && n.quest().id().equals("a")));
@@ -205,7 +222,8 @@ public final class CoreUnitTests {
             eq("b", s.book().packs().getFirst().id()); eq(8, s.book().quests().size()); passed++;
             for (String broken : List.of(fixture.replace("\"mod\"],", "\"child\"],"), fixture.replace("\"questId\":\"a\"", "\"questId\":\"bad\""),
                     fixture.replace("\"mod\"],", "\"missing\"],"), fixture.replace("\"minRequiredDependencies\":2", "\"minRequiredDependencies\":3"),
-                    fixture.replace("[\"Extra\"]", "false"))) {
+                    fixture.replace("[\"Extra\"]", "false"),fixture.replace("\"optional\":true","\"schedule\":\"hourly\""),
+                    fixture.replace("\"optional\":true","\"cooldownSeconds\":-1"))) {
                 Files.writeString(extra, broken);
                 var invalid = store.reloadFromDisk(root, Set.of("Extra"));
                 eq(false, invalid.errors().isEmpty()); eq(true, invalid.book() == s.book());

@@ -1,7 +1,7 @@
 # KnoxQuest Project Status
 
-**Current Phase:** Phase 2.6.1 [OFFLINE-VERIFIED].
-**Next Milestone:** Phase 2.6.2 fullscreen book and native screenshot checks [UNVERIFIED].
+**Current Phase:** Phase 2.6.2 fullscreen quest book [OFFLINE-VERIFIED].
+**Next Milestone:** Phase 3 event-driven trackers and external companion packs [UNVERIFIED].
 
 > **Evidence Tags:** `[LIVE-VERIFIED]` (in-game PZ 42.23.0 + logs), `[TESTER-CLAIM]` (tester report awaiting log repro), `[OFFLINE-VERIFIED]` (`javap`/unit tests/offline `PatchEngine.applyPatches`), `[UNVERIFIED]` (untested runtime behavior).
 
@@ -12,7 +12,10 @@
 - [LIVE-VERIFIED] PC #1 recording, Phase 2.3: F9 filled the screen over the hotbar, inventory and minimap. Inter Regular rendered crisp Cyrillic. Vanilla item atlas UVs, chain highlighting and chapter changes rendered.
 - [TESTER-CLAIM] Intermittent missed first clicks and stale quest details on the recorded build. The recording does not identify event timing.
 - [OFFLINE-VERIFIED] Baseline native ImGui reproduction: `graph()` drew `getting_started` and `ex_tools` in the press frame that selected `first_aid`. Phase 2.6.1 consumes the press before the graph. A press with no held button switched the camera and cleared selection in that frame at both test sizes. Back and forward restored the expected pages.
-- [OFFLINE-VERIFIED] Phase 2.6.1: 22 core groups, 4 exact weave targets, 0 JSON entries. The vanilla preview has 3 groups, 5 chapters, 22 quests, 10 zones, 3 cross-chapter references and one emergency item. Only local preview state changes.
+- [OFFLINE-VERIFIED] Phase 2.6.2: 125,469 bytes, SHA-256 `2ab0365419e39be4d4a1d3747d242260b6e54d2a54909cdb0abbb9292c14c561`. Java 21, 24 core groups, 4 exact weave targets, 0 JSON entries. All 37 item types matched local vanilla scripts. EN and RU each have 209 keys. The preview has 3 groups, 5 chapters, 22 quests, 10 zones, 3 cross-chapter references and one emergency item.
+- [OFFLINE-VERIFIED] An injected press and release between ImGui frames left the polled button up. The new queue retained one press. Five simulated callback events reached the previous listener, including one with the book closed. Native checks covered search, link and dependency navigation, choice and bonus claims, Esc, Smart Pin, HUD edit cancel and closed capture flags.
+- [OFFLINE-VERIFIED] Local GL3 framebuffer captures: `build/phase26/{1366x768,1920x1080}/` (11 views each), plus `1280x720/` RU scale checks. Used the installed Inter Regular font and original test textures. Fit drew all 625 nodes of a 1,200-edge fixture. A separate 34-chapter fixture exercised scrolling and filtering. The renderer reported Intel Arc B580; these tests did not run the game.
+- [OFFLINE-VERIFIED] PC #1 deployment: three process checks returned zero. Backup `Zomboid/backups/knoxquest-phase26-20261226-224422/` contains the previous mod and approvals. All 22 source files match the installation. Inter and OFL match the backup. Only the active KnoxQuest hash changed; the other 256 entries and file formatting remained byte-identical. Installed pack validation and all 24 core groups passed.
 - [UNVERIFIED] Retest first clicks, SP and MP cursor release/recapture with and without client Lua, PinnedHUD click-through, FrameGen ordering and Arc B580 frame times. GTX 1060 testing is pending. See [cursor audit](API_CONTRACT_ZB_B4223.md#5-phase-2-client-only-mp-cursor-decision).
 - [UNVERIFIED] B42.23.0 Phase 3 hooks: Handcraft/Build UI completion callback and Fishing catch event.
 - [UNVERIFIED] Phase 3: connect event-driven trackers through `ProgressStore`. Start the private `CoopPack_QuestPack` migration outside this repository. Phase 4: authoritative Lua intents, persistence by username and anti-duplication tests. Never ship preview actions as grants.
@@ -48,6 +51,7 @@
   - [x] 2.2: fullscreen canvas, chain focus, chapter rail, dossier, search and filters
   - [x] 2.3: pinned HUD, notifications, vanilla showcase, MP modal guard and weaving
   - [x] 2.6.1: input, shapes, history, client preferences, presets, markup, bonuses, conditional zones, schedules and emergency items
+  - [x] 2.6.2: sliding rail, icon strip, quest modal, dependency lists, search, settings, guide and HUD
 - [ ] **Phase 3: Live trackers and external pack migration** [UNVERIFIED]
 - [ ] **Phase 4: Authoritative Lua server, validation and MP sync** [UNVERIFIED]
 - [ ] **Phase 5: Authoring, draft publication, dedicated server soak and release** [UNVERIFIED]
@@ -75,3 +79,4 @@
 | 2026-12-26 | Phase 2.2 | `KnoxQuest_Client.jar` | `4394b04fc0e502940fbd771788b400efc290726edd27beeb3ab1ddcfb31fc778` | 95,740 bytes; 9 core groups, 3 ASM targets [OFFLINE-VERIFIED] |
 | 2026-12-26 | Phase 2.3 | `KnoxQuest_Client.jar` | `3bf1f38419e7628c64ad2571580318049de1711158161c59a837358a6b084c2b` | 99,446 bytes; 12 core groups, 4 ASM targets [OFFLINE-VERIFIED] |
 | 2026-12-26 | Phase 2.6.1 | `KnoxQuest_Client.jar` | `3aa87eaf14c3d80212c7b5fc936d2f74b3451712ab83e58ce45f60034e94656f` | 115,543 bytes; 22 core groups, 4 ASM targets [OFFLINE-VERIFIED] |
+| 2026-12-26 | Phase 2.6.2 | `KnoxQuest_Client.jar` | `2ab0365419e39be4d4a1d3747d242260b6e54d2a54909cdb0abbb9292c14c561` | 125,469 bytes; 24 core groups, 4 ASM targets [OFFLINE-VERIFIED] |

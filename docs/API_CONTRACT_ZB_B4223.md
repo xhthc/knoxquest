@@ -117,13 +117,13 @@ Verified via `javap -p -c` on `viewpoint.platform.ImGuiFrame`, `viewpoint.platfo
 - **Fluids (B42 ECS):** `zombie.entity.components.fluids.FluidContainer`: `getAmount()`, `getCapacity()`, `getPrimaryFluid()`, `getPrimaryFluidAmount()`, `contains(Fluid)`, `isEmpty()`, `isFull()`, `addFluid(...)`, `removeFluid(...)`.
 - **Crafting & Building:**
   - Java: `zombie.entity.components.crafting.recipe.CraftRecipeManager`, `CraftRecipeData`, `CraftRecipe`.
-  - Lua timed actions verified in `<PZ_INSTALL_DIR>/media/lua/shared/TimedActions/`: `ISCraftAction.lua` (plus B42 entity handcraft/build actions — **UNVERIFIED (runtime):** exact B42.23.0 completion callback names for Handcraft/Build UI vs legacy `ISCraftAction`; verify in Phase 2).
+  - [OFFLINE-VERIFIED] Legacy `media/lua/shared/TimedActions/ISCraftAction.lua` exists. [UNVERIFIED] Phase 3 must identify the B42.23.0 Handcraft/Build UI completion callback.
 - **Animals (B42):** `zombie.characters.animals.IsoAnimal`: `killed(IsoPlayer)`, `getAnimalType()`, `getFullName()`, `petAnimal(IsoPlayer)`, `feedFromHand(IsoPlayer, InventoryItem)`, `milkAnimal(IsoGameCharacter, InventoryItem)`, `shearAnimal(IsoGameCharacter, InventoryItem)`, `getHook()`; Lua `media/lua/shared/Definitions/animal/ButcheringUtil.lua`.
 - **Generator Repair:** Java `zombie.iso.objects.IsoGenerator` (`getCondition()`, `setCondition(int)`, `getFuel()`, `setFuel(float)`, `isActivated()`, `isConnected()`); Lua `media/lua/shared/TimedActions/ISFixGenerator.lua`.
 - **Eat / Read / Heal:** Verified in `<PZ_INSTALL_DIR>/media/lua/shared/TimedActions/`: `ISEatFoodAction.lua`, `ISReadABook.lua`, `ISApplyBandage.lua`, `ISDisinfect.lua`, `ISStitch.lua`.
 - **Fishing / Farming / Harvest:** Verified in `<PZ_INSTALL_DIR>/media/lua/shared/`:
   - `Farming/TimedActions/ISSeedActionNew.lua`, `ISWaterPlantAction.lua`, `ISHarvestPlantAction.lua`
-  - `Fishing/FishingRod.lua`, `FishingUtils.lua` (**UNVERIFIED (runtime):** exact fish-caught server event hook in B42.23.0; verify in Phase 2).
+  - [OFFLINE-VERIFIED] `Fishing/FishingRod.lua`, `FishingUtils.lua`. [UNVERIFIED] Phase 3 must verify the B42.23.0 fish-caught server event.
 - **Vehicles / Driving:** Java `zombie.vehicles.BaseVehicle`: `enter(int, IsoGameCharacter)`, `exit(IsoGameCharacter)`, `getDriver()`, `getCurrentSpeedKmHour()`, `getScriptName()`; Lua event `OnEnterVehicle`.
 - **Multiplayer Transport:** Lua events `OnClientCommand`, `OnServerCommand` (verified in `LuaEventManager`).
 
@@ -150,3 +150,9 @@ Test F9 and Esc in SP and MP with and without the Lua bridge. Check cursor relea
 ### Pack and HUD bindings [OFFLINE-VERIFIED]
 
 `ZomboidFileSystem.getModIDs()Ljava/util/List;` returns the active list (`getfield mods` at offset 1). The client takes a copy at open/reload and compares exact IDs. `getCacheDir()Ljava/lang/String;` supplies the client preference root. `Texture.isReady()Z` and a positive ID gate icon caching. A failed lookup can retry after 750 ms. `Item.getDisplayName()Ljava/lang/String;` supplies tooltips for resolved items.
+
+### Phase 2.6 input and scale [OFFLINE-VERIFIED]
+
+The host chains `glfwSetMouseButtonCallback` alongside the existing character and scroll callbacks. Only presses on buttons 0, 3 and 4 enter the bounded queue while open. The callback forwards every event to the previous listener. Held state still comes from `glfwGetMouseButton`. `feedInput` divides window size and pointer coordinates by the same `uiScale` and multiplies the framebuffer ratio by it. The GL3 backend reads `ImDrawData.getFramebufferScale` at bytecode offset 29. Native captures tested 85%, 100%, 115% and 125% with the game closed. Search, chapter text entry and ImGui text input suppress keyboard panning.
+
+[UNVERIFIED] Check the callback chain with other mods in SP and MP. The offline fixture cannot establish live cursor ownership or FrameGen order.

@@ -1,36 +1,39 @@
-# Knox Field Atlas
+# KnoxQuest fullscreen book
 
-## Layout [OFFLINE-VERIFIED]
+## Layout and navigation [OFFLINE-VERIFIED]
 
-`FieldAtlas` draws the book in logical pixels through the isolated ImGui host. The window fills the viewport, including an opaque first layer. The top strip is 46 px high. The 264 px chapter rail carries a compass needle, tracked group names, progress strips and a summary. The dossier uses up to 420 px. At narrow widths the filters share one cycling control and the rail yields space to the dossier.
+`FieldAtlas` draws in logical pixels through the isolated ImGui host. The 42 px strip holds the rail toggle, back and forward, chapter title and group, Collect All, Smart Pin, search, filter, Settings, Guide and Close. Collect All counts non-choice claims. The filter dot indicates a selection other than All. The zoom controls sit at the bottom right with 33 px targets.
 
-## Palette [OFFLINE-VERIFIED]
+The pinned rail reserves 224 px. Unpinning returns the entire viewport width to the graph. Hover the 18 px tab to slide the rail over it. Each 46 px chapter row has a 20 px icon, a count, a 2 px progress bar and an amber dot for pending rewards. A 3 px accent marks the current chapter. The footer tracks required quests in the current pack. More than eight chapters enable the chapter filter. Scroll with the wheel or drag the scrollbar.
 
-Edit [theme.json](../mod/42/media/data/theme.json) and press Ctrl+R. The `palette` keys below accept RGB hex colors. Use opaque fills for the canvas and panels.
+Chapter selection clears the current quest. Search, description links, graph references and side lists open the target quest directly. Backspace, mouse buttons 4 and 5, and strip arrows navigate history. Ctrl+F searches EN and RU. Literal title matches precede fuzzy matches; Enter opens the first visible result. Esc dismisses the active sheet, text entry, HUD positioning or quest window before it closes the book. F9 toggles the book. Ctrl+R reloads data. Ctrl+Shift+D shows diagnostics, Copy ID and preview controls.
 
-| Token | Color | Meaning |
-| --- | --- | --- |
-| `canvas_bg`, `canvas_center` | `#0E1115`, `#12161C` | Obsidian margins, slate center |
-| `canvas_grid` | `#354251` | Minor grid, four-step major grid and margin ticks |
-| `accent_primary`, `state_claimable` | `#E5A93C` | Brass selection, action and pending reward |
-| `state_completed` | `#3EC47C` | Emerald check and completed routes |
-| `state_available`, `state_in_progress` | `#5B8FD9` | Steel blue rim and progress arc |
-| `state_locked` | `#7F8A99` | Padlock; use brighter `text_secondary` for labels |
-| `warning` | `#D95B5B` | Data errors only |
+## Quest window [OFFLINE-VERIFIED]
 
-## Canvas and input [OFFLINE-VERIFIED]
+The centered window measures up to 736 px across and reserves space for both side lists. Height follows content within the viewport. The header includes an emblem, title, status, subtitle or chapter, optional repeat badge, Pin and Close. `VISIT` and `DRIVE` show a disabled map action. Descriptions scroll independently and support [inline formatting and links](PACK_FORMAT.md#phase-26-extensions-offline-verified).
 
-- Place tinted `zones` behind nodes. Use `edgeStyle` values `bezier`, `orthogonal` or `straight`. Focus follows every prerequisite and one generation of unlocks. Search accepts ordered character subsequences in either language, including task labels and item types.
-- Shapes: `circle`, `square`, `rsquare`, `diamond`, `pentagon`, `hexagon`, `octagon`, `heart`, `gear`, `none`. `none` keeps the icon well. Double rims distinguish milestones and keys. Dashed rings mark optional routes. A chain badge points to a different chapter.
-- Use Inter Regular (OFL), 16 px body, 21 px heading and 14 px labels. Load Latin and Cyrillic. Font changes take effect after restart. Each button has a fill, hairline outline, hover lift and press offset. Task wells measure 38 px; rewards use 48 px tiles.
-- F9 toggles the book. Drag or use WASD/arrows to pan. Wheel zoom anchors at the cursor. Home or double-click fits a chapter. Ctrl+F opens search; Enter jumps to the first visible result. Esc dismisses the active panel first. Help toggles reduced motion. Ctrl+Shift+D gates diagnostics and simulated completion.
+Tasks use 38 px wells and 6 px progress bars. Checkmarks work locally. Inventory checks and submissions remain disabled. Optional steps mark their bonus in gold. Rewards use 52 px slots with a type strip and a value badge. Choose one entry per choice group. A gold outline, check and Selected label confirm the selection. Hover a table for entries and relative weights. Claim becomes available after completion and selection. No gameplay grants occur.
 
-## Pinned quests and notifications [OFFLINE-VERIFIED]
+## Themes and settings [OFFLINE-VERIFIED]
 
-Pin from the dossier, enable HUD, then open `?` and choose **Drag pinned quests**. Drag and release to save the position. Esc cancels. `<cache>/KnoxQuest/prefs.json` stores normalized position and visibility. Quest pins, preview progress and camera memory last for this client session. Closed-book rendering uses the foreground draw list only. An empty pin list hides the HUD. Completion banners fade after 3.6 seconds and yield to search and HUD positioning.
+[theme.json](../mod/42/media/data/theme.json) supplies the base `palette`, named `presets` that override individual colors, typography, geometry and motion. The primary font is Inter Regular with Cyrillic glyphs. Default sizes are 16 px for body text, 21 px for headings and 14 px for labels. Restart the game after changing the font.
 
-On large chapters Fit can zoom below 30%. Nodes with a radius below 12 px reduce to state-colored points; zoom in to restore the full outlines and badges.
+| Preset | Canvas | Panels | Accent | Available |
+| --- | --- | --- | --- | --- |
+| `ftb_classic` (default) | `#14181F` | `#1C222C` | `#FFD16B` | `#83BAF6` |
+| `knox_atlas` | `#101310` | `#1C201B` | `#E5A93C` | `#AFCA8F` |
+| `blueprint` | `#071B33` | `#0C253F` | `#7CDBFF` | `#7CDBFF` |
+
+The default palette uses emerald `#45DB98` for claimed quests and gold `#FFC34C` for pending rewards. The Guide explains states, controls, optional tasks, team rules and rewards. Settings lists emergency items only when a pack supplies them.
+
+`<cache>/KnoxQuest/prefs.json` stores `themePreset`, `uiScale` (0.85, 1, 1.15 or 1.25), `sidebarPinned`, `collapsedGroups`, `showLabelsMode` (`auto`, `always`, `hover`), `edgeStyle` (`bezier`, `orthogonal`, `straight`), `reducedMotion`, `lang` (`EN`, `RU`), `autoPinLimit` (default 5), `pinnedHudPos` (normalized `x`, `y`) and `pinnedHudVisible`. Legacy `x`, `y`, `enabled` values migrate on save. Pins, history, cameras, choices and preview progress are session-local.
+
+## Canvas and HUD [OFFLINE-VERIFIED]
+
+Drag or use WASD and arrows to pan. Wheel zoom anchors at the cursor. Home, Fit or a background double-click frames the chapter. At 100%, one world unit is 108 logical pixels. Below a 12 px radius, nodes become colored dots. Labels wrap to two lines and fade with zoom in Auto mode. Arrows intersect the same unit outlines used to draw the nodes. Heart icons sit 2 px above center. Hover highlights the prerequisite chain and immediate children. Tooltips wait 140 ms, offset 18 px on each axis and flip near screen edges. Reduced Motion removes pulses, easing and the 120 ms chapter fade.
+
+Smart Pin adds available and unfinished quests in the current chapter up to `autoPinLimit` on request. Existing manual pins remain. To move the HUD, pin a quest, enable the HUD in Settings and select Drag pinned quests. Release to save or press Esc to cancel. With the book closed, the HUD and 3.6-second banners use the foreground draw list without creating interactive windows.
 
 ## Live acceptance [UNVERIFIED]
 
-Check atlas UVs, cursor capture, hotbar occlusion, HiDPI text and frame times on Arc B580 and GTX 1060 with Viewpoint. Offline ImGui draw data does not measure in-game frame ordering or GPU cost.
+Retest first clicks, SP and MP cursor release and recapture, HUD click-through, FrameGen order and frame times on Arc B580 and GTX 1060. Local GL3 screenshots use test icons. See [status](STATUS.md) for the scope of the earlier PC #1 recording.

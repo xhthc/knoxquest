@@ -1,6 +1,6 @@
 # KnoxQuest
 
-> **Status:** Phase 2, Knox Field Atlas. Local progression preview and four ZombieBuddy 2.3.4 patch targets verified offline. Live Viewpoint and GPU checks are pending. No real rewards or inventory changes.
+> **Status:** Phase 2.6.2. The fullscreen quest book and four ZombieBuddy 2.3.4 patch targets passed offline checks. Live Viewpoint and GPU checks are pending. The preview changes no inventory or server state.
 
 **KnoxQuest** — *An independent, open-source visual quest book for Project Zomboid Build 42 — inspired by graph-based progression mods like Minecraft's FTB Quests. Not affiliated with or endorsed by FTB Team.*
 
@@ -19,7 +19,7 @@ Built with a **Hybrid Java/ImGui Client + Pure Lua Authoritative Server** archit
 
 - `java/` — Gradle skeleton targeting JDK 21 bytecode (`--release 21`) for `media/java/client/KnoxQuest_Client.jar` and offline ZombieBuddy weaving smoke tests.
 - `mod/42/` — Project Zomboid Build 42 mod layout (`mod.info`, `media/data/`, `media/fonts/`, `media/lua/{shared,server,client}/`).
-- `schemas/` — JSON Schemas for `theme.json`, chapter groups, chapters, and reward tables.
+- `schemas/` — JSON Schemas for themes, manifests, groups, chapters, reward tables and emergency items.
 - `docs/` — Architecture, spec, verified B42.23.0/ZB 2.3.4 API contract, design system, pack format, ADRs, and phase status (`docs/INDEX.md`).
 - `scripts/` — Open-source-safe validation (`validate_all.py`), review packet generator (`make_review_packet.py`), and local deploy template (`dev_deploy.ps1.example`).
 

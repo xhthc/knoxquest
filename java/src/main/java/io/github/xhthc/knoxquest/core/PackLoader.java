@@ -33,7 +33,10 @@ public final class PackLoader {
             }
         }
         packs.sort(Comparator.comparingInt(Pack::priority).reversed().thenComparing(Pack::id));
-        for (Pack pack : packs) loadPack(dir.resolve(pack.id()), pack, theme);
+        Path tr = root.resolve("media/lua/shared/Translate");
+        var en=translations(tr.resolve("EN/IG_UI.json"));
+        var ru=translations(tr.resolve("RU/IG_UI.json"));
+        for (Pack pack : packs) loadPack(dir.resolve(pack.id()), pack, theme,List.of(en,ru));
         var children = new HashMap<String,List<String>>();
         var depth = new HashMap<String,Integer>();
         int longest = 0;
@@ -47,13 +50,12 @@ public final class PackLoader {
             depth.put(q.id(), level);
         }
         children.replaceAll((id, list) -> List.copyOf(list));
-        Path tr = root.resolve("media/lua/shared/Translate");
         return new Book(root, theme, List.copyOf(packs), List.copyOf(groups), List.copyOf(chapters),
                 Collections.unmodifiableMap(new LinkedHashMap<>(quests)), Map.copyOf(tables), Map.copyOf(children),
-                translations(tr.resolve("EN/IG_UI.json")), translations(tr.resolve("RU/IG_UI.json")), longest,List.copyOf(emergency));
+                en,ru,longest,List.copyOf(emergency));
     }
 
-    private void loadPack(Path dir, Pack pack, ThemeData theme) throws IOException {
+    private void loadPack(Path dir, Pack pack, ThemeData theme,List<Map<String,String>> locales) throws IOException {
         Path items=dir.resolve("emergency_items.json");
         if (Files.exists(items)) {
             Set<String> ids=new HashSet<>();
@@ -95,6 +97,12 @@ public final class PackLoader {
             }
         }
         var byChapter = new HashMap<String,List<Node>>();
+        for (var q:local.values()) for (var locale:locales) {
+            String desc=locale.getOrDefault(q.descKey(),"");
+            if (desc.contains("[[quest:")) for (var span:Markup.parse(desc)) {
+                if (span.quest()!=null) require(local.containsKey(span.quest()),"Unknown description link: "+span.quest());
+            }
+        }
         for (String id : DagLayout.order(local)) {
             Quest q = local.get(id);
             if (!enabled.contains(q.chapterId()) || !mods.containsAll(q.requiresMods())) continue;

@@ -2,7 +2,14 @@
 
 All notable changes to **KnoxQuest** are documented in this file.
 
-## [Unreleased] - Phase 2 / 2026-12-26
+## [Unreleased] - Phase 2.6 / 2026-12-26
+
+- [OFFLINE-VERIFIED] Replaced the right drawer with a centered quest window, separate task and reward columns, choice slots, clickable descriptions and lists of prerequisites and dependants. Added a sliding chapter rail, navigation history, a search palette, filters, Settings and a one-page Guide.
+- [OFFLINE-VERIFIED] Queued short mouse presses, processed chapter selection before drawing the graph and blocked keyboard panning during text entry. Adjusted node labels, hover delay, shape outlines and connection endpoints. Smart Pin runs on demand.
+- [OFFLINE-VERIFIED] Added `ftb_classic` (default), `knox_atlas`, `blueprint`, UI scaling and cache preferences with legacy HUD position support. Extended the vanilla example and schemas with optional task bonuses, gated zones, repeat metadata and a replacement item preview.
+- [UNVERIFIED] Phase 3 will add gameplay trackers and external mod discovery. Server grants, timers and persistent progress remain outside the preview.
+
+## Phase 2 / 2026-12-26
 
 - [OFFLINE-VERIFIED] Moved the vanilla sample to `media/data/packs/example_pack/`. Added manifests, active mod requirements, optional objectives, weighted reward tables, cross-chapter references, automatic DAG placement and a local progress preview. See `docs/PACK_FORMAT.md` for breaking JSON changes.
 - [OFFLINE-VERIFIED] Added the fullscreen Knox Field Atlas, ten node shapes, tinted zones, dependency highlighting, fuzzy search, filters, chapter cameras, task cards, choice slots and Claim All. The bilingual example contains 22 quests in five chapters.

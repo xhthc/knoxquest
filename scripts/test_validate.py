@@ -55,6 +55,14 @@ class ValidationTests(unittest.TestCase):
                 v.validate_pack(pack, errors)
                 self.assertTrue(errors, key)
 
+    def test_description_links(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pack = Path(tmp) / 'example_pack'
+            shutil.copytree(v.ROOT / 'mod/42/media/data/packs/example_pack', pack)
+            errors = []
+            v.validate_pack(pack, errors, translations={'EN':{'IGUI_KnoxQuest_Example_Q_Welcome_Desc':'[[quest:missing|Go]]'}})
+            self.assertTrue(errors)
+
 
 if __name__ == '__main__':
     unittest.main()

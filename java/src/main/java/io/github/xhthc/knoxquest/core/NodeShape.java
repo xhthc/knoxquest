@@ -16,7 +16,7 @@ public final class NodeShape {
             var points=new ArrayList<Point>();
             for (int i=0;i<sides;i++) {
                 double a=2*PI*i/sides, r=shape.equals("gear") && i%4>=2 ? .81:1;
-                if (shape.equals("heart")) points.add(new Point((float)pow(sin(a),3),
+                if (shape.equals("heart")) points.add(new Point((float)(.38*sin(a)+.62*pow(sin(a),3)),
                         (float)(-13*cos(a)+5*cos(2*a)+2*cos(3*a)+cos(4*a)-2)/16));
                 else points.add(new Point((float)(r*sin(a)),(float)(-r*cos(a))));
             }
