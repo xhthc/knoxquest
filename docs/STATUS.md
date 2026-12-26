@@ -1,6 +1,6 @@
 # KnoxQuest Project Status
 
-**Current Phase:** Phase 4.5 native book, typography and preset migration [OFFLINE-VERIFIED].
+**Current Phase:** Phase 4.5 native book, typography and preset migration installed on PC #1 [OFFLINE-VERIFIED].
 **Next Milestone:** SP acceptance, then a dedicated MP test with two clients [UNVERIFIED].
 
 > **Evidence Tags:** `[LIVE-VERIFIED]` (in-game PZ 42.23.0 + logs), `[TESTER-CLAIM]` (tester report awaiting log repro), `[OFFLINE-VERIFIED]` (`javap`/unit tests/offline `PatchEngine.applyPatches`), `[UNVERIFIED]` (untested runtime behavior).
@@ -14,6 +14,7 @@
 - [OFFLINE-VERIFIED] `build/phase45/{1366x768,1920x1080}/` holds 21 native GL captures per size on Intel Arc B580. The fixture runs the JAR's `FieldAtlas` with simulated input and server replies, plus 37 item mappings to vanilla textures read in memory. It checks presets, link geometry, choice and bonus intents, side navigation, timers, search, 34 chapters, 625 nodes and 1,200 edges, and closed HUD capture flags. A long-title fixture uses a four-digit count. The filtered and hovered 1366x768 samples measured 8.96:1 for locked text and 4.59:1 for a connecting edge.
 - [OFFLINE-VERIFIED] All eight TTFs and five OFL texts matched the local Design Lab source manifest. Native checks cover Cyrillic, punctuation, fixed digit advances, missing headings, identical body files, malformed TTF data, legacy Inter and the ASCII warning. These captures do not use the game process.
 - [OFFLINE-VERIFIED] Independent read-only review approved the fixes for contrast, node hit areas, pack emphasis, state glyphs and claim wording. The reviewer used the sources, images and logs. The main session checked the Git diff, excluded artifacts and ran the builds.
+- [OFFLINE-VERIFIED] Installed `8e6c87d` on PC #1. Six process checks found no running game. `Zomboid/backups/knoxquest-phase45-20261227-014648/` holds the previous 34 mod files and approvals. Both the installed JAR and approved entry matched the Phase 4 hash before replacement. Only `mods[256].jar_hash` changed. Preferences stayed byte-identical. Verified all 47 installed files: 32 release files, eight TTFs and five licenses, plus legacy Inter and its license. Installed pack validation, all 33 core groups, Kahlua on a copy and both native capture runs against the installed JAR and fonts passed. No companion pack was deployed.
 - [UNVERIFIED] Test SP first, then a dedicated server and two clients. Check cursor release, callbacks after window recreation, HUD click-through, item atlas UVs, grants and persistence, Viewpoint and FrameGen order, Arc B580 and GTX 1060 frame times. Do not enable companion content without reviewing its reward replacements and unsupported objectives.
 
 ## Phase 4 history
