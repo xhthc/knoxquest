@@ -1,6 +1,6 @@
 # KnoxQuest Project Status
 
-**Current Phase:** Phase 4.6 full-height book, reward collection and progression rules installed on PC #1 [OFFLINE-VERIFIED].
+**Current Phase:** Phase 5 visual editor, draft publication and vanilla survival guide [OFFLINE-VERIFIED].
 **Next Milestone:** SP acceptance, then a dedicated MP test with two clients [UNVERIFIED].
 
 > **Evidence Tags:** `[LIVE-VERIFIED]` (in-game PZ 42.23.0 + logs), `[TESTER-CLAIM]` (tester report awaiting log repro), `[OFFLINE-VERIFIED]` (`javap`/unit tests/offline `PatchEngine.applyPatches`), `[UNVERIFIED]` (untested runtime behavior).
@@ -8,6 +8,16 @@
 ---
 
 ## Active Baton
+
+- [OFFLINE-VERIFIED] Phase 5 starts at `7b0a2cc`. `d9637fd` adds the isolated editor model, history, validation and file writer. `b32c807` ships `vanilla_b42` and moves the demo into `tests/packs/example_pack`. See [ADR-013](DECISIONS.md) and [the authoring guide](PACK_FORMAT.md).
+- [OFFLINE-VERIFIED] `bf421bc` adds the visual editor and server publication protocol. Independent read-only review approved the guarded PC #1 install after the fixes, including accepted and unacknowledged SP saves at disconnect. The main session ran the commands. Two `--release 21` builds matched byte for byte: SHA-256 `ffd871e37d4b578e504453026106be29abe7472d4cff3934d5ccd17248997be0`. All 61 Java groups, Kahlua, eight Python tests and four exact ASM targets passed. `Display.update()V` stays untouched. The 11 mod Lua files and test harness are ASCII with no bare `next` or `OnPlayerUpdate`. JDK 25 warns about Byte Buddy's `Unsafe` calls and the Windows-only file lock test's `ExtendedOpenOption`.
+- [OFFLINE-VERIFIED] The guide has 97 quests (29 optional), 122 tasks, 137 direct rewards and 10 bonuses. Six groups contain 12 chapters with 24 zones, 23 labels and 11 links. Six reward tables and all 20 task and 11 reward types load. Three optional hand-ins consume resources. Both languages have 536 pack keys and 387 UI keys apiece.
+- [OFFLINE-VERIFIED] `scripts/verify_vanilla.py` matches 131 item/icon IDs, 17 perks, 15 entities, 13 recipes, two fluids, two animal types, one trait and eight visit/reveal centers to local 42.23.0 sources. This checks references. It does not establish that every objective can be completed in play.
+- [OFFLINE-VERIFIED] Java tests check undo during a save, stale and incomplete publications, a locked Windows file, rollback on Lua rejection and a client read failure after Lua acceptance. Kahlua tests simulate players, teams, missing editor metadata, stale claims, role changes, interleaved packets, a 524,288-unit draft, expiry across publication and crate ownership. Legacy crates without a pack and mod stay in the inventory and cannot be redeemed.
+- [OFFLINE-VERIFIED] `build/phase5/{1366x768,1920x1080}/` holds 22 OpenGL framebuffer captures per size on Intel Arc B580. The fixture checks the editor classes came from the packaged JAR. It uses installed fonts, 504 mappings to vanilla textures in memory, simulated input and server replies. Coverage includes the Russian picker, Here, import and undo, rejecting a cycle, removing an edge, an outstanding save during undo, a stale acknowledgement, revocation and session changes.
+- [UNVERIFIED] In disposable SP, test edits while paused, local pack reload, cancellation, inventory, grants, the clipboard, save/restart and cursor recapture. On a dedicated server, use two clients to check access changes, private draft recovery, concurrent publication, stale submissions, simultaneous claims, team transitions and persistence. Check Viewpoint, FrameGen and timings on both GPUs.
+
+## Phase 4.6 history
 
 - [OFFLINE-VERIFIED] Phase 4.6 starts at `ef7df0c`. `50e781a` adds the full-height layout, grouped collection, pack fields and schema checks. [ADR-012](DECISIONS.md) covers settings migration, branch limits, order, pause and legacy saves. [Architecture](ARCHITECTURE.md) documents both loaders, the scalar queues and Lua authority.
 - [OFFLINE-VERIFIED] `ba4bd06` implements the progression rules. The follow-up drops queued clicks after the reward list moves, accounts for intersecting pattern lines in contrast checks and drains intents during an SP pause owned by the book. Two Java 21 builds produced SHA-256 `5b2f1cc1c1ffe0a195275496707aa9cf37e661ec1476fef9e23574e91b55d244`. The 44 core test groups cover visibility, reload, claim intents, ordered steps, branch limits and chapter notifications, including a profile snapshot after automatic title delivery. Installed Kahlua with simulated objects covers task order, stale indexes, consumed items, conflicting and legacy joins, expiry, shared stages, suppression before sync, pause and MP speed isolation. Bypassing the join check in a temporary copy failed both conflict tests. Python: seven tests. EN/RU: 267 keys each. Nine Lua sources and the test script: ASCII, zero bare `next` calls or `OnPlayerUpdate` references. Four exact ASM targets passed. `Display.update()V` stays untouched. Byte Buddy reports an `Unsafe` deprecation on JDK 25.
@@ -93,7 +103,8 @@
 - [ ] **Phase 4: SP and dedicated MP acceptance** [UNVERIFIED]
 - [x] **Phase 4.5: Native book presets and Cyrillic typography** [OFFLINE-VERIFIED]
 - [x] **Phase 4.6: Full-height book, collection, sequences and branch limits** [OFFLINE-VERIFIED]
-- [ ] **Phase 5: Authoring, draft publication, dedicated server soak and release** [UNVERIFIED]
+- [x] **Phase 5: Authoring, draft publication and vanilla survival guide** [OFFLINE-VERIFIED]
+- [ ] **Phase 5: In-game SP acceptance, dedicated server soak and release** [UNVERIFIED]
 
 ---
 
@@ -126,3 +137,4 @@
 | 2026-12-26 | Phase 4.6.1 | `KnoxQuest_Client.jar` | `4ac662d3c8b8c436107e95a6f4db8dce555856d85a8fa30b61f16d616c148f10` | 151,602 bytes; 37 core groups, 4 ASM targets, zero JSON [OFFLINE-VERIFIED] |
 | 2026-12-26 | Phase 4.6.2 | `KnoxQuest_Client.jar` | `8caab419c618620ec29db9c752e19d2dd714580724f6d58c2c27a5cf28e324c7` | 156,607 bytes; 59 classes, 44 core groups, Kahlua, 4 ASM targets, zero JSON [OFFLINE-VERIFIED] |
 | 2026-12-26 | Phase 4.6 review fixes | `KnoxQuest_Client.jar` | `5b2f1cc1c1ffe0a195275496707aa9cf37e661ec1476fef9e23574e91b55d244` | 156,894 bytes; 59 classes, 44 core groups, Kahlua, 4 ASM targets, zero JSON [OFFLINE-VERIFIED] |
+| 2026-12-27 | Phase 5 editor and publication | `KnoxQuest_Client.jar` | `ffd871e37d4b578e504453026106be29abe7472d4cff3934d5ccd17248997be0` | 224,435 bytes; 68 classes, 61 core groups, Kahlua, 4 ASM targets, zero JSON [OFFLINE-VERIFIED] |

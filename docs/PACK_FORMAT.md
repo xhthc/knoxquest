@@ -2,19 +2,62 @@
 
 ## Installation [OFFLINE-VERIFIED]
 
-Place engine packs in `mod/42/media/data/packs/`. Companion mods use their own `42/media/data/knoxquest_packs/`. The shared `theme.json` sits beside the engine's `packs/`. Put engine UI strings in `media/lua/shared/Translate/{EN,RU}/IG_UI.json`. The JAR contains no content or preferences. Ctrl+R reloads client data. Restart the world/server after changing gameplay definitions.
+Place engine packs in `mod/42/media/data/packs/`. Companion mods use their own `42/media/data/knoxquest_packs/`. The shared `theme.json` sits beside the engine's `packs/`. Put engine UI strings in `media/lua/shared/Translate/{EN,RU}/IG_UI.json`. The JAR contains no content or preferences. Ctrl+R reloads client data. Use the editor to apply gameplay changes during a session.
 
 ```text
-packs/example_pack/
+packs/vanilla_b42/
   pack.json
   chapter_groups.json
-  chapters/getting_started.json
-  reward_tables/tools.json
+  chapters/v_day_one.json
+  reward_tables/tools_crate.json
   reward_tables/starter_crate.json
   emergency_items.json
+  lang/EN.json
+  lang/RU.json
 ```
 
-The vanilla example contains 3 groups, 5 chapters, 22 quests, 10 zones and 3 references. Confirm **Last broadcast**, go to **Field medicine**, then check both required steps of **Red kit** in order. Pick a tile in Collect rewards. Hand in two bandages or kill three zombies. The first completed branch closes the other for the team. Either opens **First watch**. The workshop uses a two-of-three threshold. The county roads chapter links back to the tool roll.
+`vanilla_b42` contains 97 quests in 12 chapters and six groups. It uses all 20 task types and 11 reward types. The 22-quest demonstration and its translations live only in [`tests/packs/example_pack`](../tests/packs/example_pack). Java, Kahlua and Python use that fixture for regression tests. Do not copy it alongside the survival guide: both define `starter_crate`.
+
+Open old crates before updating a world. Phase 5 records the originating pack and mod with each crate. The server leaves older crates with no ownership record in the inventory and refuses to redeem them against another pack's table.
+
+## Edit and publish [OFFLINE-VERIFIED]
+
+Open the relevant chapter, then the pencil. The active pack includes entries hidden by progression and `requiresMods`. Use lowercase ASCII letters, digits and underscores for IDs, 1–64 characters. Keep IDs stable across revisions: they identify saved progress and claims. Do not reuse a retired ID for unrelated content.
+
+| Action | Control |
+| --- | --- |
+| Create a quest, label, zone or inventory grid | Right-click blank space. Import reads distinct item types from the player and carried bags once. Generated titles start with the local display name in both languages. Translate the second language before sharing. |
+| Move and select | Drag a node. Alt-drag empty space for a rectangle. Choose 0.5 or 0.25 units; hold Shift for free placement. |
+| Inspect or copy | Alt-click for properties. Right Alt-click for ID. Ctrl+C copies the quest. Ctrl+V keeps prerequisites, Ctrl+Shift+V drops them, Ctrl+Alt+V places a reference in another chapter. |
+| Change dependencies | Right-click a prerequisite, choose Add or Remove, then click its dependent. A cycle rejects the operation. |
+| Organize | Use + to add a group or chapter. Right-click a row to edit, reorder or delete it. Each chapter needs a quest. Remove the chapters before deleting a group. |
+| Test | Alt+C and Alt+R send self-only completion and reset requests for a selected live quest. Use a disposable save outside a team. |
+| Undo and redo | Ctrl+Z and Ctrl+Y keep 100 changes. A multi-selection drag or inventory import is one change. |
+
+SP Ctrl+S writes the validated pack under the local `mods` directory. Each JSON file uses UTF-8 without a BOM, sorted object keys, two-space indentation and LF. Arrays preserve order. The writer stages temporary files, reads them back, copies prior files to `.bak` and uses atomic replacement per file. A failed move triggers rollback. A process crash can interrupt a multi-file save. Back up your pack before editing. For read-only content use **More → Export local copy** under `KnoxQuest/exports/<packId>` in the game cache. Keep `.bak` files out of releases.
+
+MP Ctrl+S stores a server draft. Use **More → Load draft** to resume. Validate, save and wait for confirmation before publishing. Another publication changes the base revision. Export unsaved changes before reopening a stale draft. Activity log includes inspection and role controls. Only SP and server admins manage Questmasters. Treat this as a trusted author role: it can define rewards. A world publication lives in server ModData. Export a copy to distribute the definitions as files.
+
+The MP draft limit is 524,288 UTF-16 code units, including indentation and translations. Each numbered chunk holds up to 6,000 units. The server keeps the last 32 activity entries. Back up the entire world. If the editor store is missing or its revision differs from `KnoxQuest_State.packRevision`, restore both tables from the same backup before resuming play.
+
+## Vanilla evidence [OFFLINE-VERIFIED]
+
+Run `python scripts/verify_vanilla.py PZ_INSTALL_DIR` with the path to the local game installation. The script reads only vanilla files and prints relative source paths and line numbers. Run `python scripts/test_validate.py` to check the language dictionaries and fixture separation without the game.
+
+Checked against the local 42.23.0 installation: 131 item and icon IDs under `media/scripts/generated/items/`, 13 crafting recipes under `recipes/`, 15 entities under `entities/`, `Water` and `Petrol` in `fluids.txt` and `base:outdoorsman` in `characters/character_traits.txt`. The 17 perk identifiers occur in `media/lua/shared/RadioCom/ISRadioInteractions.lua:109–145`. The animal definitions are in `Definitions/animal/CowDefinitions.lua:177` and `SheepDefinitions.lua:206`. The 536 keys in each language cover every pack reference.
+
+Visit and reward centers match the town labels in `media/maps/Muldraugh, KY/worldmap-annotations.lua`. These are map coordinates. They make no promise about spawned loot, enemies or safe paths.
+
+| Town | X | Y | Source line |
+| --- | ---: | ---: | ---: |
+| Echo Creek | 3589 | 10952 | 181 |
+| Muldraugh | 10754 | 9926 | 137 |
+| Rosewood | 8159 | 11661 | 225 |
+| Riverside | 6450 | 5430 | 126 |
+| West Point | 11654 | 6864 | 115 |
+| Brandenburg | 2056 | 6070 | 148 |
+| Irvington | 2427 | 14185 | 170 |
+| Louisville | 13077 | 2238 | 192 |
 
 ## Discovery and filters [OFFLINE-VERIFIED]
 
@@ -40,18 +83,18 @@ See [manifest](../schemas/pack.schema.json), [groups](../schemas/chapter_group.s
 
 ## Phase 2.6 extensions [OFFLINE-VERIFIED]
 
-- `Red kit` demonstrates `**bold**`, `{#F6C868}colored text{}`, a newline and `[[quest:ex_welcome|Last broadcast]]` in the localized `descKey` value. [OFFLINE-VERIFIED] Phase 4.5 draws colored spans in the preset accent for contrast. Do not encode different meanings with different hex values. Use a quest ID from the same pack. Hidden targets cannot be opened.
+- The offline fixture `Red kit` demonstrates `**bold**`, `{#F6C868}colored text{}`, a newline and `[[quest:ex_welcome|Last broadcast]]` in the localized `descKey` value. [OFFLINE-VERIFIED] Phase 4.5 draws colored spans in the preset accent for contrast. Do not encode different meanings with different hex values. Use a quest ID from the same pack. Hidden targets cannot be opened.
 - An `optional: true` task can include `bonusRewards` with the same format as `rewards`. Keep reward IDs unique throughout the quest. Required steps alone suffice. A later bonus can become claimable without reopening earlier payouts.
-- `schedule` defaults to `none`; `daily`, `weekly` or positive `cooldownSeconds` imply `repeatable`. The radio quest in `roads.json` displays a daily schedule and 86,400 seconds. No penalties apply.
+- `schedule` defaults to `none`; `daily`, `weekly` or positive `cooldownSeconds` imply `repeatable`. `v_water_trade` repeats daily and `v_weekly_drive` repeats weekly. No penalties apply.
 - `hideUntilUnlocked` on a chapter waits for any local quest to unlock. In a zone, `unlockQuestId` names a quest in the same pack. By default the zone and local nodes whose centers lie inside it stay hidden until that quest completes. Set `hideUntilUnlocked: false` to keep the zone visible. Put the unlocking quest outside the hidden region. Mixed automatic coordinates and explicit zones produce a reload warning; review placement before publishing.
 - Optional [emergency_items.json](../schemas/emergency_items.schema.json) contains `items` with pack-local `id`, `labelKey`, `item`, optional positive `count` and positive `cooldownSeconds`. The emergency action on the right shows replacement items and delays. The server checks the pack and item IDs and reserves a per-username cooldown before delivery.
 
 ## Canvas and progression [OFFLINE-VERIFIED]
 
 - Add `titleColor: "#RRGGBB"` to a group or chapter. The book adjusts contrast separately on each surface. The chapter's `autofocusQuestId` must name a local quest. The first visit centers on it when visible; later visits restore the camera.
-- Define `nodePresets` in `pack.json` or a chapter. For example, `{"hub":{"shape":"hexagon","size":2,"iconScale":0.68}}`. A chapter replaces a same-named pack preset. Reference it with `"nodePreset":"hub"`. Quest values override preset fields. `size` accepts 0.75–2.5. An explicit size replaces the tier multiplier. `iconScale` is a fraction of the diameter (0.3–1, default 0.68). See [Day zero](../mod/42/media/data/packs/example_pack/chapters/getting_started.json).
+- Define `nodePresets` in `pack.json` or a chapter. For example, `{"hub":{"shape":"hexagon","size":2,"iconScale":0.68}}`. A chapter replaces a same-named pack preset. Reference it with `"nodePreset":"hub"`. Quest values override preset fields. `size` accepts 0.75–2.5. An explicit size replaces the tier multiplier. `iconScale` is a fraction of the diameter (0.3–1, default 0.68). See [Day One](../mod/42/media/data/packs/vanilla_b42/chapters/v_day_one.json).
 - A chapter `canvasLabels` entry looks like `{"id":"base","textKey":"Base_Title","x":0,"y":-2,"color":"#94D2A0","scale":1.2,"lockPosition":true}`. Coordinates specify the center. Scale accepts 0.5–3. `lockPosition` reserves a placement constraint for the editor. Without `clickQuestId` a label passes input to the graph. A target must belong to the same pack and be visible.
-- `hideDependencyLines` hides incoming edges and `hideDependentLines` hides outgoing edges until either endpoint is hovered. Both endpoints must be visible. Choose Chevrons in Settings to see direction on Day zero. Theme palettes can override `dependencyRequiresColor` and `dependencyRequiredForColor`. Quests accept unique `tags` such as `["combat"]`. Ctrl+F accepts `#combat`. The first matching `theme.json` `tagColors` entry in quest order colors the available label.
+- `hideDependencyLines` hides incoming edges and `hideDependentLines` hides outgoing edges until either endpoint is hovered. Both endpoints must be visible. Choose Chevrons in Settings to see direction on Day One. Theme palettes can override `dependencyRequiresColor` and `dependencyRequiredForColor`. Quests accept unique `tags` such as `["combat"]`. Ctrl+F accepts `#combat`. The first matching `theme.json` `tagColors` entry in quest order colors the available label.
 - `sequentialTasks: true` reveals steps through the first unfinished required task. A quest can override the chapter with `false`. The server rejects early submissions before consuming items. Optional steps can be completed later. A single event cannot advance two required steps of a sequence.
 - Put `maxCompletableDependents: 1` on a parent to allow one completed direct child. The limit accepts integers from 1 to 2147483647. Alternative dependencies still occupy a slot. Incomplete siblings become `EXCLUDED` and leave the chapter total. Set `hideExcludedDependents: true` on the parent to hide them. Use `dependencyMode: "one"` where the branches meet so either path works. A team join cannot create or increase an excess. Existing completions from older packs remain valid. A repeating child releases its slot when its cycle expires. A parent reset alone does not. A shared `STAGE` belongs to the group, including members who later leave.
 
@@ -59,7 +102,7 @@ See [manifest](../schemas/pack.schema.json), [groups](../schemas/chapter_group.s
 
 Use `<modDir>/42/media/data/knoxquest_packs/<pack_id>/pack.json` and the same relative structure as above. Activate the content mod on both sides. No engine edits are needed. Java enumerates folders under each active version root. B42 Lua only lists filenames. To load every pack before the first player connects, include `knoxquest_packs/index.json` with `{"packs":["north_story","north_bonus"]}`. A single directory matching the lowercase mod ID works without an index. The engine includes `packs/index.json`.
 
-For other folder names, the client reports `modId:pack_id;` hints with `request_sync`. The server accepts up to 4,096 characters, checks up to 32 unknown IDs per probe, restricts each to 128 lowercase ASCII letters, digits or underscores and reads only its own active mods. The hints cannot provide quests, paths or reward data. Use an index for large collections. The index is a startup list, not an access control list. Remove disabled packs or use `requiresMods`.
+For other folder names, the client reports `modId:pack_id;` hints with `request_sync`. The server accepts up to 4,096 characters, checks up to 32 unknown IDs per probe, restricts each to 64 lowercase ASCII letters, digits or underscores and reads only its own active mods. The hints cannot provide quests, paths or reward data. Use an index for large collections. The index is a startup list, not an access control list. Remove disabled packs or use `requiresMods`.
 
 Optional `<pack_id>/lang/EN.json` and `lang/RU.json` are dictionaries such as `{"Story_Title":"The ridge"}`. Keys are scoped by pack, including chapter titles, zones, tasks and table entries. Resolution order: requested pack locale, pack EN, engine translations, PZ Translator, key. Put a complete fallback in EN. Links must stay within the pack.
 

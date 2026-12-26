@@ -1,6 +1,6 @@
 # KnoxQuest specification
 
-## Phase 4.6 client [OFFLINE-VERIFIED]
+## Phase 5 client [OFFLINE-VERIFIED]
 
 The Project Zomboid 42.23.0 client reads external JSON at sync, first open and Ctrl+R. An acknowledged SP or MP session enables server actions. A missing handshake leaves the UI read-only except for local display settings, pins and navigation. See [pack format](PACK_FORMAT.md) for examples and [schemas](../schemas/) for field types.
 
@@ -10,7 +10,7 @@ The Project Zomboid 42.23.0 client reads external JSON at sync, first open and C
 - Quest `optional` excludes the quest from completion totals. Task `optional` excludes the task from required progress. Its `bonusRewards` join the claim when the task reaches its target. `autoClaim` skips choices. The preview runs no timers and cannot issue items.
 - Descriptions accept line breaks, `**bold**`, `{#RRGGBB}color{}` and `[[quest:quest_id|Label]]`. [OFFLINE-VERIFIED] Phase 4.5 retains the RGB value in parsed spans and draws emphasis in the preset accent to keep it readable on both dark and parchment panels. Chapter visits and quest jumps enter local history. Smart Pin runs once per request in the active chapter. The book keeps pins, progress, choices and cameras in memory. [Client settings](DESIGN_SYSTEM.md) live outside the JAR.
 
-- The chapter list and action rail flank a full-height canvas. The gift opens a chapter and quest list of outstanding rewards. A single claim can select an individual choice without resolving other groups. Bulk collection skips choices. Ctrl+F includes descriptions, item types, quest IDs and tags. `#tag` selects an exact tag. Hidden chapters never contribute targets to side lists, graph references or search. Edit Mode is a disabled SP/admin control.
+- The chapter list and action rail flank a full-height canvas. The gift opens a chapter and quest list of outstanding rewards. A single claim can select an individual choice without resolving other groups. Bulk collection skips choices. Ctrl+F includes descriptions, item types, quest IDs and tags. `#tag` selects an exact tag. Hidden chapters never contribute targets to side lists, graph references or search during play.
 - A chapter or quest can require `sequentialTasks`. Each unfinished required task hides and blocks subsequent tasks. A quest's explicit setting overrides the chapter. `maxCompletableDependents` caps completed direct children. The server blocks excluded branches, and the client removes them from required totals. A parent can hide them. A chapter completion banner requires a transition from incomplete to complete. Optional completions do not repeat it.
 
 ## Task types (20) [OFFLINE-VERIFIED]
@@ -52,6 +52,10 @@ Dedicated servers use Lua. `request_sync`, `check_inventory`, `submit_task`, `cl
 
 [UNVERIFIED] Validate the Teams modal, long localized names, timer display, native deliveries and save/reconnect behavior in SP and MP. See [ADR-010](DECISIONS.md#adr-010-team-membership-claims-and-cooldowns-offline-verified).
 
-## Authoring and scope [UNVERIFIED]
+## Authoring [OFFLINE-VERIFIED]
 
-Phase 5 reserves editing for singleplayer and multiplayer admins. Edit node positions, dependencies, tasks and rewards in a draft. Validate schemas and the DAG before publishing a revision. Exclude grading, timed failures, expiration penalties, 3D portraits, NPC quest givers, mail, territory management and leaderboards.
+The pencil requires `canEdit`. SP and authenticated admins can grant or revoke Questmaster by username. Editors can inspect progress, request activity history, validate and edit the active pack. The inspector stages a change until Apply. The canvas groups each drag, paste, deletion or inventory import into one history step. Keep 100 undo steps. Deletion removes incoming dependencies, links, focus and zone targets. A copy has a new quest ID. A link reuses the original quest and its progress in another chapter.
+
+In SP, save validates the draft, writes the local pack and requests a Lua reload. In MP, save sends a bounded draft to the server. Publishing requires the saved draft token and base revision. Only a published definition belongs in another player's book. Reload published packs on reconnect. Keep editor access independent of full admin permissions. See [ADR-013](DECISIONS.md) and [authoring controls](PACK_FORMAT.md).
+
+[UNVERIFIED] Check native player reads, SP pause and save, MP packet delivery and world persistence in game. Grading, timed failures, expiration penalties, 3D portraits, NPC quest givers, mail, territory management and leaderboards remain outside scope.

@@ -212,6 +212,14 @@ JDK 25.0.5.1 `jar tf` and `javap -p -s -c` on the install-local 42.23.0 JAR (sec
 - `IsoCompost` sets the container type to `composter` at 47-49 and the parent at 57. `ItemContainer.getParent()Lzombie/iso/IsoObject;`, `getSourceGrid()Lzombie/iso/IsoGridSquare;`, `getItemById(J)Lzombie/inventory/InventoryItem;` and `IsoObject.getContainer()Lzombie/inventory/ItemContainer;` support verifying the reverse transfer. The server requires prior ownership, the same full type and ID in a nearby `IsoCompost`, and absence from the player's inventory. The Kahlua test checks replay and a second deposit of the same item.
 - `IsoZombie.onKilled` passes only the zombie to `OnZombieDead` at 48-52. `OnHitZombie` at `IsoZombie.Hit` offsets 75-83 carries a weapon before the hit resolves. `network.fields.hit.Bite.process` sets the attacker at 11; this alone cannot distinguish consecutive hits by the same zombie. [UNVERIFIED] A no-hit streak and attribution of the killing blow to a specific weapon need further server evidence. Do not count ordinary kills as proof of those conditions.
 
+## Editor reads [OFFLINE-VERIFIED]
+
+Phase 5 extends the Phase 2.6 mouse queue to button 1 for the editor context menu. The render thread binds the isolated context before dispatching editor shortcuts that access the clipboard. The four advice targets are unchanged.
+
+JDK 25.0.5.1 `jar tf` and `javap -s -c` on the same local game JAR as section 5: `ScriptManager.getAllItems()Ljava/util/ArrayList;` calls `ScriptBucketCollection.getAllScripts` at offset 4. `Item.getFullName()Ljava/lang/String;` reads `moduleDotType` at 1. `Item.getDisplayName()` returns the display text. `PerkFactory.PerkList` contains `Perk` objects with `getId()` and `getParent()`. The editor reads these on demand from the Lua polling thread. The existing texture cache resolves sprites and atlas bounds on the render thread.
+
+`IsoPlayer.getInstance()` supplies the local player. The inherited `getX()F`, `getY()F`, `getZ()F` values are cast to integers. `ItemContainer.getItems()` returns an `ArrayList`; `InventoryItem.getFullType()` returns the module-qualified ID. Inspect nested `InventoryContainer.getInventory()` once per container per import. [UNVERIFIED] Confirm display names, live item textures and player coordinates in game.
+
 ## 8. Book pause and notifications [OFFLINE-VERIFIED]
 
 `GameWindow` checks `GameTime.isGamePaused()Z` at 406. The paused branch skips `GameStateMachine.update()V` at 491 and emits `OnTickEvenPaused` at 506–513 in game. Use this event to drain SP intents while the book owns the pause. Kahlua tests verify an intent during a book pause, restoration of speed 3, an existing pause and zero speed access on client or server MP paths.

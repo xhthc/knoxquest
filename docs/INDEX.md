@@ -10,7 +10,7 @@ Start every session by reading **this file**, [`STATUS.md`](STATUS.md), and [`DE
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Hybrid Java/ImGui client + pure Lua server, external JSON pack API, hot-reload | Neon, reviewer |
 | [`API_CONTRACT_ZB_B4223.md`](API_CONTRACT_ZB_B4223.md) | Verified local audit of PZ 42.23.0, ZombieBuddy 2.3.4, Viewpoint 0.1.7.2, DCN, ArcFrame | Neon, Astra, reviewer |
 | [`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md) | Visual tokens, dark slate palette, Cyrillic typography, node shapes/states, motion | Astra, Neon |
-| [`PACK_FORMAT.md`](PACK_FORMAT.md) | Public spec for external quest packs, `example_pack` walkthrough, private pack migration notes | Pack authors, Neon |
+| [`PACK_FORMAT.md`](PACK_FORMAT.md) | External packs, vanilla survival guide, editor workflow and publication | Pack authors, Neon |
 | [`HANDOFF_TEMPLATE.md`](HANDOFF_TEMPLATE.md) | Compact `<= 2 KB` review handoff template for external reviewer chat | Owner, all agents |
 | [`CODEBASE_MAP.md`](CODEBASE_MAP.md) | Auto-generated concise file tree (`python scripts/validate_all.py --update-map`) | All agents |
 

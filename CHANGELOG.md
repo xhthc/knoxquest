@@ -2,7 +2,14 @@
 
 All notable changes to **KnoxQuest** are documented in this file.
 
-## [Unreleased] - Phase 4.6 / 2026-12-27
+## [Unreleased] - Phase 5 / 2026-12-27
+
+- [OFFLINE-VERIFIED] Open the pencil to edit a pack, select and move nodes, import inventory, edit translations and inspect tasks and rewards. Undo and redo retain 100 changes. SP saves sorted JSON with per-file backups.
+- [OFFLINE-VERIFIED] Admins can grant Questmaster access. MP drafts stay separate from the live world until publication. See [the editor guide](docs/PACK_FORMAT.md).
+- [OFFLINE-VERIFIED] The vanilla survival guide replaces the demo. Six groups contain 12 chapters, 97 quests and eight town visits. The old pack now lives under `tests/`. Its quest IDs do not transfer progress to the guide.
+- [UNVERIFIED] Test new and existing saves, server restarts, two-client publication and reward claims in game.
+
+## Phase 4.6 / 2026-12-27
 
 - [OFFLINE-VERIFIED] The quest map now fills the screen between two rails. Choose labels, patterns, opacity, moving chevrons, HUD size, notifications and SP pause in Settings. Ctrl+F accepts IDs and `#tag`.
 - [OFFLINE-VERIFIED] Open the gift to collect one reward, choose an item or claim all non-choice rewards. The new example shows a large hub, floating labels, ordered tasks and two mutually exclusive routes.

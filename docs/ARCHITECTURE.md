@@ -9,7 +9,7 @@ RenderThread: FieldAtlas -> LiveProgressStore intents
                                 | pollIntent()
 MainThread:   client Lua -> sendClientCommand / SP direct call
                                 |
-Server Lua:   ServerNet -> ServerState, ServerTeams, Trackers -> ModData
+Server Lua:   ServerNet -> ServerState, ServerTeams, ServerEditor, Trackers -> ModData
                                 | sendServerCommand / SP local reply
 MainThread:   client Lua -> KnoxQuestBridge.receive(type, data)
                                 |
@@ -32,6 +32,14 @@ Each session owns two concurrent queues of scalar values. Disconnect replaces th
 
 Four thin advice classes target `Display.update(Z)V`, `Mouse.update()V`, `KeyboardState.isKeyDown(I)Z` and `UIManager.isModalVisible()Z`. The no-argument display overload stays untouched. The renderer saves and restores the current ImGui context and draw FBO, owns its GL3 backend and chains GLFW input callbacks. It skips vanilla debug ImGui. The HUD uses the foreground draw list without an interactive window. A queued press retains its coordinates through the next frame; chapter selection runs before graph drawing. Item textures are resolved on demand and retain atlas UVs. See [the design system](DESIGN_SYSTEM.md) and [ADR-005](DECISIONS.md).
 
+## Editor and publication [OFFLINE-VERIFIED]
+
+`AtlasEditor` uses `EditSession` to track the active draft, clipboard, history and the state submitted by each save. `EditorInspector` edits a detached copy. Java validates the full book before applying an edit. SP stages JSON and backups beside their destinations. The writer retains the replacement list until the Lua registry accepts the reload. An explicit rejection restores the files.
+
+`ServerEditor` resolves the author from the connection, checks privileges, reassembles chunks, validates the schema and builds a temporary catalog. Only a matching author, pack owner, draft token and base revision can publish. See [ADR-013](DECISIONS.md) for storage and privacy limits. The client waits for the full set of published packs at the announced revision. Queued actions carry the revision the player saw. The server checks it before applying the action.
+
+Each progress snapshot has a sequence number and numbered fragments. Only the complete newest snapshot updates the profile and permissions. If a publication or progress snapshot remains incomplete after the initial handshake, the bridge requests a new sync up to three times at 30-second intervals. If the catalog still cannot load, check the installed packs and reconnect. A Java read failure after Lua accepted an SP save leaves the new files intact.
+
 ## Live acceptance [UNVERIFIED]
 
-Check dedicated networking, save/restart, interrupted grants, SP pause restoration, chat availability, cursor recapture and Viewpoint/FrameGen order in game. Inventory and ModData saves have no common transaction. Editing and draft publication remain Phase 5 work.
+Check dedicated networking, save/restart, draft publication, interrupted grants, SP pause restoration, chat availability, cursor recapture and Viewpoint/FrameGen order in game. Inventory and ModData saves have no common transaction.

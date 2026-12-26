@@ -109,3 +109,17 @@ In a sequence, each unfinished required task blocks everything after it. Optiona
 Existing saves can contain more completed children than the current pack allows. Keep their completion and claim records. Allow a join only if its projected count is at most the greatest of the configured cap and the two pre-join counts of active children. This lets a legacy player join an empty team without losing progress or opening another branch.
 
 The main thread owns SP speed changes. Remember only a nonzero speed the book paused. While that pause is active, drain intents on `OnTickEvenPaused` for the same living player. Restore the original speed only if the speed is still zero. MP clients and servers skip speed access. [UNVERIFIED] Check other mods that manage pauses, local chat and cursor focus in a live world.
+
+## ADR-013: Edit mode, publication and the vanilla guide [OFFLINE-VERIFIED]
+
+Supersede ADR-003's bundled example and ADR-009's ban on client definitions for authenticated editor commands only. Keep the four patch targets and Lua authority. The installed guide is `vanilla_b42`. The old demo is a test fixture. It has distinct quest IDs, so existing completions do not unlock the new guide.
+
+Clone one pack into `EditSession`. The inspector edits a detached copy. Commit one reversible change per Apply, drag or import, retaining 100 states. Use `PackLoader` to check the edited document with the other packs. SP writes only under local mods. Export uses a separate cache folder. Never turn a network reply into a file write. Atomic replacement covers one file at a time; a process crash can leave a mixed revision.
+
+Admin or SP controls `KnoxQuest_State.questmasters` by authenticated username. Reserve `questmasters` and `packRevision` alongside `teams` and migrate older player records with those names. An editor can author rewards, view progress and test solo quests. Reset retains reservations. Recheck authorization on each command and validate the full registry before replacing live definitions.
+
+Keep unpublished data out of the known `KnoxQuest_State` table. B42's `GlobalModDataRequestPacket.parse` calls `GlobalModData.receiveRequest` at offset 5. The latter looks up the requested name at offset 7 and serializes the table at 128. Use a separate world table with an unadvertised UUID suffix for drafts by pack and author, publications and the bounded activity log. This reduces exposure through the known tag. It provides no protection against code running on the server or disclosure of the other tag. Rebuild the registry on world load. Only the author's saved token and the current base revision allow publication. A successful publish increments the global revision, broadcasts definitions and refreshes connected players. Transfer strings in numbered chunks to stay within the game's string limits.
+
+The client correlates save acknowledgements with a transfer UUID. A stale acknowledgement cannot mark later edits clean. Stage the published documents by revision and wait for the full count from the server before installing the new catalog. Commands retain the revision displayed when the player chose an action. Reject stale actions before consuming inventory or choosing a table entry. The SP writer tracks replaced and newly created files until the server confirms the reload. Roll back on explicit rejection.
+
+[UNVERIFIED] Confirm actual SP file visibility, MP delivery and persistence across a dedicated server restart. Test concurrent saves, interrupted uploads and simultaneous grants with two clients before release.

@@ -1,19 +1,22 @@
 # KnoxQuest
 
-> **Status:** Phase 2.6.2. The fullscreen quest book and four ZombieBuddy 2.3.4 patch targets passed offline checks. Live Viewpoint and GPU checks are pending. The preview changes no inventory or server state.
+KnoxQuest is an independent, open-source quest book for Project Zomboid 42.23.0. Press **F9** to open the book. Start with Day One or browse the other chapters. The vanilla guide has 97 quests across 12 chapters. Three optional hand-ins consume supplies. Their descriptions tell you what you give up.
 
-**KnoxQuest** — *An independent, open-source visual quest book for Project Zomboid Build 42 — inspired by graph-based progression mods like Minecraft's FTB Quests. Not affiliated with or endorsed by FTB Team.*
+The graph takes inspiration from mods such as FTB Quests. KnoxQuest has no affiliation with or endorsement from FTB Team.
 
-Built with a **Hybrid Java/ImGui Client + Pure Lua Authoritative Server** architecture for **Project Zomboid Build 42.23.0+**.
+[Read in Russian](README_RU.md)
 
-[Читать на русском (README.ru.md)](README.ru.md)
+## Edit a pack
 
-## Key Design Principles
+Open the pencil in singleplayer or sign in as an admin or Questmaster. Right-click a node to edit its properties. Right-click the canvas to add quests or import your inventory. Shift disables snapping. Alt-drag selects multiple nodes. Ctrl+Z and Ctrl+Y keep 100 changes.
 
-- **Content packs:** The vanilla example has 22 quests in five chapters. Add [JSON packs](docs/PACK_FORMAT.md) under `media/data/packs/` and press Ctrl+R to reload.
-- **Zero approval churn:** All quest graphs, layouts, reward tables, and themes live **outside** `media/java/client/KnoxQuest_Client.jar`. Updating quests never changes the client JAR SHA-256 in ZombieBuddy's `mod_approvals.json`.
-- **Multiplayer plan:** ZombieBuddy skips `media/java/client/` on dedicated servers. Future Lua handlers will validate player intents and own persistence and payouts.
-- **Viewpoint & Intel Arc friendly:** Client UI renders via an isolated Dear ImGui context (`ImGuiImplGl3`) using explicit context and FBO save/restore — never competing with vanilla debug ImGui or Project Viewpoint `0.1.7.2`.
+**Ctrl+S** updates the local pack in singleplayer. In multiplayer it saves a draft. Publish applies it to the world. Only give Questmaster access to authors you trust with reward definitions. Read [pack format and controls](docs/PACK_FORMAT.md) before editing a shared world.
+
+## Runtime
+
+The Java client uses ZombieBuddy 2.3.4 and an isolated ImGui context. The dedicated server runs Lua and owns progress, eligibility and grants. Packs, translations, settings and themes stay outside the JAR. Changing JSON leaves its SHA-256 unchanged.
+
+[OFFLINE-VERIFIED] Tests cover the loaders, editor model, Kahlua handlers and four patch targets. [UNVERIFIED] Test in a disposable world before updating a shared save. Live networking, mod compatibility and persistence still need in-game checks.
 
 ## Repository Layout
 

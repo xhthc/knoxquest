@@ -17,11 +17,17 @@ Use the accent for selected controls, links, emphasized spans and unclaimed rewa
 
 ## Layout and navigation [OFFLINE-VERIFIED]
 
-`FieldAtlas` draws in logical pixels through the isolated ImGui host. The canvas spans the viewport height. The right rail reserves 38 px for Collect rewards, Smart Pin and HUD visibility, Search, Teams, Filter and Guide. Emergency items, Settings, Edit and Close sit at the bottom. Edit is disabled and visible only in SP or to a confirmed MP admin. MP without a handshake displays a warning over the canvas. Teams shows invitations, members and personal titles after sync. Only the owner can invite or remove members. Disbanding requires confirmation.
+`FieldAtlas` draws in logical pixels through the isolated ImGui host. The canvas spans the viewport height. The right rail reserves 38 px for Collect rewards, Smart Pin and HUD visibility, Search, Teams, Filter and Guide. Emergency items, Settings, Edit and Close sit at the bottom. The pencil appears after the server confirms edit access, including in SP. MP without a handshake displays a warning over the canvas. Teams shows invitations, members and personal titles after sync. Only the owner can invite or remove members. Disbanding requires confirmation.
 
-The pinned rail reserves 254 px. Hover the 18 px tab to reveal an unpinned rail over the graph. Each 50 px row holds a 20 px icon, title, optional gift and right-aligned count. The current row uses a neutral fill and bold text. Adapt `titleColor` to the current surface, including hover and selection, for 4.5:1 contrast. The footer tracks required quests in the current pack. More than eight chapters enable the chapter filter. Scroll with the wheel or drag the scrollbar.
+The pinned rail reserves 254 px. Hover the 18 px tab to reveal an unpinned rail over the graph. Rows shrink from 50 to 33 px to fit more chapters. Each holds a 20 px icon, title, optional gift and right-aligned count. Use the label face for long titles, with the full name on hover. Adapt `titleColor` to the current surface, including hover and selection, for 4.5:1 contrast. The footer tracks required quests in the current pack. More than eight chapters enable the chapter filter. Scroll with the wheel or drag the scrollbar.
 
 Chapter selection clears the current quest. Search, description links, graph references and side lists open visible targets. Backspace, mouse buttons 4 and 5, and the chapter header arrows navigate history. Ctrl+F searches both languages, descriptions, item types, IDs and tags. Use `#combat` for an exact tag. Enter opens the first result. Esc dismisses the active sheet, text entry, HUD positioning or quest window before it closes the book. F9 toggles the book. Ctrl+R reloads data. Ctrl+Shift+D shows diagnostics and Copy ID. Only authorized players see completion and reset controls.
+
+## Edit mode [OFFLINE-VERIFIED]
+
+The editor uses the same book, camera transforms, node shapes, fonts and texture cache. The 276 px chapter rail keeps the group buttons and both item editors in view. Right-click a group or chapter to change properties or order. The top row holds history, validation, draft and publication controls. An asterisk marks unsaved work. The bottom line identifies the pack and revision and reports validation errors.
+
+Right-click a node or blank space for actions. Drag nodes by their centers, zones by their captions or lower-right handles, and unlocked labels by the text. Alt-drag empty space to select several nodes. Shift overrides the grid. The editor shows hidden nodes and lines so authors can repair inaccessible paths. Esc dismisses the active menu or inspector before leaving edit mode. Confirm before discarding a dirty draft.
 
 ## Quest window [OFFLINE-VERIFIED]
 
