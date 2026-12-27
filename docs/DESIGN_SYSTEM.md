@@ -33,7 +33,15 @@ Right-click a node or blank space for actions. Drag nodes by their centers, zone
 
 The centered window measures up to 804 px across. Prerequisites and follow-up quests sit flush against the sides and scroll independently. Empty lists occupy no hit area. The header shows the emblem, title, state, subtitle or chapter, repeat interval or countdown, Pin and Close. `VISIT` and `DRIVE` show Map only with coordinates. Descriptions scroll independently and support [inline formatting and links](PACK_FORMAT.md#phase-26-extensions-offline-verified).
 
-Tasks use 48 px square wells. Partial progress has a thin bar. Optional steps show the bonus on the same line. Item rewards use 52 px square slots with a plain count in the lower corner. XP appears beside the skill. Choose one entry per choice group. An accent outline, check and Selected label confirm the selection. Hover a table for entries and relative weights. Tooltips have 12 px horizontal padding and a 278 px wrap limit. Claims require a handshake and update on server replies.
+Tasks use 48 px square wells. Partial progress has a thin bar. Optional steps show the bonus on the same line. Item rewards use 52 px square slots with a plain count in the lower corner. XP appears beside the skill. Choose one entry per choice group. An accent outline, check and Selected label confirm the selection. Hover a table for entries and relative weights. Click it to browse the individual rewards. Claims require a handshake and update on server replies.
+
+## Item inspection [OFFLINE-VERIFIED]
+
+The item tooltip sits beside the row. Its 392 px panel uses 14 px gutters, a bold item name and a muted full type. Hairlines separate author notes, a recipe with up to five inputs or four distinct location names, and the controls. Long tips scroll within the viewport. Other tooltips retain the 278 px wrap limit.
+
+Click an item or press R for crafting and loot. On choice slots, right-click to inspect and left-click to select. U opens uses. Text entry owns R and U while focused. Esc closes the inspector before its parent. The header has a 32 px icon and a Back button for nested items. Ingredient rows use 24 px sprites. Expand alternatives with the count button. The crafting pager adds a search field above eight recipes. The uses list always supports search. The loot tab shows the author's hint above the raw keys and weights, with bars relative to the highest weight for that item.
+
+In quest properties, the paired EN/RU title fields sit above the multiline hint fields. Both use the editor's existing focus, caret and Apply behavior.
 
 ## Settings [OFFLINE-VERIFIED]
 

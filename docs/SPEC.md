@@ -15,7 +15,7 @@ The Project Zomboid 42.23.0 client reads external JSON at sync, first open and C
 
 ## Task types (20) [OFFLINE-VERIFIED]
 
-Each task has a local `id`, uppercase `type`, optional `labelKey`, `icon`, `consume`, `optional`, `bonusRewards` and a positive target (`count`, `level` or `amount`; default 1). `CHECKMARK` has target 1. [Pack format](PACK_FORMAT.md) lists the tracker parameters.
+Each task has a local `id`, uppercase `type`, optional `labelKey`, `hintKey`, `icon`, `consume`, `optional`, `bonusRewards` and a positive target (`count`, `level` or `amount`; default 1). `CHECKMARK` has target 1. [Pack format](PACK_FORMAT.md) lists the tracker parameters.
 
 | Types | Objective |
 | --- | --- |
@@ -31,8 +31,18 @@ Each task has a local `id`, uppercase `type`, optional `labelKey`, `icon`, `cons
 
 - `ITEM` uses `item` and `count`; `XP` uses `perk` and `amount`.
 - `CHOICE`, `RANDOM`, `ALL_TABLE` and `LOOT_CRATE` use `tableId` to reference weighted leaf entries. Select one entry for each `CHOICE`. Collect All skips individual choices and includes earned non-choice bonuses.
-- `TITLE`, `RECIPE`, `TRAIT`, `MAP_REVEAL` and `STAGE` require `labelKey`. `MAP_REVEAL` marks a rectangle known. Map navigation centers on task coordinates. Overhead titles stay off.
+- All rewards and table entries accept optional `labelKey` and `hintKey`. `TITLE`, `RECIPE`, `TRAIT` and `STAGE` still require their respective IDs. `MAP_REVEAL` marks a rectangle known. Map navigation centers on task coordinates. Overhead titles stay off.
 - Each reward has a quest-local `id`; `teamReward` defaults to `false`.
+
+## Item inspector [OFFLINE-VERIFIED]
+
+Show the game name for an unlabeled item, targeted recipe, build, fluid or skill. Include the number of alternate item types, litres or level as applicable. Preserve explicit instructions. Untargeted craft and build objectives keep their action text.
+
+The first item hover requests a session index of loaded `CraftRecipe` and legacy `Recipe` definitions. The Lua UI thread reads the script collections and publishes plain Java data. Index tag alternatives up to 256 matches per input. Skip malformed recipes individually and expose totals in diagnostics. A missing recipe selects **Where to find**. Inspecting an item never submits a task or claims a reward.
+
+The client requests loot for a particular item, with at most 64 queued requests and a 100 ms interval between dispatches. Build the distribution index once in batches. Sum positive weights per location and full type, including junk. Show the top ten, ordered by weight then key. A cached empty result is valid until the session changes. No server command, player scan or new patch is involved. See [the B42 audit](API_CONTRACT_ZB_B4223.md#11-phase-55-item-inspection-offline-verified).
+
+[UNVERIFIED] A server can customize loot beyond what the client sees. Inspecting script definitions cannot predict map placement, random rolls or scripted events.
 
 ## Trackers and multiplayer [OFFLINE-VERIFIED]
 

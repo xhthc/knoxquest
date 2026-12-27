@@ -38,13 +38,13 @@ SP Ctrl+S writes the validated pack under the local `mods` directory. Each JSON 
 
 MP Ctrl+S stores a server draft. Use **More → Load draft** to resume. Validate, save and wait for confirmation before publishing. Another publication changes the base revision. Export unsaved changes before reopening a stale draft. Activity log includes inspection and role controls. Only SP and server admins manage Questmasters. Treat this as a trusted author role: it can define rewards. A world publication lives in server ModData. Export a copy to distribute the definitions as files.
 
-The MP draft limit is 524,288 UTF-16 code units, including indentation and translations. Each numbered chunk holds up to 6,000 units. The server keeps the last 32 activity entries. Back up the entire world. If the editor store is missing or its revision differs from `KnoxQuest_State.packRevision`, restore both tables from the same backup before resuming play.
+The MP draft limit is 1,048,576 UTF-16 code units including translations. MP uses compact JSON with sorted keys. Each numbered chunk holds up to 6,000 units. The server keeps the last 32 activity entries. Back up the entire world. If the editor store is missing or its revision differs from `KnoxQuest_State.packRevision`, restore both tables from the same backup before resuming play.
 
 ## Vanilla evidence [OFFLINE-VERIFIED]
 
 Run `python scripts/verify_vanilla.py PZ_INSTALL_DIR` with the path to the local game installation. It checks direct rewards, vanilla item names in both locales, and resource references with relative source paths and line numbers. Run `python scripts/test_validate.py` to check the language dictionaries and fixture separation without the game.
 
-Checked against the local 42.23.0 installation: 131 item and icon IDs under `media/scripts/generated/items/`, 13 crafting recipes under `recipes/`, 15 entities under `entities/`, `Water` and `Petrol` in `fluids.txt` and `base:outdoorsman` in `characters/character_traits.txt`. The 17 perk identifiers occur in `media/lua/shared/RadioCom/ISRadioInteractions.lua:109–145`. The animal definitions are in `Definitions/animal/CowDefinitions.lua:177` and `SheepDefinitions.lua:206`. The 536 keys in each language cover every pack reference.
+Checked against the local 42.23.0 installation: 131 item and icon IDs under `media/scripts/generated/items/`, 13 crafting recipes under `recipes/`, 15 entities under `entities/`, `Water` and `Petrol` in `fluids.txt` and `base:outdoorsman` in `characters/character_traits.txt`. The 17 perk identifiers occur in `media/lua/shared/RadioCom/ISRadioInteractions.lua:109–145`. The animal definitions are in `Definitions/animal/CowDefinitions.lua:177` and `SheepDefinitions.lua:206`. The 538 keys in each language cover every pack reference.
 
 Visit and reward centers match the town labels in `media/maps/Muldraugh, KY/worldmap-annotations.lua`. These are map coordinates. They make no promise about spawned loot, enemies or safe paths.
 
@@ -88,8 +88,22 @@ See [manifest](../schemas/pack.schema.json), [groups](../schemas/chapter_group.s
 - `chapter_groups.json` contains `groups`. A chapter references one `groupId`. Each quest inherits its enclosing `chapterId`, `defaultSize` and `defaultShape`. Supply both `x` and `y` or omit both for automatic placement. One world unit is 108 logical pixels at 100%. `zones` use the top-left origin and positive `w`, `h` in the same units. `quest_links` entries use `questId`, `x`, `y` and must reference another chapter.
 - `dependencies` names prerequisites anywhere in the pack. `all` is the default, `one` accepts any completed prerequisite. A positive `minRequiredDependencies` overrides the mode. Both completed and claimed quests unlock children. Optional quests do not count toward chapter completion. A hidden dependency line changes presentation only.
 - Tasks have local IDs. Use `labelKey` for a specific instruction, `icon` or `item` for the slot, and a positive integer `count`, `level` or `amount` for the target. `CHECKMARK` confirms a step once. Optional tasks never block required steps.
-- Rewards have local IDs and default to `teamReward: false`. `ITEM` needs `item`, `XP` needs `perk` and `amount`. `CHOICE`, `RANDOM`, `ALL_TABLE` and `LOOT_CRATE` reference a `tableId` with nonempty weighted leaf entries. Other reward kinds require `labelKey`. Claim All and `autoClaim` skip choices. Choose one entry per CHOICE before a single claim.
+- Rewards have local IDs and default to `teamReward: false`. `ITEM` needs `item`, `XP` needs `perk` and `amount`. `CHOICE`, `RANDOM`, `ALL_TABLE` and `LOOT_CRATE` reference a `tableId` with nonempty weighted leaf entries. Claim All and `autoClaim` skip choices. Choose one entry per CHOICE before a single claim.
 - Without a server handshake, the book allows browsing and pinning only. Ctrl+Shift+D exposes completion and reset in SP and to the authenticated MP admin role. Reset requires solo play outside a team. It clears task progress and completion flags. Earned stages, titles, issued crates, emergency timers and reserved rewards persist. Use a disposable save for testing. Run `python scripts/validate_all.py` for the repository or add `--pack-dir PATH` for a standalone pack.
+
+### Custom titles and hints [OFFLINE-VERIFIED]
+
+Every task, reward, optional bonus and reward table entry accepts two optional translation keys. `labelKey` overrides the display title. `hintKey` adds a player note to the tooltip and the item's **Where to find** tab. Both fields reference dictionary entries, never files. Put line breaks, `**bold**` and `{#F6C868}emphasis{}` in the translated value. The preset controls the accent color.
+
+```json
+{"id":"opener","type":"ITEM","item":"Base.TinOpener","hintKey":"q_can_opener_hint"}
+```
+
+For example, `lang/EN.json` can contain `{"q_can_opener_hint":"Check the **kitchen drawers**.\nTry the next house too."}`. Use the same key in `lang/RU.json`. The guide also includes hints for tweezers and a jack. Missing, empty or generic task titles use the game name where available. `item` is the primary full type. List alternatives in `items`; repeating the primary ID does not increase the displayed count. A missing item script falls back to its ID.
+
+Choose the pencil, Alt-click a quest and open **Tasks** or **Rewards**. Edit EN and RU side by side. Clear both languages to remove an override. Apply records one undo step. Ctrl+S uses the same pack dictionaries and sorted JSON as the rest of the editor. In MP, save a draft and publish after confirmation. A changed hint has no effect on task targets, claim IDs or payouts.
+
+The editor accepts `orGroup` and `location` as legacy text metadata on tasks. They do not change completion rules. Use `items` for alternative item types and coordinates for travel objectives.
 
 ## Phase 2.6 extensions [OFFLINE-VERIFIED]
 

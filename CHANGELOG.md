@@ -2,7 +2,14 @@
 
 All notable changes to **KnoxQuest** are documented in this file.
 
-## [Unreleased] - Phase 5.3 / 2026-12-27
+## [Unreleased] - Phase 5.5 / 2026-12-27
+
+- [OFFLINE-VERIFIED] Task rows show item names and alternatives, targeted recipes, skills and fluid amounts. Authors can edit titles and multiline hints for tasks, bonuses, rewards and table entries in both languages.
+- [OFFLINE-VERIFIED] Hover an item to preview ingredients or loot locations. Click or press R to inspect it. Press U for uses. Right-click a choice to inspect it without selecting it. The guide includes hints for a can opener, tweezers and a jack.
+- [OFFLINE-VERIFIED] MP drafts use compact JSON and accept up to 1,048,576 UTF-16 units. Files on disk keep their indentation. A scroll or teammate update that moves a reward no longer turns an inspection click into a claim.
+- [UNVERIFIED] Coordinated rollout and live co-op testing are pending.
+
+## Phase 5.3 / 2026-12-27
 
 - [OFFLINE-VERIFIED] Team leaders can invite online players by clicking a name. Manual entry and safehouse invitations remain available. Players see new invitations, shared completions and optional tasks while the book is closed.
 - [OFFLINE-VERIFIED] Choose F9, K, J, F8 or Home in Settings. F9 remains the default. The guide and Close tooltip show the current key. Chat and text fields keep keyboard input.

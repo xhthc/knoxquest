@@ -1,13 +1,24 @@
 # KnoxQuest Project Status
 
-**Current Phase:** Phase 5.3 co-op and book controls installed on PC #1 [OFFLINE-VERIFIED].
-**Next Milestone:** SP acceptance, then a live Linux dedicated server test with two clients [UNVERIFIED].
+**Current Phase:** Phase 5.5 item inspection and author hints built locally [OFFLINE-VERIFIED].
+**Next Milestone:** Coordinated rollout, SP acceptance and dedicated server testing with two clients [UNVERIFIED].
 
 > **Evidence Tags:** `[LIVE-VERIFIED]` (in-game PZ 42.23.0 + logs), `[TESTER-CLAIM]` (tester report awaiting log repro), `[OFFLINE-VERIFIED]` (`javap`/unit tests/offline `PatchEngine.applyPatches`), `[UNVERIFIED]` (untested runtime behavior).
 
 ---
 
 ## Active Baton
+
+- [OFFLINE-VERIFIED] Phase 5.5 starts at `67675e4` on `main`. No deployment, approval change or push. Keep the existing co-op installation together until a coordinated update. The new draft size requires matching client and server Lua. See [ADR-015](DECISIONS.md#adr-015-large-bilingual-drafts-and-client-item-inspection-offline-verified).
+- [OFFLINE-VERIFIED] The private staging pack omitted `labelKey` on all 948 tasks. The 425 ITEM rows include 136 lists repeating the primary ID. Both loaders read 721 quests with the guide. After an in-memory hint edit, Kahlua accepted a 628,263-unit compact draft in 105 chunks. The server handlers denied a viewer, accepted the author's publication and sent it to both simulated clients. The private source stayed unchanged. No separate `starter_pack` directory was available. The public example and guide remain the test fixtures.
+- [OFFLINE-VERIFIED] See [B42 item and distribution APIs](API_CONTRACT_ZB_B4223.md#11-phase-55-item-inspection-offline-verified). Kahlua loaded the three vanilla distribution files and their bag and clutter definitions. A separate Java probe used real B42 script objects with test inputs and a mapper. It checked legacy results, kept tools, request deduplication, throttling and empty caches.
+- [OFFLINE-VERIFIED] `build/phase55/` contains 1920×1080 Intel Arc B580 framebuffer captures from the packaged JAR. The fixture uses local Design Lab fonts, vanilla item textures and names, a sample recipe index, vanilla loot weights, simulated clicks and server replies. Coverage includes hover, three tabs, R/U, uses search and detail, Back, Esc, CHOICE, Collect, emergency items, tables, bilingual fields, Apply, undo and redo. Minimum preset contrast was 5.19:1 for text and 3.25:1 for borders on the tested surfaces.
+- [OFFLINE-VERIFIED] 72 Java groups, Kahlua with two simulated clients and a 1,048,576-unit publication, 11 Python tests, vanilla references, four ASM targets, real Exposer methods and both native context orders passed. The 12 Lua modules and test script are ASCII. Both translations have 451 UI and 538 guide keys. JDK 25 reports the existing `ExtendedOpenOption` and Byte Buddy `Unsafe` warnings and the deprecated legacy `Recipe.getNearItem` API.
+- [OFFLINE-VERIFIED] The native regression test reproduced stale slot presses sending `claim_reward` after both a scroll and a teammate's completion. The corrected build discarded both presses and accepted a fresh click in each case. Core tests also cover invalid numeric targets, bilingual fallback, a title matching its translation key, invalid recipe names and amounts, and bounded fluid previews.
+- [OFFLINE-VERIFIED] Independent read-only review approved the 47-file patch after fixes. A follow-up test reproduced the remaining low-priority issue: English showed a pack prefix for a required title with only a Russian translation. The fallback now returns the original key. The main session ran the builds and tests.
+- [UNVERIFIED] Test startup, first lookup, real-world recipe and loot coverage with the full mod list, changes made only on the server, live packet delivery, save/reconnect and Viewpoint on both GPUs. Script weights cannot predict a particular container's contents.
+
+## Phase 5.3 history
 
 - [OFFLINE-VERIFIED] Phase 5.3 starts at `f1ae36a`. The dedicated Kahlua simulation covers same-tick sync requests, direct and safehouse invitations, online names, reconnect, death and respawn. All 20 task types delivered progress and completion packets to a teammate. Additional checks include two recipients and a non-member, a claim during another player's grant, separate personal rewards, bonus tasks, shared stages and reset notifications.
 - [OFFLINE-VERIFIED] See [B42 input and server APIs](API_CONTRACT_ZB_B4223.md#10-phase-53-dedicated-co-op-and-input-offline-verified) and [pack visibility](PACK_FORMAT.md#replaced-packs-offline-verified). Both loaders read 624 of 624 quests in a local companion alongside the 97-quest guide. The client shows 34 chapters by default and 46 with replaced packs visible. The private export and its checks stay in ignored staging. Release path checks passed for the engine and one companion on Windows.
@@ -170,3 +181,4 @@
 | 2026-12-27 | Phase 5.1 bridge and quest book | `KnoxQuest_Client.jar` | `0b1bf25d9e7235a8a7ff7645fb52732cabb9d72511e00c28a42d6cef72820d2e` | 224,536 bytes; 68 classes, 61 core groups, Kahlua, real Exposer, 4 ASM targets, zero JSON [OFFLINE-VERIFIED] |
 | 2026-12-27 | Phase 5.2 loot delivery and context isolation | `KnoxQuest_Client.jar` | `15c46464b77cde783ee7aae7deaa81404bc2ea8dd393d8c3d740b6a37f3123ae` | 226,302 bytes; 62 core groups, Kahlua, real Exposer, 4 ASM targets, two native init orders, zero JSON [OFFLINE-VERIFIED] |
 | 2026-12-27 | Phase 5.3 dedicated co-op and pack visibility | `KnoxQuest_Client.jar` | `f7b752bd513142306b291c3c2e501c78aa713bb60714da1266a8a5675745ff5b` | 231,356 bytes; 65 core groups, Kahlua, real Exposer, 4 ASM targets, two native init orders, zero JSON [OFFLINE-VERIFIED] |
+| 2026-12-27 | Phase 5.5 item inspection and hints | `KnoxQuest_Client.jar` | `a723439d1de71ca78dcc0643405458ccfde42aae92553d7f5c610db3293f647c` | 269,043 bytes; 81 classes, 72 core groups, Kahlua, real Exposer, 4 ASM targets, two native init orders, zero JSON; local only [OFFLINE-VERIFIED] |

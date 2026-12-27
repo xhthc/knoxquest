@@ -133,3 +133,11 @@ The client correlates save acknowledgements with a transfer UUID. A stale acknow
 Keep the complete catalog on both sides. A client can hide `replacesPacks` targets from its book and exclude them from `claim_all`. The server still chooses eligible rewards from its own definitions, validates each claim and reserves the keys before delivery. A display preference cannot disable another player's trackers or change the world's publication.
 
 Send the online picker on sync and refresh it when Teams opens. Only new invitations carry a sender notification. Pending invitations remain in snapshots across reconnects. Team expiry sends a reset for each expired quest, then one snapshot per online member for the whole batch. The snapshot restores surviving reservations and separates the new cycle's updates from late resets. Server reservations follow ADR-010.
+
+## ADR-015: Large bilingual drafts and client item inspection [OFFLINE-VERIFIED]
+
+An edited 624-quest companion needs 1,074,133 UTF-16 units with indentation and 628,263 in compact JSON. Keep ADR-013's sorted, indented files on disk. Send sorted compact JSON in MP, preserving both dictionaries and array order. Limit each document to 1,048,576 units on both sides. Retain the 6,000-unit chunk cap, transfer timeout, authenticated editor gate and revision checks. Accept `location` and `orGroup` as text metadata without changing gameplay.
+
+The client owns item information. Read recipe scripts and Lua distribution tables on the default Lua thread after an item request. The renderer reads the resulting session data and retains the existing sprite cache. Reset on menu entry, game start and disconnect. The inspector does not send game commands or evaluate crafting scripts.
+
+[UNVERIFIED] Larger publications can increase server memory and transfer time. Test a coordinated client and server update before publishing large packs in a live world.
