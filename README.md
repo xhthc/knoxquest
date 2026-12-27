@@ -12,19 +12,19 @@ The project was inspired by **Minecraft's FTB Quests**. It is an independent, cl
 
 ## Screenshots
 
-All captures show built-in `vanilla_b42` and `starter_pack` content only (`1920 x 1080` PNG, no private packs or server data). Five captures use the Russian UI and one uses English; additional English captures will follow `v1.0.1`.
+These 1920 × 1080 screenshots show the English interface in `v1.0.1`. The offline renderer uses the public `vanilla_b42` guide and `starter_pack` template, simulated progress and a sample of vanilla recipes.
 
-| Quest Graph & Reward Toast | Quest Modal & Rewards |
+| Quest graph | Quest details and rewards |
 | :---: | :---: |
-| ![Quest graph overview with completed node and reward toast](assets/screenshots/graph_overview.png) | ![Quest modal showing tasks, rewards, and prerequisite wing](assets/screenshots/quest_modal.png) |
+| ![Kitchen supplies and the two steps that unlock the tool shed](assets/screenshots/en/graph_overview.png) | ![Choose a tool after collecting three items](assets/screenshots/en/quest_modal.png) |
 
 | Item Inspector: How to Craft | Item Inspector: Where to Find |
 | :---: | :---: |
-| ![Item Inspector How to Craft tab](assets/screenshots/item_inspector_craft.png) | ![Item Inspector Where to Find tab](assets/screenshots/item_inspector_loot.png) |
+| ![Preserving four tomatoes with half a litre of water](assets/screenshots/en/item_inspector_craft.png) | ![Generator floor locations and relative container weights](assets/screenshots/en/item_inspector_loot.png) |
 
 | Visual Edit Mode (Main Menu) | Portable Import / Export |
 | :---: | :---: |
-| ![In-game Main Menu Edit Mode with zones and toolbar](assets/screenshots/edit_mode.png) | ![Import and Export modal for ZIP archives and KXQ1 codes](assets/screenshots/import_export.png) |
+| ![Day One in the main menu editor](assets/screenshots/en/edit_mode.png) | ![Import and export ZIP archives and KXQ1 codes](assets/screenshots/en/import_export.png) |
 
 ## Features
 
@@ -96,17 +96,15 @@ The packaging script verifies all eight TTFs and five OFL texts against `scripts
 
 ## Status & Known Issues
 
-This `main` branch holds the `v1.0.0` engine and survival guide. Core loaders, editor history, Kahlua server handlers, four ZombieBuddy patch targets, and isolated ImGui contexts pass offline checks (`[OFFLINE-VERIFIED]`), and `v1.0.0` is running in live SP/MP test sessions on Build `42.23.0` (Intel Arc B580). Full two-client dedicated server acceptance and GTX 1060 timings are still pending (`[UNVERIFIED]`).
+`v1.0.1` is a local release candidate. Update the server and clients together: the transfer and progress messages have changed. See the [changelog](CHANGELOG.md). No tag or public release has been published for this build.
 
-**No public GitHub Release or `v1.0.0` tag is published yet.** A `v1.0.1` bugfix pass is underway before tagging the first public release. Known items queued for `v1.0.1`:
+[OFFLINE-VERIFIED] Tests cover B42 script objects, the Kahlua server with two simulated clients, four ZombieBuddy patch targets and both ImGui initialization orders. [UNVERIFIED] Live SP, a dedicated server with two players, save/reconnect, the full mod list and GTX 1060 performance still need testing.
 
-- Rejecting non-empty custom inventory containers configured as `LOOT_CRATE` rewards before removal so stored player items cannot be lost.
-- Tracker edge cases for `BARRICADE` via `ISBuildIsoEntity`, incremental `WATER` actions, animated `PET` completion, hanging `BUTCHER` hooks, split-bottle float thresholds (`0.9 + 0.1` L), and `LOOT`/`COMPOST` batch limits.
-- Build 42 `OutputMapper` result/ingredient pairing in the Item Inspector.
-- Excluding wildcard `item 1 [*]` recipes gated by `OnTest` scripts from unrelated item *Uses* lists.
-- Displaying attached recipe fluid requirements and per-alternative ingredient quantities.
-- Localizing procedural container names, showing *Where to Find* even when a packing/unpacking recipe exists, and reporting generator floor spawn rooms.
-- Minor UI and sync fixes (chat-only notification fallback in SP, held `Escape` release guard, delta sequencing, and admin reopening of unpublished MP drafts).
+Still open for v1.1:
+
+- Craft tasks can miss secondary products. Use explicit `COMPOST` tasks. Driver arrival checks can ignore time and vehicle filters.
+- Large clipboard codes can exceed the native buffer. Use ZIP for large transfers. Check the destination chapter, placement and task order after pasting. The main menu item picker can be empty.
+- Long prerequisite names can be cut short at high UI scale. Game item names may stay in the previous language until reconnect. Pins and camera positions can carry over between worlds with matching IDs. A reward preview can omit a bottle's contents.
 
 ## Repository Layout
 

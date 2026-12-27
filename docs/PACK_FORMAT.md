@@ -40,6 +40,8 @@ In the menu and SP, both formats install as user packs. In SP, wait for the loca
 
 In MP, creating or importing a pack as an admin saves a private copy under `<cache>/KnoxQuest/drafts/`. Reconnecting leaves the original gameplay files in place. Press **Ctrl+S** to save the draft on the server, then publish it to update the world. A Questmaster can edit existing packs. A local `replacesPacks` rule cannot hide the server guide before the server admits that pack.
 
+To reopen your own unpublished server draft as an admin, open **Settings > Pack manager**, enter the pack ID and click **Load draft**. The editor validates the reply and keeps it separate from the active book. The local creation copy may predate your last server save. If the catalog fails to load, export your work before leaving the world. Restore missing pack folders and index entries, then press **Ctrl+R**. A rejected menu save restores the previous files and leaves your changes in the editor.
+
 ## Edit and publish [OFFLINE-VERIFIED]
 
 Open the relevant chapter, then the pencil. The active pack includes entries hidden by progression and `requiresMods`. Use lowercase ASCII letters, digits and underscores for IDs, 1–64 characters. Keep IDs stable across revisions: they identify saved progress and claims. Do not reuse a retired ID for unrelated content.
@@ -125,7 +127,7 @@ For example, `lang/EN.json` can contain `{"q_can_opener_hint":"Check the **kitch
 
 Choose the pencil, Alt-click a quest and open **Tasks** or **Rewards**. Choose the editing language. Each property has one input. When editing another language, check the English reference below the field. Clear every translation to remove an optional override. Apply records one undo step. Ctrl+S uses the same pack dictionaries and sorted JSON as the rest of the editor. In MP, save a draft and publish after confirmation. A changed hint has no effect on task targets, claim IDs or payouts.
 
-The editor accepts `orGroup` and `location` as legacy text metadata on tasks. They do not change completion rules. Use `items` for alternative item types and coordinates for travel objectives.
+The editor accepts `orGroup` and `location` as legacy text metadata on tasks. They do not change completion rules. To require one of several tasks, set `optional: true` on every task. With a mix of required and optional tasks, all required tasks must be complete. Use `items` for alternative item types and coordinates for travel objectives.
 
 ## Phase 2.6 extensions [OFFLINE-VERIFIED]
 
@@ -162,17 +164,17 @@ In Properties choose **+ Add language**, enter a new code and press Enter. Compl
 
 | Type | Parameters and completion rule |
 | --- | --- |
-| `CHECKMARK`, `ITEM`, `FLUID` | Check once, match `item` by full type, or match a pure `fluid` type such as `Water` in litres. Optional `item` restricts fluid containers. Opening the book or quest checks counts. `consume:true` requires explicit Submit. The server checks the whole amount before removal. Nonempty bags cannot be consumed. |
+| `CHECKMARK`, `ITEM`, `FLUID` | Check once, match `item` by full type, or match a pure `fluid` type such as `Water` in litres. Optional `item` restricts fluid containers. Opening the book or quest checks counts. `consume:true` requires explicit Submit. Hand-ins skip equipped items and nonempty bags. Split fluid amounts use a tolerance of 0.00001 L. |
 | `SKILL`, `KILL`, `SURVIVE`, `STAGE` | `perk` and `level`; player-attributed zombie deaths; `count` elapsed hours (`unit:"days"` for days); `stage` flag. |
 | `CRAFT`, `BUILD`, `REPAIR` | Optional `target`: recipe name, entity script name or `BARRICADE`, `GENERATOR`. Examples: `SawLogs`, `Wood_Crate_Lvl1`. Repair requires a condition increase. |
 | `ANIMAL` | `action`: `KILL`, `BUTCHER`, `PET`, `MILK`, `SHEAR`, `FEED`. Optional `animalType`. |
-| `EAT`, `READ`, `HEAL`, `FISH`, `LOOT` | Optional full `item`. Healing accepts `action` `BANDAGE`, `DISINFECT` or `STITCH`. Fishing counts fish picked up with a rod. Loot checks a nearby source and subsequent ownership, once per item ID. |
+| `EAT`, `READ`, `HEAL`, `FISH`, `LOOT` | Optional full `item`. A generic meal excludes smoking. Healing accepts `action` `BANDAGE`, `DISINFECT` or `STITCH`. Fishing counts fish picked up with a rod. Loot checks a nearby source and subsequent ownership, once per item ID. Moving items between carried bags or retrieving a recorded personal deposit gives no credit. |
 | `FARM`, `HARVEST` | Optional crop `target`. Farming accepts `action` `SEED` or `WATER`. |
 | `DRIVE`, `VISIT` | Driver distance in world squares (`count`); visit a radius around `x`,`y` with optional `z`. A coordinate pair enables the map button for either type. |
 
 `ITEM` grants `count` instances. `RANDOM` rolls `rolls` times with replacement and grants the results on claim. `CHOICE` grants the selected entry and uses a one-based wire index. `ALL_TABLE` grants each entry once. Vanilla inventory overflow drops at the player. Item deliveries are summarized for the recipient by localized item name and count; the player's notification setting chooses toast, chat or off. `XP` uses base `amount` with multipliers disabled and game caps intact.
 
-Use `LOOT_CRATE` to issue a physical item that rolls when opened. It defaults to `KnoxQuest.LootCrate` (localized through `Translate/{EN,RU}/ItemName.json`); optional `item` selects a different physical type. **Open Reward Crate** appears at the top of the right-click menu for the inventory, a carried bag, or a reachable floor item or world container. The server checks the sender's saved crate ID, item type, table, pack and mod. World sources must be on the same level, no more than one tile away, reachable and permitted by safehouse and container locks. The server reserves the opening before removing the crate and granting its contents.
+Use `LOOT_CRATE` to issue a physical item that rolls when opened. It defaults to `KnoxQuest.LootCrate` (localized through `Translate/{EN,RU}/ItemName.json`); optional `item` selects a different physical type. Avoid generators: placement changes their identity, so preflight rejects them as crates. Empty and unequip a custom bag first. A refused opening preserves its contents and redemption record. **Open Reward Crate** appears at the top of the right-click menu for the inventory, a carried bag, or a reachable floor item or world container. The server checks the sender's saved crate ID, item type, table, pack and mod. World sources must be on the same level, no more than one tile away, reachable and permitted by safehouse and container locks. The server reserves the opening before removing the crate and granting its contents.
 
 For a filled container use `{"id":"drink","type":"ITEM","item":"Base.WaterBottle","fluid":"Water","fluidAmount":0.5}`. The server replaces the new item's randomized contents before delivery. `fluidAmount` is litres per item and defaults to full capacity. An unknown fluid, incompatible container or overfill fails preflight.
 

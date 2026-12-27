@@ -39,7 +39,7 @@ SKIP_DIRS = {
 }
 
 FORBIDDEN_EXTENSIONS = {".jar", ".ttf", ".otf", ".class", ".dll", ".zip", ".exe", ".so", ".dylib"}
-SCREENSHOT_PREFIX = "assets/screenshots/"
+SCREENSHOT_DIRS = {"assets/screenshots/en", "assets/screenshots/ru"}
 IMAGE_EXTENSIONS = {".png", ".webp", ".jpg", ".jpeg"}
 ALLOWED_SCREENSHOT_EXTENSIONS = {".png", ".webp"}
 MAX_SCREENSHOT_BYTES = 600 * 1024
@@ -499,10 +499,10 @@ def check_secrets_and_binaries(errors: list[str]) -> None:
         if suffix in FORBIDDEN_EXTENSIONS:
             errors.append(f"[BINARY] Forbidden binary asset in repo: {r}")
             continue
-        if suffix in IMAGE_EXTENSIONS:
-            if not r.startswith(SCREENSHOT_PREFIX) or "/" in r[len(SCREENSHOT_PREFIX):]:
-                errors.append(f"[BINARY] Image outside {SCREENSHOT_PREFIX}: {r}")
-            elif suffix not in ALLOWED_SCREENSHOT_EXTENSIONS:
+        if suffix in IMAGE_EXTENSIONS or r.startswith("assets/screenshots/"):
+            if r.rpartition("/")[0] not in SCREENSHOT_DIRS:
+                errors.append(f"[BINARY] Expected image directly under assets/screenshots/en/ or assets/screenshots/ru/: {r}")
+            elif p.suffix not in ALLOWED_SCREENSHOT_EXTENSIONS:
                 errors.append(f"[BINARY] Disallowed screenshot format (use .png or .webp): {r}")
             else:
                 size = p.stat().st_size

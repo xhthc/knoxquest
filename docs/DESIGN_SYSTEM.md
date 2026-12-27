@@ -19,6 +19,8 @@ Use the accent for selected controls, links, emphasized spans and unclaimed rewa
 
 ## Layout and navigation [OFFLINE-VERIFIED]
 
+The book consumes the Escape press that closes it until release. A wheel event or a changed offset cancels queued emergency item presses. In solo play the Chat setting shows toasts and preserves the multiplayer preference. Render U+2192 in pack translations as `>` so the text fits the standard font ranges.
+
 `FieldAtlas` draws in logical pixels through the isolated ImGui host. The canvas spans the viewport height. The right rail reserves 38 px for Collect rewards, Smart Pin and HUD visibility, Search, Teams, Filter and Guide. Emergency items, Settings, Edit and Close sit at the bottom. The main menu offers a local editor. In a world, the pencil appears after the server confirms edit access, including in SP. Until the handshake completes, SP and MP show distinct read-only warnings above the quest window's dim backdrop. Teams shows invitations, members and personal titles after sync. Only the owner can invite or remove members. Disbanding requires confirmation.
 
 The pinned rail reserves 254 px. Hover the 18 px tab to reveal an unpinned rail over the graph. Rows shrink from 50 to 33 px to fit more chapters. Each holds a 20 px icon, title, optional gift and right-aligned count. Use the label face for long titles, with the full name on hover. Use neutral titles and the preset accent for selection and rewards. Keep authored color fields in the file. Map colored canvas labels and matching tags to the same accent. The footer tracks required quests in the current pack. More than eight chapters enable the chapter filter. Scroll with the wheel or drag the scrollbar.
@@ -33,13 +35,15 @@ Right-click a node or blank space for actions. Drag nodes by their centers, zone
 
 ## Quest window [OFFLINE-VERIFIED]
 
+An all-optional task list shows **Complete 1 of N** in the heading and drops the optional note from each row. Unlabeled animal tasks use action verbs. Preserve specific instructions supplied by the author.
+
 The centered window measures up to 804 px across. Prerequisites and follow-up quests sit flush against the sides and scroll independently. Empty lists occupy no hit area. The header shows the emblem, title, state, subtitle or chapter, repeat interval or countdown, Pin and Close. `VISIT` and `DRIVE` show Map only with coordinates. Descriptions scroll independently and support [inline formatting and links](PACK_FORMAT.md#phase-26-extensions-offline-verified).
 
 Tasks use 48 px square wells. Partial progress has a thin bar. Optional steps show the bonus on the same line. Item rewards use 52 px square slots. Fit the trimmed sprite inside the central 44 px square. Keep its aspect ratio. Draw counts above one over the bottom right corner with a one-pixel dark outline. XP appears beside the skill. Choose one entry per choice group. An accent outline, check and Selected label confirm the selection. Hover a table for entries and relative weights. Click it to browse the individual rewards. Claims require a handshake and update on server replies.
 
 ## Item inspection [OFFLINE-VERIFIED]
 
-The item tooltip starts 14 px right and below the cursor. Flip each axis independently if the panel would cross the viewport margin. Its 392 px panel uses 14 px gutters and a bold item name. Shift, Edit Mode or Ctrl+Shift+D shows the full item type and raw loot keys. Hairlines separate author notes, a recipe with up to five inputs or four distinct location names, and the controls. Long tips scroll within the viewport. Other tooltips retain the 278 px wrap limit.
+The item tooltip starts 14 px right and below the cursor. Flip each axis independently if the panel would cross the viewport margin. Its 392 px panel uses 14 px gutters and a bold item name. Shift, Edit Mode or Ctrl+Shift+D shows the full item type and raw loot keys. Show up to two distinct locations above a recipe with up to five inputs, or four locations without a recipe. Show attached fluids under the vessel, use each alternative's own quantity and separate unweighted generator hints from the weight bars. Long tips scroll within the viewport. Other tooltips retain the 278 px wrap limit.
 
 Click an item or press R for crafting and loot. On choice slots, right-click to inspect and left-click to select. U opens uses. Text entry owns R and U while focused. Esc closes the inspector before its parent. The header has a 32 px icon and a Back button for nested items. Ingredient rows use 24 px sprites. Expand alternatives with the count button. The crafting pager adds a search field above eight recipes. The uses list always supports search. The loot tab shows the author's hint, distinct location names and exact weights. Scale bar length by `sqrt(weight / maximum)` without changing the displayed number.
 

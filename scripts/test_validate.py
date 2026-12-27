@@ -322,34 +322,33 @@ class ValidationTests(unittest.TestCase):
             self.assertTrue(errors)
 
     def test_screenshot_allowlist(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            ok = root / 'assets/screenshots/ok.png'
-            ok.parent.mkdir(parents=True)
-            ok.write_bytes(b'\x89PNG\r\n\x1a\n' + b'\x00' * 16)
-            cases = [
-                (['assets/screenshots/ok.png'], False),
-                (['assets/screenshots/nested/a.png'], True),
-                (['assets/screenshots/photo.jpg'], True),
-                (['docs/stray.png'], True),
-                (['assets/screenshots/big.png'], True),
-                (['mod/42/lib.dll'], True),
-                (['build_out.zip'], True),
-            ]
-            for paths, should_fail in cases:
-                files = []
-                for rel_path in paths:
-                    f = root / rel_path
-                    f.parent.mkdir(parents=True, exist_ok=True)
-                    size = (v.MAX_SCREENSHOT_BYTES + 1) if f.name == 'big.png' else 16
-                    f.write_bytes(b'\x00' * size)
-                    files.append(f)
-                errors = []
-                with patch.object(v, 'iter_repo_files', return_value=files), \
-                     patch.object(v, 'rel', side_effect=lambda p: p.relative_to(root).as_posix()), \
-                     patch.object(v, 'load_local_denylist', return_value=[]):
+        allowed = ['assets/screenshots/en/graph.png', 'assets/screenshots/ru/quest.webp']
+        rejected = ['assets/other.png', 'docs/stray.png', 'assets/screenshots/flat.png',
+                    'assets/screenshots/de/graph.png', 'assets/screenshots/ru/extra/quest.png',
+                    'assets/screenshots/en/photo.jpg', 'assets/screenshots/ru/clip.gif',
+                    'assets/screenshots/en/client.jar', 'fonts/body.ttf', 'mod/42/lib.dll', 'build_out.zip']
+        with tempfile.TemporaryDirectory() as tmp, patch.object(v, 'ROOT', Path(tmp)):
+            for name in allowed + rejected:
+                path = v.ROOT / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+                with self.subTest(name=name), patch.object(v, 'iter_repo_files', return_value=[path]):
+                    errors = []
                     v.check_secrets_and_binaries(errors)
-                self.assertEqual(bool(errors), should_fail, (paths, errors))
+                    self.assertEqual(not errors, name in allowed, errors)
+
+    def test_screenshot_limits(self):
+        for sizes, allowed in [([600 * 1024], True), ([600 * 1024 + 1], False),
+                               ([512 * 1024] * 6, True), ([512 * 1024] * 6 + [1], False)]:
+            with self.subTest(sizes=sizes), tempfile.TemporaryDirectory() as tmp, patch.object(v, 'ROOT', Path(tmp)):
+                for i, size in enumerate(sizes):
+                    lang = 'ru' if i % 2 else 'en'
+                    path = v.ROOT / f'assets/screenshots/{lang}/{i}.png'
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(bytes(size))
+                errors = []
+                v.check_secrets_and_binaries(errors)
+                self.assertEqual(not errors, allowed, errors)
 
     def test_pack_locale_and_reward_fields(self):
         with tempfile.TemporaryDirectory() as tmp:

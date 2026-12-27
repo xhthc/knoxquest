@@ -25,12 +25,12 @@ Clean-room open-source identity for **KnoxQuest** (`xhthc/knoxquest`), built aro
 
 - **Light backgrounds:** `logo.svg` (`#D8B663`) and `wordmark.svg` (`#D8B663` + `#ECEAE4`) are tuned for matte dark grounds (`#0E1012` / `#15171A`). On white or light paper surfaces, switch the entire mark and wordmark to single-color dark obsidian (`#111316`).
 - **Clear space & scale:** preserve at least `1/8` of mark width around `logo.svg` (matching the built-in `24 u` margin). Verified down to `16 × 16 px` in accent, reversed `#ECEAE4`, and monochrome `#111316`.
-- **Flat craft:** keep layouts free of capsule badges, status dots, colored edge stripes, drop shadows, emoji, and decorative gradients. Live in-game screenshots sit cleanly as-is inside `1 px` neutral frames.
+- **Flat craft:** keep layouts free of capsule badges, status dots, colored edge stripes, drop shadows, emoji, and decorative gradients. Use a `1 px` neutral frame around screenshots.
 - **Trademark safety:** KnoxQuest is an independent open-source project with no affiliation to FTB Team.
 
 ## Rendering Local Previews (Gitignored)
 
-All binary PNG and GIF outputs write strictly to gitignored `build/motion_lab/`:
+The preview script writes PNGs and GIFs to `build/motion_lab/`, which Git ignores:
 
 ```powershell
 python scripts/render_brand_assets.py --skip-gif
@@ -44,15 +44,17 @@ Outputs under `build/motion_lab/brand/`:
 - `workshop_poster_512.png` (`512 × 512` — header-first Steam Workshop cover)
 - `workshop_thumb_268.png` (`268 × 268` — Steam Workshop grid legibility check)
 
-## Curated Screenshots (`assets/screenshots/`)
+## Offline screenshots
 
-All committed captures are lossless `1920 × 1080` PNGs generated from built-in `vanilla_b42` and `starter_pack` content only (no private packs, personal paths, or server names).
+These twelve PNGs show the native KnoxQuest UI at 1920 × 1080. We captured each screen offline in English and Russian using only the public `vanilla_b42` and `starter_pack` quest packs.
 
-| File | Language | Source Pack | Shows |
-| --- | --- | --- | --- |
-| [`screenshots/graph_overview.png`](screenshots/graph_overview.png) | RU | `starter_pack` | Quest graph with completed/available nodes, colored chapter groups, and reward toast countdown |
-| [`screenshots/quest_modal.png`](screenshots/quest_modal.png) | RU | `vanilla_b42` | Quest modal with task row, four reward stacks, claim button, and prerequisite wing |
-| [`screenshots/item_inspector_craft.png`](screenshots/item_inspector_craft.png) | RU | `vanilla_b42` | Built-in Item Inspector *How to Craft* tab (`Plank`) |
-| [`screenshots/item_inspector_loot.png`](screenshots/item_inspector_loot.png) | RU | `vanilla_b42` | Built-in Item Inspector *Where to Find* tab (`Can Opener` loot weights and quest hint) |
-| [`screenshots/edit_mode.png`](screenshots/edit_mode.png) | RU | `vanilla_b42` | Main Menu Edit Mode with zones, toolbar, `+ New Pack`, and full Day One graph |
-| [`screenshots/import_export.png`](screenshots/import_export.png) | EN | `vanilla_b42` | Import / Export dialog (`.zip` pack/mod archives and `KXQ1:` clipboard codes) |
+| Screen | English | Russian |
+| --- | --- | --- |
+| Quest graph | [EN](screenshots/en/graph_overview.png) | [RU](screenshots/ru/graph_overview.png) |
+| Quest details | [EN](screenshots/en/quest_modal.png) | [RU](screenshots/ru/quest_modal.png) |
+| Item Inspector: How to Craft | [EN](screenshots/en/item_inspector_craft.png) | [RU](screenshots/ru/item_inspector_craft.png) |
+| Item Inspector: Where to Find | [EN](screenshots/en/item_inspector_loot.png) | [RU](screenshots/ru/item_inspector_loot.png) |
+| Edit Mode | [EN](screenshots/en/edit_mode.png) | [RU](screenshots/ru/edit_mode.png) |
+| Import / Export | [EN](screenshots/en/import_export.png) | [RU](screenshots/ru/import_export.png) |
+
+Keep PNG or WebP files directly in `screenshots/en/` or `screenshots/ru/`. Each file can be up to 600 KB, with a 3 MB limit across both folders. Keep personal paths and server names out of the screenshots.

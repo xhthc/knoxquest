@@ -2,6 +2,16 @@
 
 All notable changes to **KnoxQuest** are documented in this file.
 
+## [1.0.1] - 2026-12-28
+
+- [OFFLINE-VERIFIED] Empty a reward container and unequip it before opening it. A refused attempt keeps the crate and its contents. Hand-ins skip equipped items. The receipt includes generators placed on the ground. Generators cannot serve as physical reward crates.
+- [OFFLINE-VERIFIED] Trackers recognize barricades built from the context menu, water applied during the action, petting and meat removed from a hook. Split bottles can meet a litre target. Smoking no longer counts as a generic meal. Bulk loot and compost transfers use per-item checks, and moving personal items between bags gives no loot credit.
+- [OFFLINE-VERIFIED] The client orders team updates, ignores repeats and blocks claims when a required user pack is missing. Admins can reopen unpublished drafts by ID. If an update fails, export the draft, retry or exit. A reverted menu save reports the failure.
+- [OFFLINE-VERIFIED] The inspector pairs ingredients with their products, shows attached fluids and individual quantities, and excludes conditional wildcards from unrelated uses. Hover shows loot alongside crafting. Location labels cover more rooms and vehicle compartments. Generator floor placement has a separate note. Missing tables and lookup failures can retry.
+- [OFFLINE-VERIFIED] All-optional lists explain how many tasks to finish. Animal actions have separate labels. Solo chat notifications use banners. Closing the book consumes held Escape; scrolling cancels queued emergency claims. Pack text uses a supported separator for right arrows.
+- [OFFLINE-VERIFIED] Both READMEs have six native 1920 × 1080 screenshots. CI uses Node 24 actions.
+- [UNVERIFIED] Update the client and server together for live acceptance. Test the actual mod list and a dedicated world with two players before rollout.
+
 ## [1.0.0] - 2026-12-27
 
 - [OFFLINE-VERIFIED] The pencil works in the main menu. Create a user pack or save a local copy. SP and dedicated servers read indexed user packs through Lua.
