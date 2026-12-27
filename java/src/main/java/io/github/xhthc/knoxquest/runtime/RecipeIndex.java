@@ -128,6 +128,7 @@ public final class RecipeIndex {
     // Join co-products by actual input assignments, never by row number or a product of independent maps.
     private static void project(RecipeInfo recipe,Set<String> inputs,Set<String> outputs,List<View> views) {
         var rows=new LinkedHashMap<Map<Integer,String>,Map<Integer,Set<String>>>();
+        var partial=new HashMap<Integer,Set<Map<Integer,String>>>();
         int budget=16384;
         for (int i=0;i<recipe.outputs.size();i++) {
             var mapper=recipe.outputs.get(i).mapper;
@@ -136,6 +137,7 @@ public final class RecipeIndex {
                 if (rule.pattern.size()>mapper.slots.size() || rule.pattern.isEmpty()) continue;
                 var matches=new LinkedHashSet<Map<Integer,String>>();
                 budget=match(recipe.inputs,mapper.slots,rule.pattern,new HashMap<>(),matches,budget);
+                if (rule.pattern.size()<mapper.slots.size()) partial.computeIfAbsent(i,k->new LinkedHashSet<>()).addAll(matches);
                 for (var choice:matches) rows.computeIfAbsent(choice,k->new HashMap<>())
                         .computeIfAbsent(i,k->new LinkedHashSet<>()).add(rule.result);
             }
@@ -148,10 +150,7 @@ public final class RecipeIndex {
         for (int i=0;i<recipe.outputs.size() && budget>0;i++) {
             var mapper=recipe.outputs.get(i).mapper;
             if (mapper==null || mapper.fallback==null || mapper.slots.size()<2 || mapper.slots.size()>64) continue;
-            var partial=new ArrayList<Map<Integer,String>>();
-            for (var row:rows.entrySet()) if (row.getKey().size()<mapper.slots.size() && row.getValue().containsKey(i))
-                partial.add(row.getKey());
-            budget=defaults(recipe.inputs,mapper.slots,new HashMap<>(),partial,rows,budget);
+            budget=defaults(recipe.inputs,mapper.slots,new HashMap<>(),partial.getOrDefault(i,Set.of()),rows,budget);
         }
         for (var row:rows.entrySet()) {
             var choice=row.getKey();
@@ -171,9 +170,14 @@ public final class RecipeIndex {
                     subset.keySet().retainAll(o.mapper.slots);
                     var related=rows.get(subset);
                     if (related!=null) ids=related.get(i);
-                    if (ids!=null) row.getValue().put(i,ids);
                 }
                 String fallback=choice.keySet().containsAll(o.mapper.slots)?o.mapper.fallback:null;
+                // A co-product can select more slots than this output's matching rule.
+                if (ids==null) for (var pattern:partial.getOrDefault(i,Set.of())) {
+                    if (--budget<0) { fallback=null; break; }
+                    if (choice.entrySet().containsAll(pattern.entrySet())) { ids=rows.get(pattern).get(i); break; }
+                }
+                if (ids!=null) row.getValue().put(i,ids);
                 if (ids!=null && ids.size()==1) out.set(i,o.select(ids.iterator().next(),Mapping.MATCHED));
                 else if (ids==null && fallback!=null) out.set(i,o.select(fallback,Mapping.DEFAULT));
                 else out.set(i,o.select(null,Mapping.UNKNOWN));
@@ -206,7 +210,7 @@ public final class RecipeIndex {
     }
 
     private static int defaults(List<IngredientInfo> inputs,List<Integer> slots,Map<Integer,String> choice,
-                                List<Map<Integer,String>> partial,Map<Map<Integer,String>,Map<Integer,Set<String>>> rows,int budget) {
+                                Set<Map<Integer,String>> partial,Map<Map<Integer,String>,Map<Integer,Set<String>>> rows,int budget) {
         if (choice.size()==slots.size()) {
             // A shorter rule may already determine the output without the other slots.
             for (var pattern:partial) {
