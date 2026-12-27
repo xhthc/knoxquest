@@ -38,3 +38,18 @@ __pycache__/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Local AI-agent / internal workflow files (kept locally, not tracked publicly)
+AGENTS.md
+CLAUDE.md
+opencode.jsonc
+.opencode/
+.claude/
+.codex/
+.cursor/
+.agents/
+docs/HANDOFF_TEMPLATE.md
+docs/STATUS.md
+docs/INDEX.md
+docs/CODEBASE_MAP.md
+scripts/make_review_packet.py

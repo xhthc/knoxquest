@@ -19,7 +19,7 @@ All major architectural choices are recorded here. Do not silently reverse an AD
 ## ADR-003: Engine vs. Content Pack Isolation
 - **Status:** Accepted
 - **Context:** Public open-source contributors and third-party server owners need a clean, modpack-agnostic engine without hardcoded modded item IDs or private server campaigns.
-- **Decision:** Keep the `KnoxQuest` repository strictly generic (engine + JSON schemas + default theme + minimal vanilla `example_pack`). Private or modpack-specific quest trees live in separate external Quest Pack mods (e.g. future `CoopPack_QuestPack`).
+- **Decision:** Keep the `KnoxQuest` repository strictly generic (engine + JSON schemas + default theme + minimal vanilla `example_pack`). Private or modpack-specific quest trees live in separate external companion quest packs.
 - **Consequences:** Clean CI validation without external mods; easy adoption by any PZ B42 community.
 
 ## ADR-004: Trademark-Safe Public Name, Package, License & Primary Font

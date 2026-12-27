@@ -13,10 +13,10 @@ Thank you for your interest in contributing to **KnoxQuest**!
 
 ## Workflow
 
-1. Read `docs/INDEX.md`, `docs/SPEC.md`, and `docs/DECISIONS.md` before proposing changes.
+1. Read `docs/ARCHITECTURE.md`, `docs/SPEC.md`, and `docs/DECISIONS.md` before proposing changes.
 2. Run validation before opening a PR:
    ```bash
-   python scripts/validate_all.py --update-map
+   python scripts/validate_all.py
    ```
 3. Keep PRs focused and scoped to a single milestone or bug fix.
 4. For Java changes, verify offline ZombieBuddy weaving locally before submitting.

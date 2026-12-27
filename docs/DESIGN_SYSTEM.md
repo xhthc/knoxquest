@@ -2,7 +2,7 @@
 
 ## The four presets [OFFLINE-VERIFIED]
 
-`FieldAtlas` uses the flat surfaces from Design Lab D and the typography and routing from C by default. [ADR-011](DECISIONS.md) records the font decision and the migration. Keep the [game UI rules](../.opencode/skills/pz-game-ui/SKILL.md) in effect on the graph, modal windows, settings, guide and HUD.
+`FieldAtlas` uses the flat surfaces from Design Lab D and the typography and routing from C by default. [ADR-011](DECISIONS.md) records the font decision and the migration. Keep flat surfaces, sharp contrast, and consistent spacing across the graph, modal windows, settings, guide and HUD.
 
 | Preset | Canvas / panel | Accent | Heading / body | Default edges |
 | --- | --- | --- | --- | --- |
@@ -61,4 +61,4 @@ Smart Pin adds available and unfinished quests in the current chapter up to `aut
 
 ## Live acceptance [UNVERIFIED]
 
-Retest first clicks, SP and MP cursor release and recapture, HUD click-through, FrameGen order and frame times on Arc B580 and GTX 1060. See [status](STATUS.md) for the scope of the native GL3 captures and the earlier PC #1 recording.
+Retest first clicks, SP and MP cursor release and recapture, HUD click-through, FrameGen order and frame times on Arc B580 and GTX 1060. Native GL3 captures cover offline layout checks; live GPU verification remains pending.

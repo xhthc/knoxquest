@@ -2,12 +2,12 @@
 """Open-source-safe repository validator for KnoxQuest (Python 3 stdlib only).
 
 Checks:
-  1. JSON syntax & structural schema rules on schemas/, mod/42/media/data/, Translate/, opencode.jsonc
+  1. JSON syntax & structural schema rules on schemas/, mod/42/media/data/, Translate/
   2. Pack DAG validation (unique IDs, valid dependencies, no cycles, valid reward_table refs)
   3. Lua 7-bit ASCII check + Kahlua / Lua 5.1 pitfall lint
   4. Secret, private-IP, local-path, and forbidden binary file leak guard
   5. EN/RU translation key parity + all pack keys
-  6. docs/CODEBASE_MAP.md generation (--update-map) or drift check
+  6. Optional local docs/CODEBASE_MAP.md generation (--update-map)
 """
 
 from __future__ import annotations
@@ -168,10 +168,7 @@ def check_json_and_schemas(errors: list[str]) -> None:
         elif p.suffix == ".jsonc":
             try:
                 cleaned = strip_jsonc_comments(p.read_text(encoding="utf-8"))
-                data = json.loads(cleaned)
-                if p.name == "opencode.jsonc":
-                    if not isinstance(data.get("permissions"), list):
-                        errors.append("[OPENCODE] opencode.jsonc must define v2 ordered 'permissions' array")
+                json.loads(cleaned)
             except Exception as exc:
                 errors.append(f"[JSONC] Invalid JSONC in {rel(p)}: {exc}")
 
@@ -596,17 +593,10 @@ def render_codebase_map() -> str:
 
 
 def check_or_update_map(update_map: bool, errors: list[str]) -> None:
+    if not update_map:
+        return
     map_path = ROOT / "docs" / "CODEBASE_MAP.md"
-    expected = render_codebase_map()
-    if update_map:
-        map_path.write_text(expected, encoding="utf-8", newline="\n")
-        return
-    if not map_path.exists():
-        errors.append("[MAP] Missing docs/CODEBASE_MAP.md (run: python scripts/validate_all.py --update-map)")
-        return
-    current = map_path.read_text(encoding="utf-8").replace("\r\n", "\n")
-    if current != expected:
-        errors.append("[MAP] docs/CODEBASE_MAP.md is out of date (run: python scripts/validate_all.py --update-map)")
+    map_path.write_text(render_codebase_map(), encoding="utf-8", newline="\n")
 
 
 def main() -> int:

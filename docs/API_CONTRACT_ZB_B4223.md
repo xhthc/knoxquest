@@ -74,10 +74,10 @@ Verified via `javap -p -c` on `viewpoint.platform.ImGuiFrame`, `viewpoint.platfo
    - Viewpoint frees the FP mouse cursor when any of these are active: `SettingsWindow.shown()`, `DownloadAsk.shown()`, `BuildDriver.freeCursor()`, `InventoryScreen.freeCursor()`, or `GamePopups.freeCursor()`.
    - `viewpoint.interact.GamePopups.popup(KahluaTable)` checks `UIManager.getUI()` for Lua elements whose `Type` is in `GamePopups.TYPES` (includes `ISModalDialog`, `ISLiteratureUI`, `ISWorldMap`, `ISTradingUI`, `ISBaseEntityWindow`, etc.).
 
-### 3.3 Sibling Mod Conflict Audit (`DeadCountyNights`, `ArcFrame`, `FPCameraFix`, `CleanUI`) `[OFFLINE-VERIFIED]`
+### 3.3 Sibling Mod Conflict Audit (`DeadCountyNights`, `ArcFrame`, third-party camera fix, `CleanUI`) `[OFFLINE-VERIFIED]`
 - **`DeadCountyNights.jar`** (SHA-256 `4c82f310bb74c3b6a47a8f20dcaceed0f423512189842c41ac53697e5b8f6456`): Uses **zero** ImGui and zero `Display.update`/`Mouse`/`KeyboardState` patches. `FrameGenOverlayLogic` hooks Viewpoint's `AfterHudless` pass (before UI/HUD) and explicitly saves/restores VAO, program, sampler, texture, FBO, and viewport.
 - **`ArcFrame` (`Viewpoint_ArcB580_017`):** Uses **zero** ImGui and zero input/`Display.update` UI patches; its GL memory barriers protect Viewpoint 3D compute/SSBO/shadow/framegen passes on Intel Arc B580.
-- **`CoopPack_FPCameraFix_4223`:** Uses **zero** ImGui and zero `Display.update`/`Mouse`/`KeyboardState` patches (camera clearance/FOV/hair/near-AO only).
+- **Third-party camera fix mod:** Uses **zero** ImGui and zero `Display.update`/`Mouse`/`KeyboardState` patches (camera clearance/FOV/hair/near-AO only).
 - **`CleanUI` (Workshop `3437629766`):** Pure Lua UI skin (`0` `.jar` files); zero Java/ByteBuddy conflict with KnoxQuest.
 
 ### 3.4 Coexistence Implementation in Phase 1 (`[OFFLINE-VERIFIED]` static/weave; `[UNVERIFIED]` runtime)
@@ -89,7 +89,7 @@ Verified via `javap -p -c` on `viewpoint.platform.ImGuiFrame`, `viewpoint.platfo
 
 ### 3.5 ADR-005: Phase 5.2 context and font isolation [OFFLINE-VERIFIED]
 
-PC #1 reported that Viewpoint Settings used KnoxQuest's condensed heading face [TESTER-CLAIM]. The B42.23.0 and Viewpoint JARs match the hashes in sections 5 and 3.2. JDK 25.0.5.1 `javap -p -c -s` and the installed ImGui DLL establish the following:
+Live playtesting reported that Viewpoint Settings used KnoxQuest's condensed heading face [TESTER-CLAIM]. The B42.23.0 and Viewpoint JARs match the hashes in sections 5 and 3.2. JDK 25.0.5.1 `javap -p -c -s` and the installed ImGui DLL establish the following:
 
 - [OFFLINE-VERIFIED] `ImGui.getCurrentContext()` and both `createContext` overloads return the same static Java `IMGUI_CONTEXT` wrapper. `getCurrentContext()` and the no-arg `createContext()` overwrite `ptr` at offset 6; the atlas overload does so at 10. `setCurrentContext(ImGuiContext)` passes only `ptr` to JNI at offsets 1–4. In Phase 5.1 `initHost` saved the wrapper, called `createContext()` and then restored the already overwritten wrapper. Viewpoint `ImGuiFrame.create()` stores that same wrapper at offset 3; `draw()` reads it at 37–40 and its own saved wrapper at 109–123. The renderers can end up drawing in the same native context even though they created separate contexts. Viewpoint does call `createContext()`; it does not adopt an existing native context by design.
 - [OFFLINE-VERIFIED] `ImGuiImplGl3.init(String)` calls `createDeviceObjects()` at 27. That calls `updateFontsTexture()` at 132, which reads the current context's `ImGui.getIO().getFonts()` at 7–10, then writes that atlas's texture ID at 111. GL3 cannot recover from Java selecting the wrong native context. The no-arg JNI creation allocates a separate native-owned atlas for each context; the native test measures distinct atlas pointers. An externally owned atlas would still return the shared Java context wrapper.

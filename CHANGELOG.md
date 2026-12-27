@@ -71,7 +71,7 @@ All notable changes to **KnoxQuest** are documented in this file.
 - [OFFLINE-VERIFIED] Added Teams to the book. Create a team, invite players by name or safehouse, choose a color and select a personal title. The server shares task progress and stages. Personal rewards pay each player once. A shared reward goes to the first claimant.
 - [OFFLINE-VERIFIED] Added server timers for repeatable quests and replacement items. The book displays the remaining time. [Pack format](docs/PACK_FORMAT.md) explains reset timing and which progress stays with a team when someone leaves.
 - [OFFLINE-VERIFIED] Added mixed item counts, building keywords, driver destinations, game-hour windows, crawler kills and farming checks. The Kahlua suite covers invalid intents, team changes, partial grants, missing save fields and clock rollback.
-- [OFFLINE-VERIFIED] Added three scoped OpenCode profiles, the `pz-game-ui` skill and a standalone test renderer for four visual studies. The client keeps its existing theme and font.
+- [OFFLINE-VERIFIED] Added a standalone test renderer for four visual studies. The client keeps its existing theme and font.
 - [UNVERIFIED] Test SP and dedicated MP with two clients before rollout. A game crash can interrupt inventory and world saves independently. Review any reserved payouts manually.
 
 ## Phase 3 / 2026-12-27
@@ -101,8 +101,7 @@ All notable changes to **KnoxQuest** are documented in this file.
 ### Phase 0.5 — Repository Finalization & Multi-Agent Parity
 - Renamed repository, Mod ID, Java package (`io.github.xhthc.knoxquest`), client JAR (`mod/42/media/java/client/KnoxQuest_Client.jar`), and repo slug (`xhthc/knoxquest`) cleanly to **KnoxQuest**.
 - Finalized `ADR-004` (`MIT` license, primary Cyrillic OFL-1.1 UI font `Inter` with `Noto Sans` optional note, explicit non-affiliation attribution).
-- Upgraded `.opencode/agents/astra-ui.md` -> `.opencode/agents/astra-coder.md` with full peer-coder write access inside the repo; kept `reviewer.md` strictly read-only.
-- Added ArcFrame-style evidence tags (`[LIVE-VERIFIED]`, `[TESTER-CLAIM]`, `[OFFLINE-VERIFIED]`, `[UNVERIFIED]`) and `## Active Baton` handoff protocol.
+- Added evidence tags (`[LIVE-VERIFIED]`, `[TESTER-CLAIM]`, `[OFFLINE-VERIFIED]`, `[UNVERIFIED]`) for technical notes.
 
 ### Phase 1 — Buildable ImGui Vertical Slice & Offline ZombieBuddy 2.3.4 Weaving `[OFFLINE-VERIFIED]`
 - Added deterministic `scripts/build_java.ps1` (synced with `java/build.gradle` and GitHub Actions CI pure-Java core test step).
@@ -110,4 +109,4 @@ All notable changes to **KnoxQuest** are documented in this file.
 - Implemented fail-closed ZombieBuddy `@Patch` layer (`Patch_DisplayUpdate` with per-frame depth guard, `Patch_MouseUpdate`, `Patch_KeyboardState`) and `@Exposer.LuaClass` `KnoxQuestBridge` in exact `javaPkgName` per verified ZB 2.3.4 discovery rules.
 - Implemented isolated Dear ImGui host (`KnoxQuestOverlay` with `ImGuiImplGl3("#version 130")`, `Core.isImGui()` guard, context/FBO save-restore, chained GLFW char/scroll callbacks, Cyrillic TTF loader with ASCII fallback notice, circuit breaker, `F9`/`Esc`/`Ctrl+R`/`Ctrl+Shift+D`, 4-node DAG canvas with pan/zoom-to-cursor `0.3x..3.0x`, frustum culling, vector shapes, cached `Texture.getID()` icons, and local state transition drawer).
 - Added minimal 7-bit ASCII Kahlua-safe `mod/42/media/lua/client/KnoxQuest_Bridge.lua` popup anchor for non-invasive Viewpoint `0.1.7.2` FPS cursor unlock/relock.
-- Verified with `CoreUnitTests` (`5/5` assertion groups) and real offline `PatchEngine.applyPatches("io.github.xhthc.knoxquest", cl)` (`3/3` targets transformed, `0` errors). Live in-game GPU/Viewpoint verification pending on PC #1 (`[UNVERIFIED]`).
+- Verified with `CoreUnitTests` (`5/5` assertion groups) and real offline `PatchEngine.applyPatches("io.github.xhthc.knoxquest", cl)` (`3/3` targets transformed, `0` errors). Live in-game GPU/Viewpoint verification pending (`[UNVERIFIED]`).

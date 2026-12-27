@@ -116,7 +116,7 @@ This `main` branch holds the `v1.0.0` engine and survival guide. Core loaders, e
 - `schemas/` — JSON Schemas for themes, pack manifests, groups, chapters, reward tables, and emergency items.
 - `templates/starter_pack_mod/` — seven-quest companion mod template.
 - `scripts/` — validator, scaffold generator, vanilla verifier, brand renderer, build and release scripts.
-- `docs/` — architecture, specification, B42.23.0/ZB 2.3.4 API contract, ADRs, and status (`docs/INDEX.md`).
+- `docs/` — architecture ([ARCHITECTURE.md](docs/ARCHITECTURE.md)), specification ([SPEC.md](docs/SPEC.md)), pack format ([PACK_FORMAT.md](docs/PACK_FORMAT.md)), B42.23.0/ZB 2.3.4 API contract ([API_CONTRACT_ZB_B4223.md](docs/API_CONTRACT_ZB_B4223.md)), design system ([DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md)), motion spec ([MOTION_SPEC.md](docs/MOTION_SPEC.md)), and ADRs ([DECISIONS.md](docs/DECISIONS.md)).
 
 ## License & Credits
 

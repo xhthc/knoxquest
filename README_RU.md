@@ -114,7 +114,7 @@ powershell -ExecutionPolicy Bypass -File scripts/package_release.ps1 -FontsDir <
 - `schemas/` — JSON-схемы тем, манифестов, групп, глав, таблиц наград и запасных предметов.
 - `templates/starter_pack_mod/` — шаблон мода-компаньона на семь заданий.
 - `scripts/` — валидатор, генератор паков, проверка ванильных данных, рендер бренд-графики, сборка и упаковка релиза.
-- `docs/` — архитектура, спецификация, контракт API B42.23.0/ZB 2.3.4, ADR и статус (`docs/INDEX.md`).
+- `docs/` — архитектура ([ARCHITECTURE.md](docs/ARCHITECTURE.md)), спецификация ([SPEC.md](docs/SPEC.md)), формат паков ([PACK_FORMAT.md](docs/PACK_FORMAT.md)), контракт API B42.23.0/ZB 2.3.4 ([API_CONTRACT_ZB_B4223.md](docs/API_CONTRACT_ZB_B4223.md)), дизайн-система ([DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md)), спецификация анимаций ([MOTION_SPEC.md](docs/MOTION_SPEC.md)) и ADR ([DECISIONS.md](docs/DECISIONS.md)).
 
 ## Лицензия и благодарности
 
