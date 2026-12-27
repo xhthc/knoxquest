@@ -41,6 +41,10 @@ public final class GraphCamera {
 
     public QuestModel.Camera position() { return new QuestModel.Camera(panX,panY,zoom); }
 
+    public void set(float x,float y,float scale) {
+        panX=x; panY=y; zoom=clamp(scale,MIN_ZOOM,MAX_ZOOM);
+    }
+
     public void approach(QuestModel.Camera goal, float amount) {
         zoom += (goal.zoom() - zoom) * amount;
         panX += (goal.panX() - panX) * amount;

@@ -500,7 +500,7 @@ final class AtlasEditor {
         boolean down=ImGui.isMouseDown(0) || ImGui.isMouseDown(2);
         String mode=drag; if (!down) drag="";
         if (mode.equals("pan")) {
-            a.camera.panByScreenDelta(a.mx-startX,a.my-startY); startX=a.mx; startY=a.my; return;
+            a.startTravel(); a.camera.panByScreenDelta(a.mx-startX,a.my-startY); startX=a.mx; startY=a.my; return;
         }
         if (mode.equals("lasso")) {
             float x=min(startX,a.mx),y=min(startY,a.my),end=max(startX,a.mx),bottom=max(startY,a.my);

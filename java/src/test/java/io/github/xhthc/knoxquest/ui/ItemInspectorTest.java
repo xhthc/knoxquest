@@ -42,7 +42,9 @@ public final class ItemInspectorTest {
         var io=ImGui.getIO(); io.setDisplaySize(1366,768); io.setDisplayFramebufferScale(1,1);
         int y=teammate?560:541;
         io.setMousePos(755,y); frame(0);
-        atlas.find(); "v_first_page".codePoints().forEach(atlas::type); atlas.enter(); frame(0); frame(0);
+        atlas.find(); "v_first_page".codePoints().forEach(atlas::type); atlas.enter();
+        io.setDeltaTime(1f/60);
+        for (int i=0;i<8;i++) frame(0); // Fixed coordinates refer to the open 120 ms sheet.
         while (store.poll()!=null) { }
         if (atlas.inspector.hover==null || !atlas.inspector.hover.id().equals("Base.Nails")) throw new AssertionError("Missing slot");
         atlas.inspectKey='R'; frame(0); frame(0);
