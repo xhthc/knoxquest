@@ -321,6 +321,36 @@ class ValidationTests(unittest.TestCase):
             v.validate_pack(pack, errors)
             self.assertTrue(errors)
 
+    def test_screenshot_allowlist(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ok = root / 'assets/screenshots/ok.png'
+            ok.parent.mkdir(parents=True)
+            ok.write_bytes(b'\x89PNG\r\n\x1a\n' + b'\x00' * 16)
+            cases = [
+                (['assets/screenshots/ok.png'], False),
+                (['assets/screenshots/nested/a.png'], True),
+                (['assets/screenshots/photo.jpg'], True),
+                (['docs/stray.png'], True),
+                (['assets/screenshots/big.png'], True),
+                (['mod/42/lib.dll'], True),
+                (['build_out.zip'], True),
+            ]
+            for paths, should_fail in cases:
+                files = []
+                for rel_path in paths:
+                    f = root / rel_path
+                    f.parent.mkdir(parents=True, exist_ok=True)
+                    size = (v.MAX_SCREENSHOT_BYTES + 1) if f.name == 'big.png' else 16
+                    f.write_bytes(b'\x00' * size)
+                    files.append(f)
+                errors = []
+                with patch.object(v, 'iter_repo_files', return_value=files), \
+                     patch.object(v, 'rel', side_effect=lambda p: p.relative_to(root).as_posix()), \
+                     patch.object(v, 'load_local_denylist', return_value=[]):
+                    v.check_secrets_and_binaries(errors)
+                self.assertEqual(bool(errors), should_fail, (paths, errors))
+
     def test_pack_locale_and_reward_fields(self):
         with tempfile.TemporaryDirectory() as tmp:
             pack = Path(tmp) / 'example_pack'

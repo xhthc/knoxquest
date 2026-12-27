@@ -26,6 +26,16 @@ README.md
 README_RU.md
 SECURITY.md
 THIRD_PARTY_NOTICES.md
+assets/README.md
+assets/github_banner.svg
+assets/logo.svg
+assets/screenshots/edit_mode.png
+assets/screenshots/graph_overview.png
+assets/screenshots/import_export.png
+assets/screenshots/item_inspector_craft.png
+assets/screenshots/item_inspector_loot.png
+assets/screenshots/quest_modal.png
+assets/wordmark.svg
 docs/API_CONTRACT_ZB_B4223.md
 docs/ARCHITECTURE.md
 docs/CODEBASE_MAP.md
@@ -151,6 +161,7 @@ scripts/fonts.sha256
 scripts/make_review_packet.py
 scripts/new_pack.py
 scripts/package_release.ps1
+scripts/render_brand_assets.py
 scripts/test_server.lua
 scripts/test_validate.py
 scripts/validate_all.py

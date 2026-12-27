@@ -38,7 +38,12 @@ SKIP_DIRS = {
     "Zomboid",
 }
 
-FORBIDDEN_EXTENSIONS = {".jar", ".ttf", ".otf", ".class"}
+FORBIDDEN_EXTENSIONS = {".jar", ".ttf", ".otf", ".class", ".dll", ".zip", ".exe", ".so", ".dylib"}
+SCREENSHOT_PREFIX = "assets/screenshots/"
+IMAGE_EXTENSIONS = {".png", ".webp", ".jpg", ".jpeg"}
+ALLOWED_SCREENSHOT_EXTENSIONS = {".png", ".webp"}
+MAX_SCREENSHOT_BYTES = 600 * 1024
+MAX_SCREENSHOTS_TOTAL_BYTES = 3 * 1024 * 1024
 FORBIDDEN_FILENAMES = {
     "mod_approvals.json",
     "gradle.properties",
@@ -490,10 +495,23 @@ def load_local_denylist() -> list[tuple[str, re.Pattern[str]]]:
 
 def check_secrets_and_binaries(errors: list[str]) -> None:
     patterns = SECRET_PATTERNS + load_local_denylist()
+    screenshots_total = 0
     for p in iter_repo_files():
         r = rel(p)
-        if p.suffix.lower() in FORBIDDEN_EXTENSIONS:
+        suffix = p.suffix.lower()
+        if suffix in FORBIDDEN_EXTENSIONS:
             errors.append(f"[BINARY] Forbidden binary asset in repo: {r}")
+            continue
+        if suffix in IMAGE_EXTENSIONS:
+            if not r.startswith(SCREENSHOT_PREFIX) or "/" in r[len(SCREENSHOT_PREFIX):]:
+                errors.append(f"[BINARY] Image outside {SCREENSHOT_PREFIX}: {r}")
+            elif suffix not in ALLOWED_SCREENSHOT_EXTENSIONS:
+                errors.append(f"[BINARY] Disallowed screenshot format (use .png or .webp): {r}")
+            else:
+                size = p.stat().st_size
+                screenshots_total += size
+                if size > MAX_SCREENSHOT_BYTES:
+                    errors.append(f"[BINARY] Screenshot exceeds {MAX_SCREENSHOT_BYTES // 1024} KB: {r} ({size} bytes)")
             continue
         if p.name in FORBIDDEN_FILENAMES:
             errors.append(f"[SECRET] Forbidden local/runtime file in repo: {r}")
@@ -508,6 +526,10 @@ def check_secrets_and_binaries(errors: list[str]) -> None:
             for label, rx in patterns:
                 if rx.search(line):
                     errors.append(f"[LEAK] {label} found at {r}:{lineno}")
+    if screenshots_total > MAX_SCREENSHOTS_TOTAL_BYTES:
+        errors.append(
+            f"[BINARY] Total screenshots exceed {MAX_SCREENSHOTS_TOTAL_BYTES // (1024 * 1024)} MB ({screenshots_total} bytes)"
+        )
 
 
 def check_translations(expected_keys: set[str], errors: list[str], translations) -> None:

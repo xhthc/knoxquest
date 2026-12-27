@@ -2,7 +2,7 @@
 
 ## Clean-Room Policy
 
-**KnoxQuest** — *An independent, open-source visual quest book for Project Zomboid Build 42 — inspired by graph-based progression mods like Minecraft's FTB Quests. Not affiliated with or endorsed by FTB Team.*
+**KnoxQuest** — *An independent, open-source visual quest book for Project Zomboid Build 42 — inspired by graph-based progression mods like Minecraft's FTB Quests (Feed The Beast). Not affiliated with or endorsed by FTB Team or Feed The Beast.*
 
 - **Zero** third-party code, decompiled game code, textures, icons, logos, trademarks, or proprietary fonts are copied into this repository.
 - Game binaries (`projectzomboid.jar`, `ZombieBuddy.jar`, LWJGL, `imgui-java`) are **compile-time external dependencies** provided by the local Project Zomboid installation and are never redistributed here.
@@ -14,6 +14,7 @@
 | Project Zomboid (Build 42.23.0) | Proprietary (The Indie Stone) | Local game installation only; never committed. |
 | ZombieBuddy (2.3.4+) | See upstream repository | Required client-side bytecode loader for `media/java/client/KnoxQuest_Client.jar`. |
 | Dear ImGui / `imgui-java` | MIT / Apache-2.0 | Bundled with Project Zomboid Build 42; referenced at compile time only. |
+| Project Viewpoint (coexistence) | Third-party mod (not redistributed) | Compatible via isolated `ImGuiContext`, FBO save/restore, chained GLFW callbacks, and Lua popup anchor; zero Viewpoint code or assets copied. |
 
 ## Font Assets (SIL OFL-1.1 — Local Placement / Release Packaging)
 
