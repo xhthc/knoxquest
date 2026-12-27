@@ -239,8 +239,10 @@ public final class CoreUnitTests {
         var priorBook=store.getSnapshot().book();
         eq(0L,store.installedRevision());
         Files.delete(index);
+        store.claimAll(); store.action("editor_publish","added:0:token"); store.action("local_chat","notice");
         store.receive("admin_snapshot","f:user=Alex;p:offline=1;"); eq(-1L,store.installedRevision());
         store.receive("editor_access","true:0:0"); store.drain(); eq(-1L,store.installedRevision());
+        eq("local_chat:notice",store.poll()); eq(null,store.poll());
         eq(false,store.ready()); eq(true,priorBook==store.getSnapshot().book());
         eq(true,store.getSnapshot().errors().getFirst().contains("offline")); store.claimAll(); eq(null,store.poll());
         Files.writeString(index,old); passed++;
@@ -262,6 +264,9 @@ public final class CoreUnitTests {
         eq("Local",lang(store.document("offline"),"EN").get("name")); eq(old,Files.readString(index));
         eq(false,Files.exists(dir.resolveSibling("added"))); passed++;
         store.pin("offline"); var active=store.getSnapshot().book();
+        store.claimAll(); store.receive("admin_snapshot","f:user=Alex;p:offline=1;"); eq(null,store.poll());
+        store.receive("editor_access","true:0:0"); store.drain();
+        store.claimAll();
         store.receive("admin_snapshot","f:user=Alex;"); store.drain();
         eq(true,active==store.getSnapshot().book()); eq(false,store.ready());
         store.receive("editor_access","true:1:2"); store.drain();
@@ -548,7 +553,7 @@ public final class CoreUnitTests {
             eq(bytes,Files.readString(manifest)); eq(disk,Files.readString(roads));
         }
         store.claimAll(); store.receive("editor_access","true:1:1"); store.drain();
-        eq("claim_all",store.poll()); store.claimAll(); eq(null,store.poll()); eq(0L,store.packRevision());
+        eq(null,store.poll()); store.claimAll(); eq(null,store.poll()); eq(0L,store.packRevision());
         String packet=MiniJsonWriter.write(d);
         packet+=" ".repeat(1048576-packet.length());
         store.receive("pack_published","example_pack:1:"+packet+" "); store.drain(); eq(0L,store.packRevision());
@@ -772,6 +777,15 @@ public final class CoreUnitTests {
             var task=new TaskSpec("timed",type,"","","",1,false,false,List.of(),Map.of("item","Base.Apple","window","20-4"));
             String caption=ItemInspection.title(task,book,k->book.optional(k,"EN"),id->"Apple",recipe?"Recipe":"");
             eq(true,caption.contains("20:00–4:00") && caption.contains(recipe?"Recipe":"Apple"));
+        } passed++;
+        for (var type:List.of(TaskType.FARM,TaskType.HARVEST,TaskType.DRIVE,TaskType.STAGE)) {
+            var params=new HashMap<String,Object>();
+            if (type==TaskType.FARM) params.put("action","WATER");
+            String filter=switch(type) {case DRIVE -> "Base.Car"; case STAGE -> "autumn"; default -> "Tomato";};
+            params.put(type==TaskType.STAGE?"stage":"target",filter);
+            var task=new TaskSpec("filtered",type,"","","",1,false,false,List.of(),params);
+            String caption=ItemInspection.title(task,book,k->book.optional(k,"EN"),id->id,"");
+            eq(true,caption.contains(filter));
         } passed++;
         choices.add(new TaskSpec("required",TaskType.CHECKMARK,"","","",1,false,false,List.of(),Map.of()));
         eq(false,ItemInspection.anyOne(choices)); passed++;

@@ -217,6 +217,17 @@ public final class RecipeRegressionTests {
         var full=index(exhaustive);
         check(full.recipes("Base.B").size()==1 && full.recipes("Base.Fixed").size()==1,"lost valid outputs");
         check(full.recipes("Base.Default").isEmpty() && full.recipes("Base.Invalid").isEmpty(),"unreachable output indexed");
+        var paired=recipe("Paired default");
+        set(input(paired,1,"Base.A","Base.B"),"originalLine","item 1 mappers[pair]");
+        set(input(paired,1,"Base.X"),"originalLine","item 1 mappers[pair]");
+        var pair=output(paired,1,"Base.Q");
+        set(paired.getOutputs().getFirst(),"originalLine","item 1 mapper:pair");
+        rule(pair,"Base.P","Base.A","Base.X");
+        var mixed=index(paired);
+        check(mixed.recipes("Base.Q").size()==1 && mixed.recipes("Base.Q").equals(mixed.uses("Base.B")),"missing two-slot default");
+        check(mixed.uses("Base.X").size()==2 && mixed.uses("Base.B").getFirst().outputs().getFirst().mapping()==Mapping.DEFAULT,"wrong default assignment");
+        rule(pair,"Base.Other","Base.B");
+        check(index(paired).recipes("Base.Q").isEmpty(),"shorter pattern rules out default");
         var recipe=recipe("Bags");
         input(recipe,1,"Base.Tarp","Base.Leather");
         var mapper=output(recipe,1,"Base.Pack");

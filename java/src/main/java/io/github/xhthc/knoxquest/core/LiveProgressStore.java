@@ -115,7 +115,14 @@ public final class LiveProgressStore extends SnapshotStore {
     }
 
     public LiveProgressStore() { serverDone=new HashSet<>(); }
-    public String poll() { return current.intents.poll(); }
+    private static boolean needsCatalog(String intent) {
+        return !intent.equals("request_sync") && !intent.startsWith("local_") && !intent.startsWith("editor_reload:");
+    }
+    public String poll() {
+        for (String intent;(intent=current.intents.poll())!=null;)
+            if (!needsCatalog(intent) || installedRevision()>=0) return intent;
+        return null;
+    }
     public void disconnect() { current=new Session(); }
     public void receive(String type,String data) {
         var session=current;
@@ -290,6 +297,8 @@ public final class LiveProgressStore extends SnapshotStore {
             rendered.intents.add("request_sync"); resyncAt=System.nanoTime()+5_000_000_000L;
         }
         if (dirty || !delivered.isEmpty()) publish(notify,delivered);
+        // Never replay the old book's commands after a retry, even at the same revision.
+        if (!ready() || rendered.accepted!=rendered.processed) rendered.intents.removeIf(LiveProgressStore::needsCatalog);
         rendered.accepted=active() && ready()?rendered.processed:-1;
     }
 
@@ -357,7 +366,7 @@ public final class LiveProgressStore extends SnapshotStore {
         if (!active()) return;
         boolean gameplay=!intent.startsWith("local_") && (!intent.startsWith("editor_")
                 || intent.startsWith("editor_complete:") || intent.startsWith("editor_reset:"));
-        if (!ready() && !intent.startsWith("local_") && !intent.startsWith("editor_reload:")) return;
+        if (needsCatalog(intent) && (!ready() || rendered.processed!=rendered.requested)) return;
         rendered.intents.add(gameplay && revision!=0?"rev:"+revision+":"+intent:intent);
     }
     @Override public void action(String command,String value) { send(command+":"+value); }

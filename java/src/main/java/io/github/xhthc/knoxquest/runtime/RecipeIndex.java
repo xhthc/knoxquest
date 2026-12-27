@@ -144,6 +144,15 @@ public final class RecipeIndex {
                 for (String id:recipe.inputs.get(slot).items) rows.computeIfAbsent(Map.of(slot,id),k->new HashMap<>());
             }
         }
+        // Spend only the remaining budget on defaults, within one mapper at a time.
+        for (int i=0;i<recipe.outputs.size() && budget>0;i++) {
+            var mapper=recipe.outputs.get(i).mapper;
+            if (mapper==null || mapper.fallback==null || mapper.slots.size()<2 || mapper.slots.size()>64) continue;
+            var partial=new ArrayList<Map<Integer,String>>();
+            for (var row:rows.entrySet()) if (row.getKey().size()<mapper.slots.size() && row.getValue().containsKey(i))
+                partial.add(row.getKey());
+            budget=defaults(recipe.inputs,mapper.slots,new HashMap<>(),partial,rows,budget);
+        }
         for (var row:rows.entrySet()) {
             var choice=row.getKey();
             var in=new ArrayList<>(recipe.inputs);
@@ -194,6 +203,26 @@ public final class RecipeIndex {
             }
             views.add(new View(recipe.view(recipe.inputs,out),inputs,outputs));
         }
+    }
+
+    private static int defaults(List<IngredientInfo> inputs,List<Integer> slots,Map<Integer,String> choice,
+                                List<Map<Integer,String>> partial,Map<Map<Integer,String>,Map<Integer,Set<String>>> rows,int budget) {
+        if (choice.size()==slots.size()) {
+            // A shorter rule may already determine the output without the other slots.
+            for (var pattern:partial) {
+                if (--budget<=0 || choice.entrySet().containsAll(pattern.entrySet())) return budget;
+            }
+            rows.computeIfAbsent(Map.copyOf(choice),k->new HashMap<>());
+            return budget;
+        }
+        int slot=slots.get(choice.size());
+        for (String id:inputs.get(slot).items) {
+            if (--budget<=0) break;
+            choice.put(slot,id);
+            budget=defaults(inputs,slots,choice,partial,rows,budget);
+            choice.remove(slot);
+        }
+        return budget;
     }
 
     // A pattern consumes distinct slots. Bound work even for malformed, heavily overlapping declarations.

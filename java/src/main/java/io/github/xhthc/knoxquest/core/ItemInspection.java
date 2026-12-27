@@ -112,7 +112,12 @@ public final class ItemInspection {
             if (!ids.isEmpty()) caption=(task.type()==TaskType.ITEM?"":caption+" · ")+name.apply(ids.getFirst())+(ids.size()>1?" (+"+(ids.size()-1)+")":"");
         }
         if (params.get("animalType") instanceof String type) caption+=" · "+type;
-        if ("CRAWLER".equals(params.get("target"))) caption+=" · "+tr.apply("IGUI_KnoxQuest_Inspector_CRAWLER");
+        if (params.get("target") instanceof String target && resource.isBlank() && !target.equals(params.get("action"))
+                && !target.equals(params.get("animalType")) && !target.equals(params.get("item"))) {
+            String text=tr.apply("IGUI_KnoxQuest_Inspector_"+target);
+            caption+=" · "+(text.isBlank()?target:text);
+        }
+        if (task.type()==TaskType.STAGE && params.get("stage") instanceof String stage) caption+=" · "+stage;
         if (params.get("window") instanceof String window) caption+=" · "+window.replace("-",":00–")+":00";
         if (task.type()==TaskType.SURVIVE) caption+=" · "+tr.apply("IGUI_KnoxQuest_Inspector_"+params.getOrDefault("unit","hours"));
         return caption;
