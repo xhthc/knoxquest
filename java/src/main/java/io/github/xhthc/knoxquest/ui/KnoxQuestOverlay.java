@@ -68,6 +68,8 @@ public final class KnoxQuestOverlay {
     // RenderThread-only ImGui host resources
     private static boolean initialized;
     private static long boundWindow;
+    static void copyText(String value) { GLFW.glfwSetClipboardString(boundWindow,value); }
+    static String clipboard() { return java.util.Objects.toString(GLFW.glfwGetClipboardString(boundWindow),""); }
     private static ImGuiContext context;
     private static ImGuiImplGl3 backend;
     record Faces(ImFont heading, ImFont body, ImFont bold, ImFont label, String name) {}

@@ -128,7 +128,9 @@ public final class MiniJson {
         while (pos < src.length()) {
             char c = advance();
             if (c == '"') {
-                return sb.toString();
+                String value=sb.toString();
+                if (value.codePoints().anyMatch(cp->cp>=0xd800 && cp<=0xdfff)) throw error("Unpaired surrogate");
+                return value;
             }
             if (c == '\\') {
                 if (pos >= src.length()) {

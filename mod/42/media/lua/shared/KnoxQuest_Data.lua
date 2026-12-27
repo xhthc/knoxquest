@@ -87,9 +87,9 @@ local function build(extra,published,strict,userIds)
     local mods, roots, packs, packIds,overrides = {}, {}, {}, {}, {}
     local active=getActivatedMods()
     for i=0,active:size()-1 do mods[active:get(i)]=true end
-    local function discover(mod, base)
+    local function discover(mod, base, users)
         local index
-        if mod==USER then index={packs=userIds} else index=read(mod,base..'index.json',true) end
+        if mod==USER then index={packs=users} else index=read(mod,base..'index.json',true) end
         -- B42 lists files only. A single named pack can omit the index.
         local ids=index and index.packs or {string.lower(mod)}
         local required,known=#ids,{}
@@ -103,11 +103,13 @@ local function build(extra,published,strict,userIds)
         for i,id in ipairs(ids) do
             if K.packId(id) then
                 local path=base..id..'/'
-                local pack=read(mod,path..'pack.json',not index or i>required)
+                local record=published[id]
+                local pack
+                if mod==USER and record and record.mod==USER then pack={id=id}
+                else pack=read(mod,path..'pack.json',not index or i>required) end
                 if pack and K.enabled(pack,mods) then
                     assert(pack.id==id, 'Pack folder mismatch')
                     register(packIds,id,true)
-                    local record=published[id]
                     if record then
                         assert(record.mod==mod,'Pack owner changed')
                         local text=table.concat(record.chunks)
@@ -125,7 +127,12 @@ local function build(extra,published,strict,userIds)
     end
     discover('KnoxQuest','media/data/packs/')
     for mod in pairs(mods) do if mod~='KnoxQuest' then discover(mod,'media/data/knoxquest_packs/') end end
-    discover(USER,BASE)
+    local users,known={},{}
+    for _,id in ipairs(userIds) do users[#users+1]=id; known[id]=true end
+    for id,record in pairs(published) do
+        if record.mod==USER and not known[id] then assert(K.packId(id)); users[#users+1]=id end
+    end
+    discover(USER,BASE,users)
     table.sort(packs,function(a,b)
         if a.priority==b.priority then return a.id<b.id end
         return a.priority>b.priority
@@ -235,6 +242,11 @@ local function indexIds()
         else print('[KnoxQuest] Invalid or duplicate user pack ID') end
     end
     return ids
+end
+
+function D.indexed(id)
+    for _,key in ipairs(indexIds()) do if id==key then return true end end
+    return false
 end
 
 function D.prepare(extra,published,strict)

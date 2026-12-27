@@ -8,6 +8,8 @@ import static io.github.xhthc.knoxquest.editor.EditSession.*;
 import io.github.xhthc.knoxquest.core.QuestModel.*;
 import static io.github.xhthc.knoxquest.core.QuestModel.QuestState.*;
 import java.nio.file.*;
+import java.util.zip.*;
+import java.io.*;
 import java.util.*;
 
 /** CI runs this suite without any game classes or native libraries. */
@@ -17,7 +19,7 @@ public final class CoreUnitTests {
     private static int passed;
 
     public static void main(String[] args) throws Exception {
-        var sandbox=Files.createTempDirectory("knoxquest-test");
+        var sandbox=Files.createTempDirectory("knoxquest-test").toRealPath();
         ROOT=Files.createDirectories(sandbox.resolve("mods/Test/42"));
         try {
             for (String file:List.of("media/data/theme.json","media/lua/shared/Translate/EN/IG_UI.json","media/lua/shared/Translate/RU/IG_UI.json")) {
@@ -33,6 +35,7 @@ public final class CoreUnitTests {
             inspect();
             vanilla();
             userPacks();
+            transfer();
             System.out.println("[PASS] CoreUnitTests: " + passed + " assertion groups passed.");
         } finally {
             try (var paths=Files.walk(sandbox)) {
@@ -61,6 +64,10 @@ public final class CoreUnitTests {
         var workshop=Files.createDirectories(cache.resolve("mods/SteamApps/Workshop/Content/108600/1/42/media/data/knoxquest_packs/camp"));
         Files.copy(dir.resolve("pack.json"),workshop.resolve("pack.json")); eq(false,PackWriter.writable(cache,workshop)); passed++;
         try { store.installUser(data,false); throw new AssertionError("Overwrote pack"); } catch (java.io.IOException expected) {}
+        var revised=copy(data); lang(revised,"DE").put("name","Haus");
+        store.installUser(revised,true);
+        eq("Lager",lang(PackLoader.document(dir.resolveSibling("camp.bak")),"DE").get("name"));
+        eq("Haus",lang(store.document("camp"),"DE").get("name")); passed++;
         var copy=EditSession.asCopy(store.document("vanilla_b42"),"my_guide");
         store.installUser(copy,false); eq(98,store.getSnapshot().book().quests().size());
         eq(List.of("camp","my_guide"),PackWriter.index(cache));
@@ -73,6 +80,85 @@ public final class CoreUnitTests {
         Files.writeString(dir.resolveSibling("index.json"),"{\"packs\":[\"../bad\",\"my_guide\"]}");
         var clean=new LiveProgressStore(); clean.cache(cache);
         eq(194,clean.reloadFromDisk(MOD,Set.of()).book().quests().size()); passed++;
+    }
+
+    private interface Attempt { void run() throws Exception; }
+    private static void reject(Attempt action) throws Exception {
+        try { action.run(); throw new AssertionError("Invalid transfer accepted"); }
+        catch (IOException | IllegalArgumentException expected) { passed++; }
+    }
+    private static void archive(Path path,Map<String,byte[]> files) throws Exception {
+        try (var zip=new ZipOutputStream(Files.newOutputStream(path))) {
+            for (var entry:files.entrySet()) {
+                zip.putNextEntry(new ZipEntry(entry.getKey())); zip.write(entry.getValue()); zip.closeEntry();
+            }
+        }
+    }
+    private static void transfer() throws Exception {
+        var cache=Files.createDirectory(ROOT.resolve("exchange"));
+        var doc=copy(PackLoader.document(MOD.resolve("media/data/packs/vanilla_b42")));
+        doc.put("PTBR",new HashMap<>(lang(doc,"EN"))); doc.put("FR",new HashMap<>(lang(doc,"RU")));
+        Path zip=cache.resolve("pack.zip");
+        for (boolean mod:List.of(false,true)) {
+            Path out=PackTransfer.export(cache,doc,mod);
+            var received=PackTransfer.read(out);
+            eq(new EditSession(doc).wireJson(),new EditSession(received).wireJson()); passed++;
+        }
+        var valid=new LinkedHashMap<String,byte[]>();
+        for (var entry:PackWriter.files(doc).entrySet()) if (entry.getValue()!=null)
+            valid.put(entry.getKey(),MiniJsonWriter.write(entry.getValue()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        archive(zip,valid); PackTransfer.read(zip);
+        for (String file:List.of("../pack.json","/pack.json","C:/pack.json","\\pack.json","chapters/../../pack.json","a.lua","a.JAR","x/evil.ps1","lang/ru.json","index.json","mod.info","odd.json")) {
+            valid.put(file,new byte[0]); archive(zip,valid); valid.remove(file); reject(()->PackTransfer.read(zip));
+        }
+        var bomb=new LinkedHashMap<>(valid);
+        for (int i=0;i<8;i++) bomb.put("lang/Z"+(char)('A'+i)+".json",("{}"+" ".repeat(2097150)).getBytes());
+        archive(zip,bomb); reject(()->PackTransfer.read(zip));
+        bomb=new LinkedHashMap<>(valid); bomb.put("lang/DE.json",("{}"+" ".repeat(2097152)).getBytes());
+        archive(zip,bomb); reject(()->PackTransfer.read(zip));
+        bomb=new LinkedHashMap<>(valid);
+        for (int i=0;i<257;i++) bomb.put("lang/Z"+(char)('A'+i/26)+(char)('A'+i%26)+".json","{}".getBytes());
+        archive(zip,bomb); reject(()->PackTransfer.read(zip));
+        var ch=find(doc,"chapters","v_day_one"); var q=find(ch,"quests","v_first_page");
+        var session=new EditSession(doc); String before=session.wireJson();
+        var wrong=new ByteArrayOutputStream();
+        try (var gzip=new GZIPOutputStream(wrong)) { gzip.write("{\"version\":1,\"crc32\":0}".getBytes()); }
+        reject(()->PackTransfer.paste(doc,"v_day_one","KXQ1:"+Base64.getEncoder().encodeToString(wrong.toByteArray())));
+        for (var part:List.of(q,ch)) {
+            String code=PackTransfer.share(doc,part==ch?"chapter":"quest",(String)part.get("id"));
+            eq(true,code.startsWith("KXQ1:"));
+            reject(()->PackTransfer.paste(doc,"v_day_one",code.substring(0,code.length()-5)+"AAAAA"));
+            var draft=PackTransfer.paste(session.draft(),"v_day_one",code);
+            var book=new PackLoader(Set.of()).load(MOD,Map.of("vanilla_b42",draft));
+            eq(97+(part==ch?rows(ch,"quests").size():1),book.quests().size());
+            for (String lang:languages(doc)) eq(true,lang(draft,lang).size()>lang(doc,lang).size());
+            session.apply(draft); eq(true,session.undo()); eq(before,session.wireJson()); eq(false,session.undo()); passed++;
+        }
+        eq(98,new PackLoader(Set.of()).load(MOD,Map.of("vanilla_b42",PackTransfer.paste(doc,"v_day_one",MiniJsonWriter.write(q)))).quests().size());
+        var fresh=create("fresh","Title","A","EN",false,"Step","Check");
+        for (var c:rows(doc,"chapters")) {
+            var imported=PackTransfer.paste(fresh,"fresh",PackTransfer.share(doc,"chapter",(String)c.get("id")));
+            eq(languages(doc),languages(imported));
+            eq(rows(c,"quests").size(),rows(rows(imported,"chapters").getLast(),"quests").size());
+        }
+        passed++;
+        var compressed=new ByteArrayOutputStream();
+        try (var gz=new GZIPOutputStream(compressed)) { gz.write(new byte[2097153]); }
+        reject(()->PackTransfer.paste(doc,"v_day_one","KXQ1:"+Base64.getEncoder().encodeToString(compressed.toByteArray())));
+        q.put("dependencies",List.of("v_first_page"));
+        valid.put("chapters/v_day_one.json",MiniJsonWriter.write(ch).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        archive(zip,valid); reject(()->PackTransfer.read(zip));
+        q.remove("dependencies"); q.put("script","x");
+        valid.put("chapters/v_day_one.json",MiniJsonWriter.write(ch).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        archive(zip,valid); reject(()->PackTransfer.read(zip));
+        eq(false,Files.exists(cache.resolve("Lua")));
+        var client=new LiveProgressStore(); client.cache(cache); client.reloadFromDisk(MOD,Set.of());
+        var added=create("network_pack","Title","A","EN",false,"First","Tick");
+        client.receive("snapshot","f:user=Alex;"); client.receive("editor_access","false:1:1");
+        client.receive("pack_published","network_pack:1:"+MiniJsonWriter.write(added)); client.drain();
+        eq(98,client.getSnapshot().book().quests().size()); eq(false,client.canEdit());
+        eq(false,Files.exists(cache.resolve("Lua"))); client.disconnect(); client.drain();
+        eq(97,client.getSnapshot().book().quests().size()); passed++;
     }
 
     private static void inspect() throws Exception {

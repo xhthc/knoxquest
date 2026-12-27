@@ -123,8 +123,7 @@ public final class PackWriter {
     public static Revision save(Path packs,String packId,Map<String,Object> data,Set<String> previous) throws IOException {
         return write(packs,packId,data,previous,null);
     }
-    private static Revision write(Path packs,String packId,Map<String,Object> data,Set<String> previous,Path index) throws IOException {
-        if (!id(packId).equals(((Map<?,?>)data.get("pack")).get("id"))) throw new IllegalArgumentException("Wrong pack");
+    public static Map<String,Object> files(Map<String,Object> data) {
         var files=new LinkedHashMap<String,Object>();
         files.put("pack.json",data.get("pack"));
         files.put("chapter_groups.json",Map.of("groups",data.get("groups")));
@@ -132,12 +131,17 @@ public final class PackWriter {
         files.put("emergency_items.json",emergency.isEmpty()?null:Map.of("items",emergency));
         var languages=EditSession.languages(data);
         for (String locale:languages) files.put("lang/"+locale+".json",data.get(locale));
-        // Only remove languages owned by the previous save or export.
-        for (String code:previous) if (ClientPrefs.validLanguage(code) && !data.containsKey(code)) files.put("lang/"+code+".json",null);
         for (String part:List.of("chapters","tables")) for (Object obj:(List<?>)data.get(part)) {
             String name=(part.equals("tables")?"reward_tables/":"chapters/")+id(((Map<?,?>)obj).get("id"))+".json";
             if (files.put(name,obj)!=null) throw new IllegalArgumentException("Duplicate file: "+name);
         }
+        return files;
+    }
+    private static Revision write(Path packs,String packId,Map<String,Object> data,Set<String> previous,Path index) throws IOException {
+        if (!id(packId).equals(((Map<?,?>)data.get("pack")).get("id"))) throw new IllegalArgumentException("Wrong pack");
+        var files=files(data);
+        // Only remove languages owned by the previous save or export.
+        for (String code:previous) if (ClientPrefs.validLanguage(code) && !data.containsKey(code)) files.put("lang/"+code+".json",null);
         Path root=packs.toAbsolutePath().normalize();
         if (!root.equals(root.toRealPath()) || Files.isSymbolicLink(root)) throw new IOException("Redirected packs root");
         Path dir=checked(root,root.resolve(packId));
@@ -151,7 +155,7 @@ public final class PackWriter {
         }
         if (index!=null) {
             var exported=new TreeMap<String,Boolean>();
-            for (String code:languages) exported.put(code,true);
+            for (String code:EditSession.languages(data)) exported.put(code,true);
             targets.put(checked(root,index),exported);
         }
         var staged=new LinkedHashMap<Path,Path>();

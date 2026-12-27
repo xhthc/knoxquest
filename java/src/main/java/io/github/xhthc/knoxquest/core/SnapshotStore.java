@@ -52,7 +52,7 @@ public class SnapshotStore implements ProgressStore {
     public Book validate(String id,Map<String,Object> data) throws IOException {
         var source=new HashMap<>(documents);
         source.put(id,data);
-        return new PackLoader(mods,roots).users(users,indexed).preview(book.root(),source,id);
+        return new PackLoader(mods,roots).publications(publishedPacks.keySet()).users(users,indexed).preview(book.root(),source,id);
     }
     public RenderSnapshot reload() { return reloadFromDisk(book.root(),mods,roots); }
 
@@ -64,7 +64,7 @@ public class SnapshotStore implements ProgressStore {
         for (Object value:PackWriter.index(cache)) ids.add(PackWriter.id(value));
         ids.add(id);
         var source=new HashMap<>(publishedPacks); source.put(id,data);
-        new PackLoader(mods,roots).users(root,ids).preview(book.root(),source,id);
+        new PackLoader(mods,roots).publications(publishedPacks.keySet()).users(root,ids).preview(book.root(),source,id);
         PackWriter.install(cache,id,data,overwrite);
         var snap=reload();
         if (!snap.errors().isEmpty()) throw new IOException(snap.errors().getFirst());
@@ -113,18 +113,18 @@ public class SnapshotStore implements ProgressStore {
                     if (!ids.add(PackWriter.id(value))) throw new IllegalArgumentException("Duplicate pack: "+value);
                 } catch (IllegalArgumentException ex) { problems.add(ex.getMessage()); }
             } catch (Exception ex) { problems.add(ex.toString()); }
-            var loader=new PackLoader(mods,roots).users(path,ids);
+            var loader=new PackLoader(mods,roots).publications(publishedPacks.keySet()).users(path,ids);
             Book next;
             try { next=loader.load(root,publishedPacks); }
             catch (Exception bad) {
                 if (ids.isEmpty() || catalog!=null && errors.isEmpty()) throw bad;
                 // Cold start: isolate malformed entries without discarding healthy neighbours.
                 var accepted=new LinkedHashSet<String>();
-                loader=new PackLoader(mods,roots); next=loader.load(root,publishedPacks);
+                loader=new PackLoader(mods,roots).publications(publishedPacks.keySet()); next=loader.load(root,publishedPacks);
                 for (String id:ids) {
                     accepted.add(id);
                     try {
-                        var candidate=new PackLoader(mods,roots).users(path,accepted);
+                        var candidate=new PackLoader(mods,roots).publications(publishedPacks.keySet()).users(path,accepted);
                         next=candidate.load(root,publishedPacks); loader=candidate;
                     } catch (Exception ex) { accepted.remove(id); problems.add(id+": "+ex); }
                 }

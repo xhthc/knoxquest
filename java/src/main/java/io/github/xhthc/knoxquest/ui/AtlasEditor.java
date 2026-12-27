@@ -157,6 +157,15 @@ final class AtlasEditor {
         Book next=store.validate(pack,data);
         session.apply(data); preview=next; error=status="";
     }
+    void pasteCode(String text) throws IOException {
+        if (!allowed() || busy()) throw new IOException(ui("Conflict"));
+        apply(PackTransfer.paste(session.draft(),chapter,text)); resetSelection(); a.fit=true;
+        status=ui("Imported");
+    }
+    void imported(Map<String,Object> doc) throws IOException {
+        if (mp) { apply(doc); token=""; status=ui("SaveFirst"); }
+        else if (!offline) save("Save");
+    }
     private void save(String action) throws IOException {
         if (pending!=null && !action.equals("Export")) return;
         var data=session.draft(); store.validate(pack,data);
@@ -179,7 +188,7 @@ final class AtlasEditor {
         else {
             Path packs=store.directory(pack).getParent();
             if (offline && packs.equals(a.book.root().resolve("media/data/packs")) || !PackWriter.writable(store.cache(),store.directory(pack))) {
-                status=ui("ReadOnly"); open("","","SaveCopy","Export","Cancel"); return;
+                status=ui("ReadOnly"); open("","","SaveCopy","ExportZip","Cancel"); return;
             }
             if (offline) {
                 var change=PackWriter.save(packs,pack,data,store.document(pack).keySet());
@@ -215,6 +224,12 @@ final class AtlasEditor {
                     if (action.equals("NewPack")) a.packs.create=true;
                 }
                 case "Save","Validate","Export" -> save(action);
+                case "Transfer" -> {
+                    if (busy()) return;
+                    a.packs=new PackDialog(a,store,false); a.packs.transfer();
+                }
+                case "ExportZip" -> PackDialog.export(a,store,session.draft(),false);
+                case "Code" -> { KnoxQuestOverlay.copyText(PackTransfer.share(session.draft(),kind,id)); a.toast(ui("Copied")); }
                 case "Publish" -> {
                     if (!token.isEmpty() && !session.dirty() && store.ready() && revision==store.packRevision()) {
                         store.action("editor_publish",pack+":"+revision+":"+token); status=ui("Pending");
@@ -371,7 +386,7 @@ final class AtlasEditor {
                 if (hot || current) a.d.addRectFilled(1,y,a.left-1,y+32,a.card);
                 a.icon(c.icon(),22,y+16,20,255);
                 a.small(42,y+8,current?a.brass:a.ink,a.shorten(a.label,a.tr(c.titleKey()),a.left-51));
-                if (hot && a.context) open("chapter",c.id(),"Properties","Up","Down","Delete");
+                if (hot && a.context) open("chapter",c.id(),"Properties","Code","Up","Down","Delete");
                 if (a.pressed(hot)) { chapter=c.id(); selection.clear(); a.fit=true; }
                 y+=32;
             }
@@ -395,9 +410,9 @@ final class AtlasEditor {
             if (disabled(name) && a.hit(x,10,width-5,34)) a.worldHint();
             if (a.button(x,10,width-5,34,text,name.equals("Save") && session.dirty(),enabled)) {
                 if (name.equals("More")) {
-                    if (mp) open("","","Load","Packs","SaveCopy","Export","Exit");
-                    else if (offline) open("","","Packs","SaveCopy","Export","Grant","Revoke","Inspect","Exit");
-                    else open("","","Packs","SaveCopy","Export","Exit");
+                    if (mp) open("","","Load","Packs","Transfer","SaveCopy","Export","Exit");
+                    else if (offline) open("","","Packs","Transfer","SaveCopy","Export","Grant","Revoke","Inspect","Exit");
+                    else open("","","Packs","Transfer","SaveCopy","Export","Exit");
                 }
                 else run(name);
             }
@@ -506,7 +521,7 @@ final class AtlasEditor {
                 case "" -> open("","","NewQuest","Paste","Detached","Link","Header","Zone","Generate");
                 case "quest" -> {
                     selection.clear(); selection.add(target);
-                    open(hit,target,"Properties","AddDep","RemoveDep","Duplicate","Copy","CopyId","Complete","Reset","Delete");
+                    open(hit,target,"Properties","AddDep","RemoveDep","Duplicate","Copy","Code","CopyId","Complete","Reset","Delete");
                 }
                 case "link" -> open(hit,target,"CopyId","Delete");
                 default -> open(hit.equals("resize")?"zone":hit,target,"Properties","Delete");

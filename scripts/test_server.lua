@@ -2014,6 +2014,23 @@ local function vanilla()
     S.handle(admin,'open_crate',{itemId=oldCrate.id,revision=1})
     assert(#bag==5 and not saved.admin.crates[key] and admin.messages.reward_delivered=='Base.GranolaBar=2',
         'Phase 5.1 crate did not redeem after loading the Phase 5.2 guide')
-    return 'shipped packs='..#D.packs..', quests='..total
+    local shippedCount=#D.packs
+    local localPack=[=[{"pack":{"id":"camp","priority":0,"nameKey":"title","author":"tester","version":"1"},
+        "groups":[{"id":"camp_g","titleKey":"title","order":0,"icon":"Base.Pen"}],"tables":[],"emergency":[],"DE":{"title":"Lager"},
+        "chapters":[{"id":"camp_ch","groupId":"camp_g","titleKey":"title","icon":"Base.Pen","order":1,"quests":[
+        {"id":"camp_q","titleKey":"title","descKey":"title","icon":"Base.Pen","tasks":[{"id":"t","type":"CHECKMARK"}]}]}]}]=]
+    local author=player('author')
+    S.handle(admin,'editor_grant_role',{value='author'})
+    local args={packId='camp',baseRevision=1,transfer='camp',part=1,total=1,data=localPack}
+    S.handle(author,'editor_save_draft',args)
+    assert(not author.messages.editor_saved and not D.ids.camp,'new MP pack needs admin')
+    admin.messages.editor_saved=nil
+    S.handle(admin,'editor_save_draft',args)
+    assert(admin.messages.editor_saved and not D.ids.camp,'admin draft should stay private')
+    S.handle(admin,'editor_publish',{value=savedKey(admin.messages.editor_saved,'camp')})
+    assert(D.quests.camp_q and packets.snapshot.revision==2,'missing user publication')
+    saved,private=copySave(saved),copySave(private); Events.OnInitGlobalModData.fire()
+    assert(D.quests.camp_q and #D.order==total+1,'user publication lost on restart')
+    return 'shipped packs='..shippedCount..', quests='..total..', user discovery and admin publication'
 end
 return true,vanilla()

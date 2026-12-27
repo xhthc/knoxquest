@@ -63,6 +63,8 @@ java/src/main/java/io/github/xhthc/knoxquest/core/SnapshotStore.java
 java/src/main/java/io/github/xhthc/knoxquest/editor/EditSession.java
 java/src/main/java/io/github/xhthc/knoxquest/editor/EditorHistory.java
 java/src/main/java/io/github/xhthc/knoxquest/editor/MiniJsonWriter.java
+java/src/main/java/io/github/xhthc/knoxquest/editor/PackSchema.java
+java/src/main/java/io/github/xhthc/knoxquest/editor/PackTransfer.java
 java/src/main/java/io/github/xhthc/knoxquest/editor/PackWriter.java
 java/src/main/java/io/github/xhthc/knoxquest/runtime/ItemLookup.java
 java/src/main/java/io/github/xhthc/knoxquest/runtime/ItemTextureCache.java

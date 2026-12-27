@@ -13,6 +13,8 @@ public final class PackLoader {
     private final Map<String,Path> roots;
     private Path users;
     private Collection<String> indexed=List.of();
+    private Set<String> remote=Set.of();
+    PackLoader publications(Set<String> ids) { remote=ids; return this; }
     PackLoader users(Path path,Collection<String> ids) { users=path; indexed=ids; return this; }
     final Map<String,Path> directories=new HashMap<>();
     final Map<String,Map<String,Object>> documents=new HashMap<>();
@@ -121,6 +123,11 @@ public final class PackLoader {
                 register(path,read(path.resolve("pack.json")));
             }
         }
+        for (String id:remote) if (!directories.containsKey(id)) {
+            var doc=overrides.get(id);
+            io.github.xhthc.knoxquest.editor.PackSchema.validate(doc);
+            register(Path.of(".server",PackWriter.id(id)),map(doc.get("pack")));
+        }
         require(directories.keySet().containsAll(overrides.keySet()),"Unknown or disabled pack");
         packs.sort(Comparator.comparingInt(Pack::priority).reversed().thenComparing(Pack::id));
         Path tr = root.resolve("media/lua/shared/Translate");
@@ -183,6 +190,23 @@ public final class PackLoader {
     }
 
     private String key(String raw) { return localKeys.getOrDefault(raw,raw); }
+    /** Validate a detached document before assigning a directory or filtering missing mods. */
+    public static void validateDocument(Map<String,Object> doc) throws IOException {
+        var loader=new PackLoader(Set.of());
+        var manifest=map(doc.get("pack"));
+        String id=id(manifest);
+        loader.editing=id; loader.overrides=Map.of(id,doc);
+        loader.register(Path.of(id),manifest);
+        require(ClientPrefs.validLanguage(str(manifest,"defaultLanguage","EN")),"Invalid defaultLanguage");
+        List<Map<String,String>> dicts=new ArrayList<>();
+        for (String code:EditSession.languages(doc)) {
+            var dict=EditSession.lang(doc,code);
+            dict.forEach((key,value)->require(!key.isBlank() && key.length()<=1024 && key.chars().noneMatch(Character::isISOControl)
+                    && value!=null && !value.isBlank(),"Invalid translation: "+key));
+            dicts.add(dict);
+        }
+        loader.loadPack(doc,loader.packs.getFirst(),theme(Map.of()),dicts);
+    }
     private String optionalKey(Map<String,Object> row,String name) {
         Object raw=row.getOrDefault(name,"");
         require(raw instanceof String s && s.length()<=1024 && s.chars().noneMatch(c->c<32 || c==127),"Invalid "+name);

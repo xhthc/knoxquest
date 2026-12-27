@@ -65,12 +65,16 @@ function S.publications(p)
     end
 end
 
+local function owner(id)
+    return D.roots[id] and D.roots[id].mod or '$user'
+end
+
 local function prepare(id,chunks)
     local published={}
     for key,record in pairs(S.editor.published) do if key~=id then published[key]=record end end
-    if chunks then published[id]={mod=D.roots[id].mod,chunks=chunks} end
+    if chunks then published[id]={mod=owner(id),chunks=chunks} end
     local catalog=D.prepare(D.extra,published,id)
-    assert(catalog.roots[id] and catalog.roots[id].mod==D.roots[id].mod,'Missing pack or owner changed')
+    assert(catalog.roots[id] and catalog.roots[id].mod==owner(id),'Missing pack or owner changed')
     return catalog
 end
 
@@ -84,7 +88,7 @@ local function update(p,c,cmd,id,chunks,transfer)
     if cmd=='editor_save_draft' then
         local token=getRandomUUID()
         store.drafts[id]=store.drafts[id] or {}
-        store.drafts[id][c.name]={mod=D.roots[id].mod,chunks=chunks,revision=store.revision,token=token}
+        store.drafts[id][c.name]={mod=owner(id),chunks=chunks,revision=store.revision,token=token}
         S.activity(c,cmd,id)
         S.send(p,'editor_saved',{data=id..':'..store.revision..':'..token..':'..transfer})
         return
@@ -116,7 +120,7 @@ end
 local function upload(p,c,cmd,a)
     local current=c.upload
     c.upload=nil
-    if not K.packId(a.packId) or not D.ids[a.packId] then return 'unknown pack' end
+    if not K.packId(a.packId) or not D.ids[a.packId] and not S.admin(p) then return 'unknown pack' end
     if a.baseRevision~=S.editor.revision then return 'stale revision' end
     local part,done=K.packPart(current,cmd,a)
     if not part then return 'invalid transfer' end
@@ -200,15 +204,16 @@ function S.editorCommand(p,c,cmd,a)
     end
     local id,base,token=string.match(value,'^([a-z0-9_]+):([0-9]+):([%w_%-]+)$')
     if cmd~='editor_publish' then id=value end
-    if not K.packId(id) or not D.ids[id] then return 'unknown pack' end
+    if not K.packId(id) or not D.ids[id] and not S.admin(p) then return 'unknown pack' end
     if cmd=='editor_reload' then
         if isServer() or isClient() then return 'denied' end
+        if not D.ids[id] and not D.indexed(id) then return 'unknown pack' end
         return update(p,c,cmd,id,nil)
     end
     local store=S.editor
     local draft=store.drafts[id] and store.drafts[id][c.name]
     if not draft then return 'no draft' end
-    if draft.mod~=D.roots[id].mod or type(draft.chunks)~='table' or #draft.chunks==0 or not K.transferId(draft.token) then
+    if draft.mod~=owner(id) or type(draft.chunks)~='table' or #draft.chunks==0 or not K.transferId(draft.token) then
         return 'invalid draft'
     end
     if cmd=='editor_load_draft' then

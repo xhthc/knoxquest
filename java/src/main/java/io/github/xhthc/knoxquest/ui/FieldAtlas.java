@@ -37,6 +37,14 @@ final class FieldAtlas {
     private RenderSnapshot previous;
     AtlasEditor editor;
     PackDialog packs;
+    private double toastUntil;
+    private String toast;
+    void toast(String message) { toast=message; toastUntil=ImGui.getTime()+3.6; }
+    String currentPack() {
+        if (editor!=null) return editor.pack;
+        if (chapter!=null) for (var group:book.groups()) if (group.id().equals(chapter.groupId())) return group.packId();
+        return null;
+    }
     boolean menuEdit() { return prefs.menuEdit(inGame,multiplayer); }
     boolean mayEdit(LiveProgressStore live) { return menuEdit() || inGame && live.canEdit() && live.ready(); }
     void worldHint() { hint=ui("EditorWorldOnly"); }
@@ -379,6 +387,11 @@ final class FieldAtlas {
                 if (dialog!=null && packs==dialog) {
                     mx=pointerX; my=pointerY; click=primary; this.wheel=scroll; blocked=false;
                     dialog.draw();
+                }
+                if (toast!=null && ImGui.getTime()<toastUntil) {
+                    float span=min(w-24,width(label,toast)+32),x=(w-span)/2;
+                    box(x,10,span,38,panel,rim); small(x+16,20,ink,shorten(label,toast,span-32));
+                    if (!reduced) QuestFxLayer.renderToastTimerBar(fxDraw.bind(d),x,10,span,38,3.6f-(float)(toastUntil-ImGui.getTime()),3.6f,line,brass,1);
                 }
             } finally { context=false; inspectKey=0; ImGui.end(); }
         }
@@ -961,8 +974,13 @@ final class FieldAtlas {
         }
         if (button(col,y+266,375,31,ui("Reload")+"  Ctrl+R",false,true)) KnoxQuestOverlay.reloadData();
         rule(x,y+348,x+width);
-        if (store instanceof LiveProgressStore live && button(col,y+352,375,32,ui("EditorPacks"),false,mayEdit(live))) {
-            sheet=Panel.NONE; packs=new PackDialog(this,live,false);
+        if (store instanceof LiveProgressStore live) {
+            if (button(col,y+352,182,32,ui("EditorPacks"),false,mayEdit(live))) {
+                sheet=Panel.NONE; packs=new PackDialog(this,live,false);
+            }
+            if (button(col+190,y+352,185,32,ui("EditorTransfer"),false,mayEdit(live))) {
+                sheet=Panel.NONE; packs=new PackDialog(this,live,false); packs.transfer();
+            }
         }
         if (hit(x,y,375,30)) hint=ui("FontRestart");
     }
