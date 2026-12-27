@@ -73,6 +73,7 @@ public final class EditSession {
     public String json() { return MiniJsonWriter.write(current); }
     public String wireJson() { return MiniJsonWriter.compact(current); }
     public boolean dirty() { return current!=saved; }
+    public void unsaved() { saved=null; }
     /** A reply belongs to the submitted history state even after undo or subsequent edits. */
     public Runnable beginSave() {
         var submitted=current;
@@ -102,6 +103,7 @@ public final class EditSession {
     }
     @SuppressWarnings("unchecked")
     public static List<Map<String,Object>> rows(Map<String,Object> data,String field) {
+        if (data.containsKey(field)) return (List<Map<String,Object>>)data.get(field);
         return (List<Map<String,Object>>)data.computeIfAbsent(field,k->new ArrayList<>());
     }
     public static Map<String,Object> find(Map<String,Object> data,String field,String id) {

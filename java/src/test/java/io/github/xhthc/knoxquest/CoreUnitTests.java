@@ -36,6 +36,7 @@ public final class CoreUnitTests {
             vanilla();
             userPacks();
             transfer();
+            boundaries();
             System.out.println("[PASS] CoreUnitTests: " + passed + " assertion groups passed.");
         } finally {
             try (var paths=Files.walk(sandbox)) {
@@ -159,6 +160,123 @@ public final class CoreUnitTests {
         eq(98,client.getSnapshot().book().quests().size()); eq(false,client.canEdit());
         eq(false,Files.exists(cache.resolve("Lua"))); client.disconnect(); client.drain();
         eq(97,client.getSnapshot().book().quests().size()); passed++;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void boundaries() throws Exception {
+        var cache=Files.createDirectory(ROOT.resolve("boundaries"));
+        var store=new LiveProgressStore(); store.cache(cache); store.mainMenu(true); store.drain(); store.reloadFromDisk(MOD,Set.of());
+        var doc=create("offline","Local","A","EN",true,"Read","Tick"); store.installUser(doc,false);
+        var dir=store.directory("offline"); Path index=dir.resolveSibling("index.json");
+        String old=Files.readString(index),before=Files.readString(dir.resolve("lang/EN.json"));
+        store.mainMenu(false); store.receive("admin_snapshot","f:user=Alex;"); store.receive("editor_access","true:0:0"); store.drain();
+        var original=store.getSnapshot().book();
+        var revised=copy(doc); lang(revised,"EN").put("name","Changed");
+        store.installUser(revised,true); eq("editor_reload:offline",store.poll());
+        eq(true,original==store.getSnapshot().book()); eq(true,original==store.reload().book());
+        store.receive("editor_reload_failed","offline:rejected"); store.drain();
+        eq(old,Files.readString(index)); eq(before,Files.readString(dir.resolve("lang/EN.json"))); passed++;
+        // Simulate an unavailable index backup while the directory can still be restored.
+        store.installUser(revised,true); eq("editor_reload:offline",store.poll());
+        var backup=index.resolveSibling("index.json.bak");
+        var held=Files.move(backup,cache.resolve("held"));
+        store.receive("editor_reload_failed","offline:rejected"); store.drain();
+        eq(before,Files.readString(dir.resolve("lang/EN.json")));
+        boolean locked=false;
+        try (var channel=java.nio.channels.FileChannel.open(index.resolveSibling(".index.lock"),StandardOpenOption.WRITE)) {
+            try (var lock=channel.tryLock()) { locked=lock==null; }
+            catch (java.nio.channels.OverlappingFileLockException busy) { locked=true; }
+        }
+        Files.move(held,backup); store.disconnect(); store.drain();
+        eq(before,Files.readString(dir.resolve("lang/EN.json"))); eq(old,Files.readString(index)); eq(true,locked); passed++;
+        store.receive("admin_snapshot","f:user=Alex;"); store.receive("editor_access","true:0:0"); store.drain();
+        var previous=store.getSnapshot().book();
+        store.installUser(revised,true); eq("editor_reload:offline",store.poll());
+        store.receive("admin_snapshot","f:user=Alex;"); store.receive("editor_access","true:1:0"); store.drain();
+        eq(true,previous==store.getSnapshot().book()); eq(false,store.ready());
+        store.disconnect(); store.drain(); eq(before,Files.readString(dir.resolve("lang/EN.json"))); passed++;
+        store.receive("admin_snapshot","f:user=Alex;"); store.receive("editor_access","true:0:0"); store.drain();
+        var extra=create("added","Extra","A","EN",false,"Read","Tick");
+        store.installUser(extra,false); store.disconnect(); store.drain();
+        eq(false,Files.exists(dir.resolveSibling("added"))); eq(old,Files.readString(index)); passed++;
+        var unsupported=copy(extra); ((Map<String,Object>)unsupported.get("pack")).put("requiresMods",List.of("Absent"));
+        store.mainMenu(true); store.drain(); reject(()->store.installUser(unsupported,false)); eq(old,Files.readString(index));
+        store.mainMenu(false); store.multiplayer(true);
+        store.receive("admin_snapshot","f:user=Alex;"); store.receive("editor_access","true:0:0"); store.drain();
+        eq(97,store.getSnapshot().book().quests().size()); store.claimAll(); eq("claim_all",store.poll());
+        store.installUser(extra,false); eq(97,store.reload().book().quests().size());
+        eq(true,store.validate("added",extra).quests().containsKey("added"));
+        Files.delete(dir.resolve("lang/EN.json"));
+        store.receive("admin_snapshot","f:user=Alex;p:offline=1;"); store.receive("editor_access","true:0:0"); store.drain();
+        eq(false,store.ready()); eq(false,store.reload().errors().isEmpty()); eq(false,store.ready());
+        Files.writeString(dir.resolve("lang/EN.json"),before);
+        eq(1,store.reloadFromDisk(MOD,Set.of(),Map.of()).book().quests().size());
+        eq(true,store.ready()); eq(0L,store.packRevision()); passed++;
+        store.claimAll(); eq("claim_all:vanilla_b42",store.poll()); passed++;
+        store.installUser(revised,true); store.reload();
+        eq("Local",lang(store.document("offline"),"EN").get("name"));
+        var draft=cache.resolve("KnoxQuest/drafts/offline");
+        eq("Changed",lang(PackLoader.document(draft),"EN").get("name"));
+        reject(()->store.installUser(revised,false)); store.installUser(revised,true);
+        eq("Changed",lang(PackLoader.document(draft.resolveSibling("offline.bak")),"EN").get("name"));
+        store.disconnect(); store.drain();
+        store.receive("admin_snapshot","f:user=Alex;p:offline=1;"); store.receive("editor_access","true:0:0"); store.drain();
+        eq("Local",lang(store.document("offline"),"EN").get("name")); eq(old,Files.readString(index));
+        eq(false,Files.exists(dir.resolveSibling("added"))); passed++;
+        store.pin("offline"); var active=store.getSnapshot().book();
+        store.receive("admin_snapshot","f:user=Alex;"); store.drain();
+        eq(true,active==store.getSnapshot().book()); eq(false,store.ready());
+        store.receive("editor_access","true:1:2"); store.drain();
+        store.receive("pack_published","added:1:"+MiniJsonWriter.write(extra)); store.drain();
+        eq(true,active==store.getSnapshot().book()); eq(List.of("offline"),store.getSnapshot().pinnedQuestIds());
+        store.receive("pack_published","offline:1:{}"); store.drain();
+        eq(true,active==store.getSnapshot().book()); eq(0L,store.packRevision()); eq(false,store.ready());
+        eq(true,store.user("offline")); eq(List.of("offline"),store.getSnapshot().pinnedQuestIds()); passed++;
+        store.receive("pack_published","offline:1:"+MiniJsonWriter.write(revised)); store.drain();
+        eq(2,store.getSnapshot().book().quests().size()); eq(1L,store.packRevision());
+        eq("Changed",lang(store.document("offline"),"EN").get("name")); eq(false,store.user("offline"));
+        eq(List.of("offline"),store.getSnapshot().pinnedQuestIds()); eq(true,store.ready()); passed++;
+        Files.delete(dir.resolve("lang/EN.json"));
+        store.mainMenu(true); store.multiplayer(false); store.drain();
+        eq(false,store.hasPack("added")); eq(false,store.hasPack("offline")); eq(97,store.getSnapshot().book().quests().size());
+        eq(false,store.getSnapshot().errors().isEmpty()); passed++;
+        Files.writeString(dir.resolve("lang/EN.json"),before); store.reload();
+        store.mainMenu(false); eq(false,store.canEdit()); eq(null,store.poll()); passed++;
+        Files.writeString(index,"{\"packs\":[\"bad/\",\"offline\"]}");
+        var prior=store.getSnapshot().book();
+        store.receive("snapshot","f:user=Alex;"); store.receive("editor_access","true:1:1");
+        store.receive("pack_published","offline:1:"+MiniJsonWriter.write(revised)); store.drain();
+        eq(0L,store.packRevision()); eq(true,prior==store.getSnapshot().book()); eq("Local",lang(store.document("offline"),"EN").get("name")); passed++;
+        Files.writeString(index,old);
+        Files.delete(dir.resolve("lang/EN.json"));
+        var cold=new LiveProgressStore(); cold.cache(cache); var failed=cold.reloadFromDisk(MOD,Set.of());
+        eq(false,failed.errors().isEmpty()); eq(97,failed.book().quests().size()); passed++;
+        Files.writeString(dir.resolve("lang/EN.json"),before);
+        var chapters=dir.resolve("chapters"); var outside=Files.move(chapters,cache.resolve("moved_chapters"));
+        try {
+            try { Files.createSymbolicLink(chapters,outside); }
+            catch (FileSystemException denied) {
+                if (!System.getProperty("os.name").startsWith("Windows")) throw denied;
+                eq(0,new ProcessBuilder("cmd.exe","/c","mklink","/J",chapters.toString(),outside.toString()).start().waitFor());
+            }
+            eq(97,cold.reload().book().quests().size()); eq(false,cold.getSnapshot().errors().isEmpty()); passed++;
+        } finally { Files.deleteIfExists(chapters); Files.move(outside,chapters); }
+        var task=rows(rows(rows(revised,"chapters").getFirst(),"quests").getFirst(),"tasks").getFirst();
+        task.put("z",.5); reject(()->PackSchema.validate(revised)); task.remove("z");
+        task.put("radius",-1); reject(()->PackSchema.validate(revised)); task.remove("radius");
+        task.put("unit","minutes"); reject(()->PackSchema.validate(revised)); task.remove("unit");
+        lang(revised,"EN").put("name","X".repeat(65537)); reject(()->PackSchema.validate(revised));
+        var zip=PackTransfer.export(cache,doc,false);
+        byte[] raw=Files.readAllBytes(zip);
+        int i=0;
+        while (!(raw[i]==80 && raw[i+1]==75 && raw[i+2]==1 && raw[i+3]==2)) i++;
+        for (int delta:List.of(10,20,24)) {
+            raw[i+delta]^=1; Files.write(zip,raw); reject(()->PackTransfer.read(zip)); raw[i+delta]^=1;
+        }
+        String code=PackTransfer.share(doc,"quest","offline");
+        byte[] body=Base64.getDecoder().decode(code.substring(5));
+        var longer=Arrays.copyOf(body,body.length+10); System.arraycopy(body,body.length-8,longer,body.length+2,8);
+        reject(()->PackTransfer.paste(doc,"offline","KXQ1:"+Base64.getEncoder().encodeToString(longer)));
     }
 
     private static void inspect() throws Exception {
@@ -397,8 +515,9 @@ public final class CoreUnitTests {
         store.receive("editor_access","false:3:2"); store.drain(); eq(true,store.canEdit());
         store.saveLocal(root,"example_pack",d); eq("editor_reload:example_pack",store.poll());
         store.receive("editor_access","true:5:0"); store.drain();
+        eq(false,store.ready()); eq(4L,store.packRevision());
+        store.receive("editor_reloaded","example_pack:5"); store.drain(); eq(true,store.ready());
         var installed=store.getSnapshot().book(); eq(1.25f,installed.quests().get("ex_welcome").size());
-        store.receive("editor_reloaded","example_pack:5"); store.drain(); eq(true,installed==store.getSnapshot().book());
         store.saveLocal(root,"example_pack",data); eq("editor_reload:example_pack",store.poll());
         Path theme=ROOT.resolve("media/data/theme.json"), hidden=theme.resolveSibling("theme.hidden");
         Files.move(theme,hidden);
@@ -584,7 +703,9 @@ public final class CoreUnitTests {
         var live=new LiveProgressStore(); live.reloadFromDisk(ROOT,Set.of());
         live.receive("snapshot","f:user=Test;"); live.receive("editor_access","true:0:0"); live.drain();
         eq(true,live.canEdit()); live.mainMenu(true); eq(false,live.active()); eq(false,live.canEdit());
-        live.action("claim_all",""); eq(null,live.poll()); live.mainMenu(false); eq(true,live.canEdit()); passed++;
+        live.action("claim_all",""); eq(null,live.poll()); live.mainMenu(false); eq(false,live.canEdit()); passed++;
+        live.drain(); live.receive("admin_snapshot","f:user=Old;"); live.receive("editor_access","true:0:0");
+        live.mainMenu(true); live.drain(); live.mainMenu(false); eq(false,live.canEdit()); eq(false,live.active()); passed++;
         eq(new ItemInspection.Rect(10,31,44,22),ItemInspection.icon(6,16,52,44,2));
         eq(new ItemInspection.Rect(21,20,22,44),ItemInspection.icon(6,16,52,44,.5f));
         eq("",ItemInspection.stack(1)); eq("2",ItemInspection.stack(2)); eq("42",ItemInspection.stack(42));

@@ -114,7 +114,10 @@ function S.snapshot(p,c,invitation)
     for _,name in ipairs(S.onlinePlayers(c)) do add('o:0',name) end
     local index=S.index(c)
     local count=0
-    for _,pack in ipairs(D.packs) do if S.editor.published[pack.id] then count=count+1 end end
+    for _,pack in ipairs(D.packs) do
+        if S.editor.published[pack.id] then count=count+1
+        elseif isServer() and D.roots[pack.id].mod=='$user' then add('p:'..pack.id,1) end
+    end
     S.send(p,'snapshot',{data=data,sequence=serial,part=part,serverActive=true,admin=S.admin(p),canEdit=S.canEdit(p,c),revision=S.editor.revision,
         publicationCount=count,trackLoot=index.LOOT~=nil or index.compost==true})
 end

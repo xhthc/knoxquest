@@ -57,10 +57,8 @@ final class PackDialog {
         if (!allowed() || mp && !store.admin()) throw new IOException(ui("AdminOnly"));
         if (!copy && a.editor!=null && a.editor.dirty()) throw new IOException(ui("SaveFirst"));
         String id=PackWriter.id(((Map<?,?>)data.get("pack")).get("id"));
-        PackSchema.validate(data);
         store.installUser(data,overwrite);
-        a.editPack(store,id);
-        a.editor.imported(data);
+        a.packs=null; a.startTravel(); a.editor=new AtlasEditor(a,store,id,data);
     }
     private void exchange(float x,float y,float width) throws IOException {
         if (conflict!=null) {
@@ -95,7 +93,7 @@ final class PackDialog {
                 if (a.editor!=null && a.editor.dirty()) throw new IOException(ui("SaveFirst"));
                 var doc=PackTransfer.read(file);
                 String key=PackWriter.id(((Map<?,?>)doc.get("pack")).get("id"));
-                if (store.user(key) || Files.exists(PackWriter.users(store.cache()).resolve(key),LinkOption.NOFOLLOW_LINKS)) {
+                if (!mp && store.user(key) || Files.exists(PackWriter.authoringRoot(store.cache(),mp).resolve(key),LinkOption.NOFOLLOW_LINKS)) {
                     conflict=doc; error="";
                 } else install(doc,false);
                 return;

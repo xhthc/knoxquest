@@ -16,18 +16,42 @@ public final class LiveProgressStore extends SnapshotStore {
     private long announced, receiving, generation;
     private volatile long revision;
     private int expected;
+    private Set<String> snapshotUsers, incomingUsers;
     private final Map<String,Map<String,Object>> incoming=new HashMap<>();
     private PackWriter.Revision localSave;
     private String localPack;
     private long localVersion;
-    public boolean ready() { return revision==announced && receiving<=revision; }
+    public boolean ready() { return localSave==null && snapshotUsers==null && incomingUsers==null && revision==announced && receiving<=revision; }
+    @Override public RenderSnapshot reloadFromDisk(Path root,Set<String> mods,Map<String,Path> roots) {
+        if (localSave!=null || snapshotUsers!=null) return getSnapshot();
+        // A disk-only announcement at the installed revision has no network retry timer.
+        if (incomingUsers!=null && announced==revision && receiving==revision) {
+            var retry=reloadFromDisk(root,mods,roots,publishedPacks,incomingUsers,true);
+            if (retry.errors().isEmpty()) incomingUsers=null;
+            return retry;
+        }
+        return super.reloadFromDisk(root,mods,roots);
+    }
+    public void installUser(Map<String,Object> data,boolean overwrite) throws IOException {
+        if (!mainMenu && (!canEdit() || !ready() || serverUsers!=null && !admin()) || localSave!=null)
+            throw new IOException("Pack installation unavailable");
+        var change=stageUser(data,overwrite);
+        if (mainMenu) {
+            var result=accept(publishedPacks,null);
+            if (!result.errors().isEmpty()) { change.rollback(); throw new IOException(result.errors().getFirst()); }
+            change.commit();
+        } else if (serverUsers!=null) change.commit(); // MP: local authoring only until publication.
+        else requestReload(change,PackWriter.id(((Map<?,?>)data.get("pack")).get("id")));
+    }
+    private void requestReload(PackWriter.Revision change,String pack) {
+        localSave=change; localPack=pack; localVersion=revision+1; action("editor_reload",pack);
+    }
     public void saveLocal(Path root,String pack,Map<String,Object> data) throws IOException {
-        if (!canEdit() || !ready() || localSave!=null || !directory(pack).getParent().equals(root)
+        if (serverUsers!=null || !canEdit() || !ready() || localSave!=null || !directory(pack).getParent().equals(root)
                 || cache()==null || !PackWriter.writable(cache(),directory(pack)))
             throw new IOException("Local pack unavailable");
         validate(pack,data);
-        localSave=PackWriter.save(root,pack,data,document(pack).keySet()); localPack=pack; localVersion=revision+1;
-        action("editor_reload",pack);
+        requestReload(PackWriter.save(root,pack,data,document(pack).keySet()),pack);
     }
     private void rollback() {
         if (localSave==null) return;
@@ -48,7 +72,16 @@ public final class LiveProgressStore extends SnapshotStore {
     private volatile Session current=new Session();
     private Session rendered=current;
     private boolean connected, admin, mainMenu;
-    public void mainMenu(boolean value) { mainMenu=value; }
+    public void mainMenu(boolean value) {
+        if (value && !mainMenu) disconnect();
+        mainMenu=value;
+    }
+    public void multiplayer(boolean value) {
+        if (value==(serverUsers!=null)) return;
+        serverUsers=value?Set.of():null;
+        snapshotUsers=incomingUsers=null;
+        if (rendered==current && localSave==null) resetCatalog();
+    }
 
     public LiveProgressStore() { serverDone=new HashSet<>(); }
     public String poll() { return current.intents.poll(); }
@@ -95,12 +128,16 @@ public final class LiveProgressStore extends SnapshotStore {
         var delivered=new LinkedHashMap<String,Integer>();
         if (rendered!=current) {
             // Lua may have committed the SP save immediately before leaving the world.
-            boolean refresh=localSave!=null || !publishedPacks.isEmpty();
-            if (localSave!=null && rendered.replies.contains(new Reply("editor_reloaded",localPack+":"+localVersion))) localSave=null;
+            boolean refresh=localSave!=null || !publishedPacks.isEmpty() || cache()!=null;
+            if (localSave!=null && rendered.replies.contains(new Reply("editor_reloaded",localPack+":"+localVersion))) {
+                localSave.commit(); localSave=null;
+            }
+            if (serverUsers!=null) serverUsers=Set.of();
+            snapshotUsers=incomingUsers=null;
             rendered=current; clearState(); toasts.clear(); dirty=true;
             editAccess=false; revision=announced=receiving=0; generation++; editor.clear();
             incoming.clear(); rollback();
-            if (refresh) { publishedPacks.clear(); reload(); }
+            if (refresh && localSave==null) resetCatalog();
         }
         if (getSnapshot()==null) return;
         for (Reply reply;(reply=rendered.replies.poll())!=null;) {
@@ -112,6 +149,12 @@ public final class LiveProgressStore extends SnapshotStore {
             String[] tokens=reply.data().split(";");
             switch (reply.type()) {
                 case "snapshot", "admin_snapshot" -> {
+                    if (serverUsers!=null) {
+                        var ids=new HashSet<String>();
+                        for (String token:tokens) if (token.matches("p:[a-z0-9_]{1,64}=1")) ids.add(token.substring(2,token.length()-2));
+                        // The bridge sends the matching revision and count in the next editor_access.
+                        snapshotUsers=Set.copyOf(ids);
+                    }
                     var incoming=profile(tokens);
                     if (!connected || !profile.user().equals(incoming.user())) { toasts.clear(); delivered.clear(); notify=false; }
                     clearState(); connected=true; admin=reply.type().equals("admin_snapshot");
@@ -195,7 +238,9 @@ public final class LiveProgressStore extends SnapshotStore {
             case "editor_access" -> {
                 String[] fields=reply.data().split(":",3);
                 long version=Long.parseLong(fields[1]);
+                var ids=snapshotUsers; snapshotUsers=null;
                 if (version<announced) return;
+                if (ids!=null || version>announced) incomingUsers=ids;
                 editAccess=false;
                 announced=version; expected=Integer.parseInt(fields[2]);
                 editAccess=fields[0].equals("true");
@@ -212,13 +257,17 @@ public final class LiveProgressStore extends SnapshotStore {
                 install();
             }
             case "editor_reload_failed" -> {
-                if (localSave!=null && reply.data().startsWith(localPack+":")) { rollback(); notice(reply); }
+                if (localSave!=null && reply.data().startsWith(localPack+":")) {
+                    incoming.clear(); announced=receiving=revision;
+                    rollback(); notice(reply);
+                }
             }
             case "editor_reloaded" -> {
                 if (localSave==null || !reply.data().equals(localPack+":"+localVersion)) return;
                 // Lua accepted the files. Only install() reloads them; a client read failure must not undo the save.
-                localSave=null;
+                localSave.commit(); localSave=null;
                 announced=Math.max(announced,localVersion);
+                install();
                 if (revision==localVersion) notice(reply);
                 else notice(new Reply("editor_client_reload_failed",localPack));
             }
@@ -227,13 +276,15 @@ public final class LiveProgressStore extends SnapshotStore {
     }
 
     private void install() {
-        if (announced<=revision || announced!=receiving || incoming.size()!=expected) return;
-        var previous=new HashMap<>(publishedPacks);
-        publishedPacks.clear(); publishedPacks.putAll(incoming);
-        if (!reload().errors().isEmpty()) {
-            publishedPacks.clear(); publishedPacks.putAll(previous);
-            throw new IllegalArgumentException("Rejected publication: "+announced);
+        if (localSave!=null || announced!=receiving || snapshotUsers!=null) return;
+        boolean refresh=announced==revision;
+        if (refresh && (incomingUsers==null || incomingUsers.equals(serverUsers))) { incomingUsers=null; return; }
+        if (!refresh && incoming.size()!=expected) return;
+        if (!accept(refresh?publishedPacks:incoming,incomingUsers==null?serverUsers:incomingUsers).errors().isEmpty()) {
+            notice(new Reply("editor_result","Rejected publication: "+announced)); return;
         }
+        incomingUsers=null;
+        if (refresh) return;
         incoming.clear(); revision=announced;
         if (expected>0) notice(new Reply("pack_published",Long.toString(revision)));
     }

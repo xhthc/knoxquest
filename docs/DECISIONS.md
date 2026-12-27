@@ -154,4 +154,6 @@ Extend the dictionary contract above to local user files and portable content. K
 
 Extend ADR-013 to allow local authoring with no player, no MP client and menu access enabled. Recheck the session and privileges before handling edits. Keep world actions behind the server handshake. Publish new MP pack IDs only after an administrator saves and publishes a validated draft. Existing packs retain the Questmaster rules. A received publication lives in memory on the client.
 
+Keep private MP imports in `KnoxQuest/drafts/` outside the gameplay index. Apply server-approved disk IDs and published definitions together at one revision. Retain the last valid book during a failed reload within the session. Discard it on disconnect so a local read failure cannot expose the previous server's definitions in the menu.
+
 Use the case-sensitive fallback described in [the storage audit](API_CONTRACT_ZB_B4223.md#13-user-files-on-b42230-offline-verified). Keep the user index separate from mod discovery hints. Reject redirected writes and Workshop paths. Translate archives into validated documents in memory, then let the same pack writer derive the destination file names. A replacement keeps a backup directory; an import publishes its index last. See [the transfer contract](PACK_FORMAT.md#local-packs-and-transfers-offline-verified).

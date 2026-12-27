@@ -212,6 +212,7 @@ public final class KnoxQuestOverlay {
             var state=game;
             ATLAS.inGame=state.inGame; ATLAS.multiplayer=state.client; ATLAS.gameLanguage=state.language;
             STORE.mainMenu(!state.inGame);
+            STORE.multiplayer(state.client);
             if (STORE.needsBook()) reloadData();
             if (!langInitialized && STORE.getSnapshot()!=null) {
                 try { ATLAS.loadPrefs(prefsPath()); }

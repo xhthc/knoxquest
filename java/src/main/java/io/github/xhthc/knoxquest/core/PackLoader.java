@@ -119,8 +119,9 @@ public final class PackLoader {
             Path path=users.resolve(PackWriter.id(id));
             if (overrides.containsKey(id)) register(path,map(overrides.get(id).get("pack")));
             else {
-                require(path.toRealPath().equals(path),"Redirected user pack: "+id);
+                PackWriter.checkUserTree(users,path);
                 register(path,read(path.resolve("pack.json")));
+                if (documents.containsKey(id)) io.github.xhthc.knoxquest.editor.PackSchema.validate(documents.get(id));
             }
         }
         for (String id:remote) if (!directories.containsKey(id)) {
@@ -154,7 +155,7 @@ public final class PackLoader {
                 var target=strings.computeIfAbsent(lang,k->new HashMap<>());
                 for (var entry:map(doc.get(lang)).entrySet()) {
                     String key=entry.getKey(), scoped=pack.id()+":"+key, value=(String)entry.getValue();
-                    require(!key.isBlank() && !value.isBlank(),"Blank translation: "+key);
+                    require(!key.isBlank() && !value.isBlank() && value.length()<=65536,"Invalid translation: "+key);
                     localKeys.put(key,scoped);
                     target.put(scoped,value);
                     if (lang.equals("EN")) fallback.put(scoped,value);
@@ -202,7 +203,7 @@ public final class PackLoader {
         for (String code:EditSession.languages(doc)) {
             var dict=EditSession.lang(doc,code);
             dict.forEach((key,value)->require(!key.isBlank() && key.length()<=1024 && key.chars().noneMatch(Character::isISOControl)
-                    && value!=null && !value.isBlank(),"Invalid translation: "+key));
+                    && value!=null && !value.isBlank() && value.length()<=65536,"Invalid translation: "+key));
             dicts.add(dict);
         }
         loader.loadPack(doc,loader.packs.getFirst(),theme(Map.of()),dicts);
@@ -356,6 +357,7 @@ public final class PackLoader {
                 require(Integer.parseInt(hours[0])!=Integer.parseInt(hours[1]),"Empty time window");
             }
             for (String list:List.of("items","targets")) if (t.containsKey(list)) require(!strings(t,list).isEmpty(),"Empty "+list);
+            if (t.containsKey("unit")) require(Set.of("days","hours").contains(text(t,"unit")),"Invalid time unit");
             switch (type) {
                 case ITEM -> text(t,"item");
                 case SKILL -> text(t,"perk");
@@ -364,15 +366,15 @@ public final class PackLoader {
                 case ANIMAL -> require(Set.of("KILL","BUTCHER","PET","MILK","SHEAR","FEED").contains(str(t,"action","PET")),"Invalid animal action");
                 case HEAL -> require(Set.of("BANDAGE","DISINFECT","STITCH").contains(str(t,"action","BANDAGE")),"Invalid heal action");
                 case FARM -> require(Set.of("SEED","WATER","PLOW","FERTILIZE","CURE","COMPOST").contains(str(t,"action","SEED")),"Invalid farm action");
-                case SURVIVE -> require(Set.of("days","hours").contains(str(t,"unit","hours")),"Invalid time unit");
                 case DRIVE -> require(str(t,"action","ARRIVE").equals("ARRIVE"),"Invalid drive action");
                 case BUILD -> require(Set.of("ENTITY","BARRICADE").contains(str(t,"action","ENTITY")),"Invalid build action");
                 default -> {}
             }
             if (type==TaskType.VISIT || "ARRIVE".equals(t.get("action")) || t.containsKey("x") || t.containsKey("y")) {
-                coord(t,"x"); coord(t,"y"); integer(t,"z",0);
-                require(number(t,"radius",0)>=0,"Invalid radius");
+                coord(t,"x"); coord(t,"y");
             }
+            integer(t,"z",0);
+            require(number(t,"radius",0)>=0,"Invalid radius");
             int count = positive(t,"count",positive(t,"level",positive(t,"amount",1)));
             require(type != TaskType.CHECKMARK || count == 1, "CHECKMARK count must be 1");
             var bonuses=new ArrayList<RewardSpec>();

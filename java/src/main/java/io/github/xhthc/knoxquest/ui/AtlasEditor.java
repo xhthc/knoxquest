@@ -34,13 +34,21 @@ final class AtlasEditor {
     private EditorInspector inspector;
 
     AtlasEditor(FieldAtlas atlas,LiveProgressStore store) {
-        a=atlas; this.store=store; initial=a.camera.position(); chapter=a.chapter.id();
-        pack=a.book.groups().stream().filter(g->g.id().equals(a.chapter.groupId())).findFirst().orElseThrow().packId();
+        this(atlas,store,atlas.currentPack(),null);
+    }
+    AtlasEditor(FieldAtlas atlas,LiveProgressStore store,String id,Map<String,Object> imported) {
+        a=atlas; this.store=store; initial=a.camera.position(); pack=id;
+        chapter=imported==null?a.chapter.id():(String)rows(imported,"chapters").getFirst().get("id");
         preview=a.book; revision=store.packRevision(); generation=store.generation();
         mp=a.multiplayer; offline=a.menuEdit();
-        var data=store.document(pack);
+        var data=imported==null?store.document(pack):imported;
         session=new EditSession(data);
         try { preview=store.validate(pack,data); } catch (Exception problem) { fail(problem); }
+        if (imported!=null && !offline) {
+            session.unsaved();
+            if (mp) status=ui("SaveFirst");
+            else { pending=session.beginSave(); status=ui("Pending"); }
+        }
         if (!offline && a.items.isEmpty()) store.action("local_editor_catalog","");
         a.fit=true;
     }
@@ -162,10 +170,6 @@ final class AtlasEditor {
         apply(PackTransfer.paste(session.draft(),chapter,text)); resetSelection(); a.fit=true;
         status=ui("Imported");
     }
-    void imported(Map<String,Object> doc) throws IOException {
-        if (mp) { apply(doc); token=""; status=ui("SaveFirst"); }
-        else if (!offline) save("Save");
-    }
     private void save(String action) throws IOException {
         if (pending!=null && !action.equals("Export")) return;
         var data=session.draft(); store.validate(pack,data);
@@ -186,6 +190,7 @@ final class AtlasEditor {
             store.action("editor_save_draft",pack+":"+revision+":"+transfer+":"+json);
         }
         else {
+            if (!store.hasPack(pack)) { open("","","SaveCopy","ExportZip","Cancel"); return; }
             Path packs=store.directory(pack).getParent();
             if (offline && packs.equals(a.book.root().resolve("media/data/packs")) || !PackWriter.writable(store.cache(),store.directory(pack))) {
                 status=ui("ReadOnly"); open("","","SaveCopy","ExportZip","Cancel"); return;

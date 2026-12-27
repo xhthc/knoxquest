@@ -138,7 +138,7 @@ function K.validatePack(doc,packId)
     for _,other in ipairs(doc.pack.replacesPacks or {}) do assert(id(other) and other~=packId,'Invalid replacement') end
     presets(doc.pack.nodePresets)
     for _,dict in ipairs(dictionaries) do
-        for key,value in pairs(dict) do assert(text(key) and type(value)=='string' and string.find(value,'%S'),'Invalid translation') end
+        for key,value in pairs(dict) do assert(text(key) and type(value)=='string' and #value<=65536 and string.find(value,'%S'),'Invalid translation') end
     end
     for _,g in ipairs(doc.groups) do fields(g,'id titleKey order icon',group) end
     for _,item in ipairs(doc.emergency) do

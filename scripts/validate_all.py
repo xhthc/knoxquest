@@ -281,7 +281,7 @@ def validate_pack(pack_dir, errors, registry=None, translations=None):
             if not re.fullmatch(r'(?!AUTO\.)[A-Z]{2,6}\.json', path.name) or path.is_symlink():
                 raise ValueError(f'Invalid language file: {path.name}')
             values = json.loads(path.read_text(encoding='utf-8'))
-            if not isinstance(values, dict) or not all(k.strip() and isinstance(v, str) and v.strip() for k,v in values.items()):
+            if not isinstance(values, dict) or not all(k.strip() and isinstance(v, str) and v.strip() and len(v.encode('utf-16-le'))<=131072 for k,v in values.items()):
                 raise ValueError(f'lang/{path.name}: expected a nonblank string dictionary')
             locales[path.stem] = values
         if not locales:

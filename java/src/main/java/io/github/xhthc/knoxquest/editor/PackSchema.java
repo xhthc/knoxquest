@@ -63,6 +63,10 @@ public final class PackSchema {
                 }
                 case "x","y","z","w","h","weight","amount","level","count","rolls","order","priority","scale","defaultSize","iconScale","size","fluidAmount","radius","cooldownSeconds","minRequiredDependencies","maxCompletableDependents" -> {
                     if (!(v instanceof Number n) || !Float.isFinite(n.floatValue())) throw new IllegalArgumentException("Invalid "+key);
+                    if (key.equals("radius") && n.doubleValue()<0 || key.equals("z") && n.doubleValue()!=n.intValue())
+                        throw new IllegalArgumentException("Invalid "+key);
+                    if ((shape==REWARD || shape==ENTRY) && (key.equals("w") || key.equals("h"))
+                            && (n.intValue()<1 || n.intValue()!=n.doubleValue())) throw new IllegalArgumentException("Invalid "+key);
                     if (Set.of("count","amount","level","rolls","maxCompletableDependents").contains(key)
                             && (n.intValue()<=0 || n.intValue()!=n.doubleValue())) throw new IllegalArgumentException("Invalid "+key);
                 }

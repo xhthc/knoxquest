@@ -22,7 +22,26 @@ public final class ItemInspectorTest {
     public static void run(Path root) {
         new ItemInspectorTest().exercise(root,false);
         new ItemInspectorTest().exercise(root,true);
+        new ItemInspectorTest().synchronization(root);
         System.out.println("[PASS] Native item inspector: Esc, stale scroll and teammate presses dropped, fresh claims delivered");
+    }
+
+    private void synchronization(Path root) {
+        store.multiplayer(true); store.reloadFromDisk(root,Set.of());
+        store.receive("admin_snapshot","f:user=Alex;d:v_first_page=1;"); store.receive("editor_access","true:0:0"); store.drain();
+        atlas.inGame=atlas.multiplayer=true;
+        var io=ImGui.getIO(); io.setDisplaySize(1366,768); io.setMousePos(500,500); frame(0);
+        atlas.press(1347,704); frame(0); frame(0);
+        if (atlas.editor==null) throw new AssertionError("Missing editor");
+        var editor=atlas.editor;
+        var q=find(find(editor.draft(),"chapters","v_day_one"),"quests","v_first_page");
+        try { editor.pasteCode(MiniJsonWriter.write(q)); }
+        catch (java.io.IOException ex) { throw new AssertionError(ex); }
+        atlas.packs=new PackDialog(atlas,store,false);
+        store.receive("editor_access","true:1:1"); store.drain(); frame(0);
+        if (atlas.editor!=editor || !editor.dirty() || atlas.packs!=null) throw new AssertionError("Incomplete publication lost the draft");
+        store.receive("editor_access","false:1:1"); store.drain(); frame(0);
+        if (atlas.editor!=null) throw new AssertionError("Role revocation left the editor open");
     }
 
     private void exercise(Path root,boolean teammate) {

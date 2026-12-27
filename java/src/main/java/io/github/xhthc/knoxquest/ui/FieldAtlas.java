@@ -55,6 +55,9 @@ final class FieldAtlas {
     private Navigation navigation=new Navigation();
     private RenderSnapshot s;
     private RenderSnapshot collectFrame;
+    private Quest collectQuest;
+    private RewardSpec collectReward;
+    private float collectX,collectY;
     Book book;
     private ThemeData theme;
     Chapter chapter;
@@ -291,7 +294,8 @@ final class FieldAtlas {
                 inspector.reset();
                 session=live.generation(); items=Map.of(); perks=List.of(); editor=null; packs=null;
             }
-            if (editor!=null && !editor.allowed() || packs!=null && !packs.allowed()) {
+            if (packs!=null && !packs.allowed()) { packs=null; queued=context=false; KnoxQuestOverlay.discardClicks(); }
+            if (editor!=null && !editor.allowed()) {
                 editor=null; packs=null; fit=true; queued=context=false; inspector.reset(); KnoxQuestOverlay.discardClicks();
             }
             for (var reply=live.editorReply();reply!=null;reply=live.editorReply()) if (inGame && editor!=null) editor.reply(reply);
@@ -439,9 +443,13 @@ final class FieldAtlas {
         String suffix=fonts.isEmpty()?"...":"…";
         max-=width(face,suffix);
         if (max<0) return "";
-        int end = text.length();
-        while (end > 0 && width(face,text.substring(0,end)) > max) end = text.offsetByCodePoints(end,-1);
-        return text.substring(0,end)+suffix;
+        int lo=0,hi=text.codePointCount(0,text.length());
+        while (lo<hi) {
+            int mid=(lo+hi+1)>>>1;
+            if (width(face,text.substring(0,text.offsetByCodePoints(0,mid)))<=max) lo=mid;
+            else hi=mid-1;
+        }
+        return text.substring(0,text.offsetByCodePoints(0,lo))+suffix;
     }
     void write(ImFont face,float x,float y,int col,String value) { d.addText(face,face.getFontSize(),round(x),round(y),col,value); }
     void text(float x,float y,int col,String value) { write(font,x,y,col,value); }
@@ -739,6 +747,12 @@ final class FieldAtlas {
             click=false;
             KnoxQuestOverlay.discardClicks();
         }
+        if (collectQuest!=null) {
+            if (reduced || wheel!=0 || collectFrame==null || collectFrame.book()!=book) collectQuest=null;
+            else if (s.claimed(collectQuest,collectReward)) {
+                fx.spawnClaimFlash(collectX,collectY,52,52,brass); collectQuest=null;
+            }
+        }
         collectFrame=s;
         if (inside) collectScroll=clamp(collectScroll-wheel*54,0,collectLimit);
         blocked=!inside;
@@ -767,7 +781,7 @@ final class FieldAtlas {
                             float px=x+20+i%cols*60,py=y+i/cols*60;
                             if (py+52<top || py>bottom) continue;
                             tile(px,py,q,entries.get(i),selected==i,r);
-                            if (pressed(hit(px,py,52,52))) { intents.choose(q.id(),r.id(),i); fx.spawnClaimFlash(px,py,52,52,brass); }
+                            if (pressed(hit(px,py,52,52))) intents.choose(q.id(),r.id(),i);
                         }
                         y+=60*((entries.size()+cols-1)/cols);
                     }
@@ -778,8 +792,15 @@ final class FieldAtlas {
                         float tx=x+(choice?20:86);
                         text(tx,y+(choice?8:16),sub,shorten(name,end-152-tx));
                         if (hit(tx,y,end-152-tx,34)) hint=name+(r.teamReward()?"\n"+ui("TeamReward"):"");
-                        if (button(end-135,y+(choice?0:9),124,34,ui("Take"),false,store.active() && (!choice || selected>=0)))
+                        if (button(end-135,y+(choice?0:9),124,34,ui("Take"),false,store.active() && (!choice || selected>=0))) {
+                            if (!reduced) {
+                                int cols=(int)((width-30)/60);
+                                collectQuest=q; collectReward=r;
+                                collectX=x+20+(choice?selected%cols*60:0);
+                                collectY=y-(choice?((book.tables().get(r.tableId()).entries().size()-1)/cols+1-selected/cols)*60:0);
+                            }
                             store.claimReward(q.id(),r.id());
+                        }
                     }
                     y+=choice?43:60;
                 }
@@ -990,7 +1011,7 @@ final class FieldAtlas {
         var groups=new HashSet<String>();
         for (var g:book.groups()) if (id.equals(g.packId())) groups.add(g.id());
         var first=book.chapters().stream().filter(c->groups.contains(c.groupId())).findFirst().orElseThrow(()->new IOException(ui("EditorHidden")));
-        packs=null; sheet=Panel.NONE; switchTo(first); editor=new AtlasEditor(this,live);
+        packs=null; sheet=Panel.NONE; switchTo(first); editor=new AtlasEditor(this,live,id,null);
     }
     private void guide(float x,float y,float width) {
         int i=0;
@@ -1758,7 +1779,7 @@ final class FieldAtlas {
                     float px=x+slot*62;
                     tile(px,y,q,options.get(i),chosen==i,r);
                     if (state==COMPLETE_UNCLAIMED && !s.claimed(q,r) && pressed(hit(px,y,52,52))) {
-                        intents.choose(q.id(),r.id(),i); fx.spawnClaimFlash(px,y,52,52,brass);
+                        intents.choose(q.id(),r.id(),i);
                     }
                     if (++slot==cols) { slot=0; y+=64; }
                 }

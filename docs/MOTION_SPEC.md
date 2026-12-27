@@ -1,6 +1,6 @@
 # KnoxQuest Motion, Micro-FX & Vector Glyph Integration Spec
 
-Status: `[OFFLINE-VERIFIED]` (unit tests + native Intel Arc B580 OpenGL captures in `build/motion_lab/`); in-game Project Zomboid 42.23.0 runtime behavior remains `[UNVERIFIED]`.
+Status: `[OFFLINE-VERIFIED]` (unit tests and native Intel Arc B580 OpenGL captures in `build/passB/`); in-game Project Zomboid 42.23.0 runtime behavior remains `[UNVERIFIED]`.
 
 ## 1. Package Inventory (`io.github.xhthc.knoxquest.ui.fx`)
 
@@ -17,11 +17,11 @@ Status: `[OFFLINE-VERIFIED]` (unit tests + native Intel Arc B580 OpenGL captures
 - **Strict `reducedMotion`:** When `prefs.reducedMotion == true`, springs snap immediately with `velocity = 0`, `QuestFxLayer.step(dt, true)` clears active transient rings, spawn calls become no-ops, edge flow emits 0 primitives, and toast offset snaps to `0`.
 - **Flat-surface visual discipline:** No gradients, glow halos, pulsing dots, or capsule pills. All contours and hairlines use existing `theme.json` ABGR tokens.
 
-## 3. Minimal `FieldAtlas.java` Drop-In Call Sites (~15 Lines)
+## 3. FieldAtlas integration [OFFLINE-VERIFIED]
 
-Once Phase 5.5 lands on `main`, wire the engine into `FieldAtlas` with these surgical edits:
+`FieldAtlas` owns the draw adapter, effect ring and springs. It binds the adapter to the active draw list. This does not create another ImGui context or install callbacks.
 
-### A. Fields (near `FieldAtlas.java:45`)
+### A. Fields
 ```java
 private final ImGuiFx fxDraw = new ImGuiFx();
 private final QuestFxLayer fx = new QuestFxLayer();
@@ -29,14 +29,13 @@ private final SpringMotion.Spring1D railSpring = new SpringMotion.Spring1D(RAIL,
 private final SpringMotion.Spring1D modalSpring = new SpringMotion.Spring1D(0f, SpringMotion.OMEGA_MODAL);
 ```
 
-### B. Per-frame step & sidebar slide (`FieldAtlas.java:draw()`, lines 234-243)
+### B. Frame step and sidebar slide
 ```java
 fx.step(dt, reduced);
-railWidth = rail ? RAIL : railSpring.step(expand ? RAIL : TAB, dt, reduced);
+railWidth = railSpring.step(expand ? RAIL : TAB, dt, reduced);
 ```
 
-### C. Unified vector glyphs (`FieldAtlas.java:glyph()`, lines 421-463)
-Replace the ad-hoc `switch (name)` with a 2-line delegation:
+### C. Vector glyphs
 ```java
 var g = IconGlyphs.fromToolName(name);
 if (g != null) IconGlyphs.draw(fxDraw.bind(d), g, x, y, 20f, c);
@@ -53,22 +52,22 @@ if (g != null) IconGlyphs.draw(fxDraw.bind(d), g, x, y, 20f, c);
   fx.renderGraph(fxDraw.bind(d), camera.getPanX(), camera.getPanY(), camera.getZoom(), cx, cy);
   ```
 
-### E. Snapshot diff triggers (inside `FieldAtlas.java:update(RenderSnapshot snap)`)
-When `s != null && s.book() == snap.book()` and `chapter != null`:
+### E. Snapshot transitions
+Compare consecutive snapshots of the same book for visible nodes in the current chapter:
 - Quest transitions `LOCKED -> AVAILABLE`: `fx.spawnNodeUnlockWorld(id, node.x(), node.y(), baseR, q.shape(), stateColor(AVAILABLE));`
 - Quest transitions to `COMPLETE_UNCLAIMED` or `CLAIMED`: `fx.spawnCompletionPulseWorld(node.x(), node.y(), baseR, q.shape(), stateColor(nextState));`
-- On reward tile claim click (`FieldAtlas.java:rewards()` / `tile()`): `fx.spawnClaimFlash(px, y, 52, 52, brass);`
+- Trigger `fx.spawnClaimFlash(px, y, 52, 52, brass)` only after a claim acknowledgement. The Collect list retains the slot coordinates because the claimed row disappears.
 - Call `fx.renderScreen(fxDraw.bind(d));` at the end of `modal()` / `draw()`.
 
-### F. Toast motion & 2 px countdown bar (`FieldAtlas.java:overlay()`, lines 928-941)
+### F. Toast motion and 2 px countdown bar
 ```java
 float fade = QuestFxLayer.toastAlpha(age, 3.6f, reduced);
 float top = y + QuestFxLayer.toastOffsetY(age, 3.6f, reduced);
 // ... draw toast card ...
-QuestFxLayer.renderToastTimerBar(fxDraw.bind(d), x, top, 344, 56, age, 3.6f, line, ready ? brass : green, fade);
+if (!reduced) QuestFxLayer.renderToastTimerBar(fxDraw.bind(d), x, top, 344, 56, age, 3.6f, line, ready ? brass : green, fade);
 ```
 
 ## 4. Verification Commands
 
 - Pure-Java unit tests (`--release 21`, zero PZ JARs): compile `core/{QuestModel,NodeShape}`, `ui/fx/{FxDraw,SpringMotion,QuestFxLayer,IconGlyphs}`, and `MotionFxTests` -> `java io.github.xhthc.knoxquest.MotionFxTests`.
-- Native OpenGL Preview Lab (read-only `projectzomboid.jar`): run `io.github.xhthc.knoxquest.MotionLabPreview`, then `python scripts/render_brand_assets.py`.
+- [OFFLINE-VERIFIED] `scripts/build_java.ps1 -TestImGuiIsolation` runs the motion suite and both native context orders. The Pass B `ThreadMXBean` probe measured zero bytes allocated on the calling thread during 20,000 warmed-up iterations with a primitive sink, all ten shapes, claim and unlock effects, orthogonal flow, a spring and check/lock glyphs. This measurement excludes the rest of the atlas, JNI and the game.

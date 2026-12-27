@@ -8,7 +8,7 @@ import java.util.*;
 import static java.nio.file.StandardCopyOption.*;
 import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 
-/** Only explicit SP Save and local export reach this class. Never interpret a document key as a path. */
+/** Local files are written only on explicit author actions. Never interpret a document key as a path. */
 public final class PackWriter {
     private PackWriter() {}
     public static String id(Object value) {
@@ -35,33 +35,58 @@ public final class PackWriter {
             throw new IOException("Conflicting KnoxQuest/packs under mod_storage/knoxquest");
         return checked(base,base.resolve("Lua/KnoxQuest/packs"));
     }
-    public static List<?> index(Path cache) throws IOException {
-        Path root=users(cache), file=checked(root,root.resolve("index.json"));
+    public static Path authoringRoot(Path cache,boolean multiplayer) throws IOException {
+        if (!multiplayer) return users(cache);
+        Path base=cache.toRealPath();
+        return checked(base,base.resolve("KnoxQuest/drafts"));
+    }
+    public static List<?> index(Path cache) throws IOException { return readIndex(users(cache)); }
+    private static List<?> readIndex(Path root) throws IOException {
+        Path file=checked(root,root.resolve("index.json"));
         if (Files.notExists(file,NOFOLLOW_LINKS)) return List.of();
         var index=MiniJson.parseObject(Files.readString(file));
         if (index.size()!=1 || !(index.get("packs") instanceof List<?> ids)) throw new IOException("Invalid user index.json");
         return ids;
     }
+    public static void checkUserTree(Path root,Path dir) throws IOException {
+        checked(root,dir);
+        for (String file:List.of("pack.json","chapter_groups.json","emergency_items.json")) checked(root,dir.resolve(file));
+        boolean dictionary=false;
+        for (String part:List.of("chapters","reward_tables","lang")) {
+            Path folder=checked(root,dir.resolve(part));
+            if (Files.isDirectory(folder)) try (var files=Files.newDirectoryStream(folder,"*.json")) {
+                for (Path file:files) {
+                    checked(root,file);
+                    if (part.equals("lang")) dictionary=true;
+                }
+            }
+        }
+        if (!dictionary) throw new IOException("Missing language files: "+dir.getFileName());
+    }
+    private static boolean editable(Path dir) throws IOException {
+        Path manifest=checked(dir,dir.resolve("pack.json"));
+        return Files.isRegularFile(manifest,NOFOLLOW_LINKS) && Files.isWritable(dir) && Files.isWritable(manifest);
+    }
     public static boolean writable(Path cache,Path dir) {
         try {
             Path base=cache.toRealPath(), real=checked(base,dir).toRealPath();
-            Path manifest=checked(real,real.resolve("pack.json"));
             boolean local=real.startsWith(base.resolve("mods")) && base.relativize(real).getNameCount()>=3;
-            return (local || real.getParent().equals(users(cache))) && Files.isRegularFile(manifest,NOFOLLOW_LINKS)
-                    && Files.isWritable(real) && Files.isWritable(manifest);
+            return (local || real.getParent().equals(users(cache))) && editable(real);
         } catch (IOException | SecurityException ex) { return false; }
     }
     /** Publish the fully staged directory first and its index last. Keep replaced trees intact. */
-    public static synchronized void install(Path cache,String name,Map<String,Object> data,boolean overwrite) throws IOException {
-        Path root=users(cache),dest=checked(root,root.resolve(id(name)));
+    public static synchronized Revision install(Path cache,String name,Map<String,Object> data,boolean overwrite,boolean multiplayer) throws IOException {
+        Path root=authoringRoot(cache,multiplayer),dest=checked(root,root.resolve(id(name)));
         Files.createDirectories(root);
-        try (var lock=java.nio.channels.FileChannel.open(checked(root,root.resolve(".index.lock")),StandardOpenOption.CREATE,StandardOpenOption.WRITE,NOFOLLOW_LINKS);
-             var held=lock.lock()) {
+        var revision=new Revision(root);
+        revision.lock=java.nio.channels.FileChannel.open(checked(root,root.resolve(".index.lock")),StandardOpenOption.CREATE,StandardOpenOption.WRITE,NOFOLLOW_LINKS);
+        try {
+            if (revision.lock.tryLock()==null) throw new IOException("User pack index is busy");
             var ids=new TreeSet<String>();
-            for (Object value:index(cache)) if (!ids.add(id(value))) throw new IOException("Duplicate user pack ID");
+            for (Object value:readIndex(root)) if (!ids.add(id(value))) throw new IOException("Duplicate user pack ID");
             boolean exists=Files.exists(dest,NOFOLLOW_LINKS);
             if (!overwrite && (exists || ids.contains(name))) throw new FileAlreadyExistsException(name);
-            if (exists && (!overwrite || !writable(cache,dest))) throw new IOException("Read-only pack: "+name);
+            if (exists && !editable(dest)) throw new IOException("Read-only pack: "+name);
             ids.add(name);
             Path file=checked(root,root.resolve("index.json")), stage=Files.createTempDirectory(root,".kq-");
             Path backup=root.resolve(name+".bak");
@@ -73,12 +98,13 @@ public final class PackWriter {
                 Files.writeString(temp,MiniJsonWriter.write(Map.of("packs",List.copyOf(ids))),StandardOpenOption.CREATE_NEW);
                 if (Files.exists(file,NOFOLLOW_LINKS)) {
                     Path old=Files.copy(file,stage.resolve("index.bak"),NOFOLLOW_LINKS);
-                    Files.move(old,checked(root,root.resolve("index.json.bak")),ATOMIC_MOVE,REPLACE_EXISTING);
+                    revision.backups.put(file,Files.move(old,checked(root,root.resolve("index.json.bak")),ATOMIC_MOVE,REPLACE_EXISTING));
                 }
-                if (exists) Files.move(checked(root,dest),backup,ATOMIC_MOVE);
+                if (exists) revision.backups.put(dest,Files.move(checked(root,dest),backup,ATOMIC_MOVE));
                 try {
                     Files.move(stage.resolve(name),dest,ATOMIC_MOVE); moved=true;
                     Files.move(temp,checked(root,file),ATOMIC_MOVE,REPLACE_EXISTING);
+                    revision.replaced.add(dest); revision.replaced.add(file);
                 } catch (IOException ex) {
                     if (moved) Files.move(dest,stage.resolve(name),ATOMIC_MOVE);
                     if (exists) Files.move(backup,dest,ATOMIC_MOVE);
@@ -89,6 +115,10 @@ public final class PackWriter {
                     for (var p:paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(p);
                 }
             }
+            return revision;
+        } catch (IOException | RuntimeException failure) {
+            try { revision.rollback(); } catch (IOException rollback) { failure.addSuppressed(rollback); }
+            throw failure;
         }
     }
     public static void export(Path cache,String packId,Map<String,Object> data) throws IOException {
@@ -102,19 +132,30 @@ public final class PackWriter {
     /** Retain the completed move list until the SP server accepts the new files. */
     public static final class Revision {
         private final Path root;
+        private java.nio.channels.FileChannel lock;
         private final Map<Path,Path> backups=new HashMap<>();
         private final List<Path> replaced=new ArrayList<>();
         private Revision(Path root) { this.root=root; }
+        public void commit() {
+            if (lock!=null) try { lock.close(); } catch (IOException ex) { System.err.println("[KnoxQuest] Index lock: "+ex); }
+            lock=null;
+        }
         public void rollback() throws IOException {
             IOException error=null;
-            for (Path dest:replaced.reversed()) try {
+            // A retry must not move away a directory whose backup has already been consumed.
+            for (int i=replaced.size()-1;i>=0;i--) try {
+                Path dest=replaced.get(i);
+                if (Files.isDirectory(checked(root,dest),NOFOLLOW_LINKS)) {
+                    Files.move(dest,root.resolve(".rejected-"+UUID.randomUUID()+".bak"),ATOMIC_MOVE);
+                }
                 if (backups.containsKey(dest)) Files.move(checked(root,backups.get(dest)),checked(root,dest),ATOMIC_MOVE,REPLACE_EXISTING);
-                else Files.delete(checked(root,dest));
+                else Files.deleteIfExists(checked(root,dest));
+                replaced.remove(i);
             } catch (IOException failure) {
                 if (error==null) error=failure; else error.addSuppressed(failure);
             }
             if (error!=null) throw error;
-            replaced.clear();
+            commit();
         }
     }
     public static Revision save(Path packs,String packId,Map<String,Object> data) throws IOException {

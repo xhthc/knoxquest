@@ -10,6 +10,14 @@ import validate_all as v
 
 
 class ValidationTests(unittest.TestCase):
+    def test_task_unit(self):
+        spec = v.schema('chapter.schema.json')['$defs']['task']
+        task = {'id': 'read', 'type': 'CHECKMARK'}
+        for unit in ('days', 'hours'):
+            v.enforce(task | {'unit': unit}, spec, 'chapter.schema.json', 'task')
+        with self.assertRaises(ValueError):
+            v.enforce(task | {'unit': 'minutes'}, spec, 'chapter.schema.json', 'task')
+
     def test_scaffold(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / 'RiverWatch'

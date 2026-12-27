@@ -105,20 +105,19 @@ local function build(extra,published,strict,userIds)
                 local path=base..id..'/'
                 local record=published[id]
                 local pack
-                if mod==USER and record and record.mod==USER then pack={id=id}
-                else pack=read(mod,path..'pack.json',not index or i>required) end
+                if mod~=USER or not record or record.mod~=USER then pack=read(mod,path..'pack.json',not index or i>required) end
+                if record and record.mod==mod and (mod==USER or pack and K.enabled(pack,mods)) then
+                    local text=table.concat(record.chunks)
+                    assert(#text<=K.maxPack,'Pack too large')
+                    local doc=K.json(text)
+                    K.validatePack(doc,id)
+                    if strict==id then assert(K.enabled(doc.pack,mods),'Missing required mod') end
+                    pack,overrides[id]=doc.pack,doc
+                end
                 if pack and K.enabled(pack,mods) then
+                    assert(not record or record.mod==mod,'Pack owner changed')
                     assert(pack.id==id, 'Pack folder mismatch')
                     register(packIds,id,true)
-                    if record then
-                        assert(record.mod==mod,'Pack owner changed')
-                        local text=table.concat(record.chunks)
-                        assert(#text<=K.maxPack,'Pack too large')
-                        local doc=K.json(text)
-                        K.validatePack(doc,id)
-                        assert(K.enabled(doc.pack,mods),'Missing required mod')
-                        pack,overrides[id]=doc.pack,doc
-                    end
                     roots[id]={mod=mod,path=path}
                     packs[#packs+1]=pack
                 end
@@ -158,7 +157,7 @@ local function build(extra,published,strict,userIds)
                         any=true
                     end
                 end
-                if not any then doc.EN={} end
+                if not any then assert(mod~=USER,'Missing user pack language'); doc.EN={} end
                 K.validatePack(doc,pack.id)
             end
         end

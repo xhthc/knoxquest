@@ -102,7 +102,9 @@ public final class PackTransfer {
                 String name=entry.getName();
                 require(names.remove(name),"Local ZIP entry disagrees with directory");
                 byte[] bytes=bounded(zip,Math.min(remaining,ENTRY)); remaining-=bytes.length;
-                require(directory.getEntry(name).getCrc()==crc(bytes),"ZIP checksum mismatch");
+                var header=directory.getEntry(name);
+                require(header.getCrc()==crc(bytes) && header.getSize()==bytes.length && header.getMethod()==entry.getMethod()
+                        && header.getCompressedSize()==entry.getCompressedSize(),"ZIP metadata mismatch");
                 if (entry.isDirectory()) require(bytes.length==0 && folders.contains(name),"Unexpected directory");
                 else if (name.startsWith(base)) files.put(name.substring(base.length()),json(bytes));
             }
@@ -200,8 +202,13 @@ public final class PackTransfer {
         String encoded=text.substring(5);
         byte[] raw=Base64.getDecoder().decode(encoded);
         require(Base64.getEncoder().encodeToString(raw).equals(encoded),"Invalid Base64");
-        try (var gzip=new GZIPInputStream(new ByteArrayInputStream(raw))) {
+        // KXQ1 uses one gzip member with the fixed header emitted by GZIPOutputStream.
+        require(raw.length>=18 && raw[3]==0,"Unsupported gzip header");
+        try (var gzip=new GZIPInputStream(new ByteArrayInputStream(raw)) {
+            long compressedBytes() { return inf.getBytesRead(); }
+        }) {
             var bytes=bounded(gzip,ENTRY);
+            require(gzip.compressedBytes()+18==raw.length,"Trailing gzip data");
             var tail=ByteBuffer.wrap(raw,raw.length-8,8).order(java.nio.ByteOrder.LITTLE_ENDIAN);
             require(tail.getInt()==(int)crc(bytes) && tail.getInt()==bytes.length,"Invalid gzip trailer");
             var payload=copy(json(bytes));

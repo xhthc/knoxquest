@@ -144,6 +144,8 @@ do
     end
     userFiles[path..'camp/lang/PTBR.json']='{"title":1}'
     assert(not KnoxQuestData.prepare(nil,{}).quests.camp_q,'bad user translation')
+    userFiles[path..'camp/lang/PTBR.json']=nil
+    assert(not KnoxQuestData.prepare(nil,{}).quests.camp_q,'user pack lacks dictionaries')
     userFiles={}; mp=true
 end
 local K=KnoxQuestShared
@@ -2019,18 +2021,31 @@ local function vanilla()
         "groups":[{"id":"camp_g","titleKey":"title","order":0,"icon":"Base.Pen"}],"tables":[],"emergency":[],"DE":{"title":"Lager"},
         "chapters":[{"id":"camp_ch","groupId":"camp_g","titleKey":"title","icon":"Base.Pen","order":1,"quests":[
         {"id":"camp_q","titleKey":"title","descKey":"title","icon":"Base.Pen","tasks":[{"id":"t","type":"CHECKMARK"}]}]}]}]=]
+    local badUnit=K.json(localPack)
+    badUnit.chapters[1].quests[1].tasks[1].unit='minutes'
+    assert(not pcall(K.validatePack,badUnit,'camp'),'CHECKMARK with invalid time unit')
     local author=player('author')
+    S.handle(author,'request_sync',{})
+    function getOnlinePlayers() return list({admin,author}) end
     S.handle(admin,'editor_grant_role',{value='author'})
+    assert(saved.questmasters.author and packets.snapshot.canEdit and not packets.snapshot.admin,'expected Questmaster')
     local args={packId='camp',baseRevision=1,transfer='camp',part=1,total=1,data=localPack}
     S.handle(author,'editor_save_draft',args)
     assert(not author.messages.editor_saved and not D.ids.camp,'new MP pack needs admin')
     admin.messages.editor_saved=nil
     S.handle(admin,'editor_save_draft',args)
     assert(admin.messages.editor_saved and not D.ids.camp,'admin draft should stay private')
+    S.handle(author,'editor_publish',{value=savedKey(admin.messages.editor_saved,'camp')})
+    assert(not D.ids.camp and author.messages.editor_result=='unknown pack','Questmaster cannot add a pack')
     S.handle(admin,'editor_publish',{value=savedKey(admin.messages.editor_saved,'camp')})
     assert(D.quests.camp_q and packets.snapshot.revision==2,'missing user publication')
     saved,private=copySave(saved),copySave(private); Events.OnInitGlobalModData.fire()
     assert(D.quests.camp_q and #D.order==total+1,'user publication lost on restart')
+    local disabled=string.gsub(localPack,'"priority":0','"priority":0,"requiresMods":["MissingMod"]')
+    local inactive={camp={mod='$user',chunks={disabled}}}
+    local loaded=D.prepare(nil,inactive)
+    assert(not loaded.ids.camp and loaded.quests.v_first_page and loaded.published.camp,'disabled user publication')
+    assert(not pcall(D.prepare,nil,inactive,'camp'),'published with missing dependency')
     return 'shipped packs='..shippedCount..', quests='..total..', user discovery and admin publication'
 end
 local summary=vanilla()

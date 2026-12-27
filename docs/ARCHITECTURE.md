@@ -38,11 +38,15 @@ The main menu opens a local editing session while the client flag is clear and n
 
 `PackWriter` stages a user tree under `<cache>/Lua/KnoxQuest/packs/`, moves the old tree to a backup on replacement, moves the new one into place and atomically replaces `index.json` under a writer lock. Each rename is atomic. A crash between renames can require restoring the backup. Java and Kahlua read the same index with the [storage caveat](API_CONTRACT_ZB_B4223.md#13-user-files-on-b42230-offline-verified). The server can load a published user pack from its editor store after a restart. Clients never install a received publication on disk.
 
+In SP the writer holds the installation lock and keeps the original tree and index until `editor_reloaded`. Rejection or an unacknowledged disconnect restores the prior files. If a move fails, the writer keeps the lock and retries only unfinished moves on disconnect.
+
+In MP a server snapshot lists active, unpublished disk packs as `p:<id>=1`. The client applies this list together with the complete set of publications for that revision. Local admin imports go to `<cache>/KnoxQuest/drafts/`, outside the gameplay index. Leaving the session discards the server catalog before local discovery, even if a local pack is malformed. A stored publication with inactive dependencies stays in ModData and drops out of the active set. An admin must restore the dependencies before publishing it again.
+
 `AtlasEditor` uses `EditSession` to track the active draft, clipboard, history and the state submitted by each save. `EditorInspector` edits a detached copy. Java validates the full book before applying an edit. SP stages JSON and backups beside their destinations. The writer retains the replacement list until the Lua registry accepts the reload. An explicit rejection restores the files.
 
 `ServerEditor` resolves the author from the connection, checks privileges, reassembles chunks, validates the schema and builds a temporary catalog. Only a matching author, pack owner, draft token and base revision can publish. See [ADR-013](DECISIONS.md) for storage and privacy limits. The client waits for the full set of published packs at the announced revision. Queued actions carry the revision the player saw. The server checks it before applying the action.
 
-Each progress snapshot has a sequence number and numbered fragments. Only the complete newest snapshot updates the profile and permissions. If a publication or progress snapshot remains incomplete after the initial handshake, the bridge requests a new sync up to three times at 30-second intervals. If the catalog still cannot load, check the installed packs and reconnect. A Java read failure after Lua accepted an SP save leaves the new files intact.
+Each progress snapshot has a sequence number and numbered fragments. Only the complete newest snapshot updates the profile and permissions. If a publication or progress snapshot remains incomplete after the initial handshake, the bridge requests a new sync up to three times at 30-second intervals. For a disk pack at the installed revision, repair the local files and press Ctrl+R to retry the announced IDs. A Java read failure after Lua accepted an SP save leaves the new files intact.
 
 ## Live acceptance [UNVERIFIED]
 

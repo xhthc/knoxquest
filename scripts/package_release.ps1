@@ -42,6 +42,7 @@ if ($LASTEXITCODE -or !$shared.ContainsKey('media/data/packs/index.json') -or !$
 $jar = 'media/java/client/KnoxQuest_Client.jar'
 $fonts[$jar] = Join-Path $mod $jar
 $shared['mod.info'] = Join-Path $mod 'mod.info'
+$shared['LICENSE'] = Join-Path $root 'LICENSE'
 $serverInfo = $info -replace '(?im)^(?:javaJarFile|javaPkgName|ZBVersionMin)=.*(?:\n|$)', ''
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $sums = foreach ($kind in 'client','server-lua-only') {
@@ -66,7 +67,8 @@ $sums = foreach ($kind in 'client','server-lua-only') {
         } finally { $archive.Dispose() }
         $archive = [IO.Compression.ZipFile]::OpenRead($temp)
         try {
-            if ($archive.Entries.Count -ne $files.Count -or ($null -eq $archive.GetEntry("KnoxQuest/42/$jar")) -ne $server) { throw "Invalid archive: $name" }
+            if ($archive.Entries.Count -ne $files.Count -or !$archive.GetEntry('KnoxQuest/42/LICENSE') -or
+                    ($null -eq $archive.GetEntry("KnoxQuest/42/$jar")) -ne $server) { throw "Invalid archive: $name" }
             if ($server -and ($serverInfo -match '(?im)^(?:java|zbversion)' -or ($archive.Entries.FullName -match '/(fonts|java)/'))) { throw 'Unexpected server runtime' }
         } finally { $archive.Dispose() }
         Move-Item -LiteralPath $temp -Destination $dest -Force
