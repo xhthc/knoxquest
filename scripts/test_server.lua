@@ -56,6 +56,7 @@ function instanceItem(name)
     function i:getFullType() return self.name end
     function i:getID() return self.id end
     function i:getContainer() return self.owner end
+    function i:getWorldItem() return self.world end
     function i:getFluidContainer() return self.fluid end
     function i:getModData() return self.data end
     return i
@@ -64,7 +65,7 @@ function sendRemoveItemFromContainer(inv, i) assert(not i.owner) end
 Actions = {addOrDropItem=function(p, item) p:getInventory():AddItem(item) end}
 Perks = {FromString=function(s) return s end}
 function addXpNoMultiplier(p,perk,n) p:AddXP(perk,n,false,false) end
-local function player(name)
+local function container()
     local inv = {items=list({})}
     function inv:getItems() return self.items end
     function inv:contains(i) return i.owner==self end
@@ -73,8 +74,25 @@ local function player(name)
         for n=1,#self.items do if self.items[n]==i then table.remove(self.items,n); i.owner=nil; return end end
         error("missing item")
     end
-    function inv:getItemById(id) for _,i in ipairs(self.items) do if i.id==id then return i end end end
-    function inv:isInCharacterInventory(p) return p:getInventory()==self end
+    function inv:getItemById(id)
+        for _,item in ipairs(self.items) do
+            if item.id==id then return item end
+            if item.class=='InventoryContainer' then
+                local found=item:getInventory():getItemById(id)
+                if found then return found end
+            end
+        end
+    end
+    function inv:getParent() return self.parent end
+    function inv:getOutermostContainer()
+        local outer=self.bag and self.bag:getContainer()
+        return outer and outer:getOutermostContainer() or self
+    end
+    function inv:isInCharacterInventory(p) return p:getInventory()==self:getOutermostContainer() end
+    return inv
+end
+local function player(name)
+    local inv=container()
     local p={class="IsoPlayer", xp=0,messages={}}
     function p:getInventory() return inv end
     function p:getUsername() return name end
@@ -1426,6 +1444,244 @@ local function editor()
 end
 editor()
 
+local function phase52()
+    mp,saved,private=true,{},{}
+    S.loadCatalog()
+    S.editor.revision,saved.packRevision=1,1
+    local owner,peer=player('crate_owner'),player('crate_peer')
+    function getOnlinePlayers() return list({owner,peer}) end
+    local delivery,failures={},{}
+    local function verify(ok,msg) if not ok then failures[#failures+1]=msg end end
+    local send=sendServerCommand
+    function sendServerCommand(to,module,cmd,args)
+        send(to,module,cmd,args)
+        if cmd=='reward_delivered' then delivery[#delivery+1]={to=to,data=args.data} end
+    end
+    local function intent(who,cmd,args)
+        time=time+150
+        Events.OnClientCommand.fire('KnoxQuest',cmd,who,args)
+    end
+    local function run(label,who,cmd,args,items,data)
+        local inventory=who:getInventory().items
+        local start=#inventory
+        delivery={}
+        intent(who,cmd,args)
+        local granted={}
+        for i=start+1,#inventory do granted[#granted+1]=inventory[i]:getFullType() end
+        verify(table.concat(granted,';')==items,label..' grants: '..table.concat(granted,';'))
+        if data then
+            verify(#delivery==1 and delivery[1].to==who and delivery[1].data==data,label..' recipient or payload')
+        else verify(#delivery==0,label..' emitted a delivery') end
+    end
+    D.tables.delivery={rolls=3,entries={
+        {type='ITEM',item='Base.AlcoholBandage',weight=1}, {type='ITEM',item='Base.Bandage',weight=1},
+        {type='ITEM',item='Base.AlcoholBandage',weight=1}, {type='ITEM',item='Base.Battery',weight=1}}}
+    D.tableOwners.delivery='example_pack'
+    local q={id='delivery',tasks={{id='t',type='CHECKMARK'}},rewards={
+        {id='item',type='ITEM',item='Base.Pencil',count=2,teamReward=true},
+        {id='random',type='RANDOM',tableId='delivery'}, {id='choice',type='CHOICE',tableId='delivery'},
+        {id='all',type='ALL_TABLE',tableId='delivery'}, {id='crate',type='LOOT_CRATE',tableId='delivery',count=3}}}
+    D.order,D.quests={q},{delivery=q}
+    intent(owner,'team_create',{name='Rewards',revision=1})
+    intent(peer,'request_sync',{})
+    intent(owner,'team_invite',{target=peer:getUsername(),revision=1})
+    intent(peer,'team_accept',{teamId=saved.crate_owner.teamId,revision=1})
+    intent(owner,'submit_task',{questId=q.id,taskId='t',revision=1})
+    assert(saved.crate_peer.teamId and saved.crate_peer.teamId==saved.crate_owner.teamId
+        and peer.messages.quest_completed=='d:delivery=1','delivery test requires teammates')
+    local function claim(label,who,id,items,data,choice)
+        run(label,who,'claim_reward',{questId=q.id,rewardId=id,choiceIndex=choice,revision=1},items,data)
+    end
+    local random,cursor=ZombRand,0
+    local rolls={300000,50000,300000}
+    function ZombRand(n)
+        assert(n==1000000)
+        cursor=cursor+1
+        return rolls[(cursor-1)%#rolls+1]
+    end
+    local rolled='Base.Bandage;Base.AlcoholBandage;Base.Bandage'
+    local payload='Base.Bandage=2;Base.AlcoholBandage=1'
+    claim('ITEM',owner,'item','Base.Pencil;Base.Pencil','Base.Pencil=2')
+    claim('shared replay',peer,'item','')
+    claim('RANDOM',owner,'random',rolled,payload)
+    claim('RANDOM replay',owner,'random','')
+    verify(cursor==3,'RANDOM replay rolled again')
+    claim('invalid CHOICE',owner,'choice','',nil,0)
+    claim('CHOICE',owner,'choice','Base.Bandage','Base.Bandage=1',2)
+    claim('CHOICE replay',owner,'choice','',nil,1)
+    claim('ALL_TABLE',owner,'all','Base.AlcoholBandage;Base.Bandage;Base.AlcoholBandage;Base.Battery',
+        'Base.AlcoholBandage=2;Base.Bandage=1;Base.Battery=1')
+    claim('ALL_TABLE replay',owner,'all','')
+    local inv=owner:getInventory()
+    local firstCrate=#inv.items+1
+    claim('LOOT_CRATE grant',owner,'crate','KnoxQuest.LootCrate;KnoxQuest.LootCrate;KnoxQuest.LootCrate','KnoxQuest.LootCrate=3')
+    claim('LOOT_CRATE grant replay',owner,'crate','')
+    local nested,floor,stored=inv.items[firstCrate],inv.items[firstCrate+1],inv.items[firstCrate+2]
+    local records=saved.crate_owner.crates
+    assert(stored and records[tostring(nested.id)] and records[tostring(floor.id)] and records[tostring(stored.id)])
+    local bags=inv:AddItem(instanceItem('Base.Bag_Schoolbag'))
+    bags.class,bags.child='InventoryContainer',container()
+    bags.child.bag=bags
+    function bags:getInventory() return self.child end
+    inv:Remove(nested); bags.child:AddItem(nested)
+
+    local squares,lookups={},0
+    local function square(x,y,z)
+        local sq={world=list({}),objects=list({})}
+        function sq:getX() return x end
+        function sq:getY() return y end
+        function sq:getZ() return z end
+        function sq:getWorldObjects() return self.world end
+        function sq:getObjects() return self.objects end
+        function sq:canReachTo(target)
+            assert(z==target:getZ() and math.abs(x-target:getX())<=1 and math.abs(y-target:getY())<=1)
+            return not self.blocked
+        end
+        function sq:transmitRemoveItemFromSquare(world)
+            assert(world:getSquare()==self and world:getWorldObjectIndex()==0)
+            table.remove(self.world,1)
+            world.square,world.item.world=nil,nil
+        end
+        squares[x..':'..y..':'..z]=sq
+        return sq
+    end
+    function getCell() return {getGridSquare=function(_,x,y,z)
+        lookups=lookups+1
+        return squares[x..':'..y..':'..z]
+    end} end
+    local ground,near,far,up=square(100,200,1),square(101,200,1),square(103,200,1),square(100,200,2)
+    local oldSafeHouse=SafeHouse
+    SafeHouse={isSafehouseAllowLoot=function(sq,who)
+        assert(who==owner or who==peer)
+        return not sq.protected
+    end}
+    owner.square,peer.square=ground,ground
+    function owner:getCurrentSquare() return self.square end
+    peer.getCurrentSquare=owner.getCurrentSquare
+    local drop={class='IsoWorldInventoryObject',item=floor,square=ground}
+    function drop:getItem() return self.item end
+    function drop:getSquare() return self.square end
+    function drop:getWorldObjectIndex() return self.square and not self.stale and 0 or -1 end
+    inv:Remove(floor); floor.world=drop; ground.world[1]=drop
+    local bin=container()
+    local cabinet={class='IsoObject',getSquare=function() return near end}
+    function cabinet:getContainerCount() return 2 end
+    local empty=container()
+    function cabinet:getContainerByIndex(i) if i==0 then return empty elseif i==1 then return bin end end
+    bin.parent=cabinet
+    near.objects[1]=cabinet
+    local lootBag=bin:AddItem(instanceItem('Base.Bag_Schoolbag'))
+    lootBag.class,lootBag.child,lootBag.getInventory='InventoryContainer',container(),bags.getInventory
+    lootBag.child.bag=lootBag
+    inv:Remove(stored); lootBag.child:AddItem(stored)
+
+    -- Drive both menu callbacks and the actual client intent framing.
+    do
+        local client,specific,clientCommand=isClient,getSpecificPlayer,sendClientCommand
+        local request
+        function isClient() return true end
+        function getSpecificPlayer(index) assert(index==0); return owner end
+        function sendClientCommand(who,module,cmd,args) request={who,module,cmd,args} end
+        function KnoxQuestBridge.installedRevision() return '1' end
+        function getText(key) return key end
+        ISInventoryPane={getActualItems=function(selected) return selected end}
+        load('client/KnoxQuest_LootCrates')
+        local function menu(label,event,selection,id,x,y,z)
+            local context={options={{name='vanilla'}}}
+            function context:addOption(name,target,onSelect,...)
+                local option={name=name,target=target,onSelect=onSelect,args={...}}
+                table.insert(self.options,option)
+                return option
+            end
+            function context:addOptionOnTop(name,target,onSelect,...)
+                local option=self:addOption(name,target,onSelect,...)
+                table.remove(self.options)
+                table.insert(self.options,1,option)
+                return option
+            end
+            request=nil
+            if event.fire then event.fire(0,context,selection,false) end
+            local first=context.options[1]
+            if first.onSelect then first.onSelect(first.target,unpack(first.args)) end
+            verify(#context.options==2 and first.name=='IGUI_KnoxQuest_OpenCrate' and request and request[1]==owner
+                and request[2]=='KnoxQuest' and request[3]=='open_crate' and request[4].itemId==id
+                and request[4].x==x and request[4].y==y and request[4].z==z and request[4].revision==1,label)
+        end
+        local pane,world=Events.OnFillInventoryObjectContextMenu,Events.OnFillWorldObjectContextMenu
+        menu('inventory menu top',pane,{bags,nested},nested.id)
+        local floorPane=container()
+        floorPane:AddItem(floor)
+        menu('loot floor menu top',pane,{floor},floor.id,100,200,1)
+        floorPane:Remove(floor)
+        menu('loot container menu top',pane,{stored},stored.id,101,200,1)
+        menu('world menu top',world,{drop},floor.id,100,200,1)
+        isClient,getSpecificPlayer,sendClientCommand=client,specific,clientCommand
+        KnoxQuestBridge.installedRevision,getText,ISInventoryPane=nil,nil,nil
+    end
+
+    local function open(label,who,item,sq,ok,revision)
+        local args={itemId=item.id,revision=revision or 1}
+        if sq then args.x,args.y,args.z=sq:getX(),sq:getY(),sq:getZ() end
+        run(label,who,'open_crate',args,ok and rolled or '',ok and payload or nil)
+    end
+    local key=tostring(nested.id)
+    bags.child:Remove(nested); peer:getInventory():AddItem(nested)
+    open('teammate with crate',peer,nested)
+    assert(nested:getContainer()==peer:getInventory() and records[key])
+    peer:getInventory():Remove(nested); bags.child:AddItem(nested)
+    open('stale crate intent',owner,nested,nil,false,0)
+    local record,tab=records[key],D.tables.delivery
+    records[key]={id=record.id,item=record.item}
+    open('legacy crate has no origin',owner,nested)
+    records[key]=record; record.pack='other_pack'
+    open('foreign pack crate',owner,nested)
+    record.pack='example_pack'; D.tables.delivery=nil
+    open('crate table missing',owner,nested)
+    assert(records[key]==record and bags.child:contains(nested),'invalid crate was consumed')
+    D.tables.delivery=tab
+    open('nested crate',owner,nested,nil,true)
+    verify(not bags.child:contains(nested) and not records[key],'nested crate not consumed')
+    if not nested.owner then bags.child:AddItem(nested) end
+    open('nested crate replay',owner,nested)
+
+    local floorKey=tostring(floor.id)
+    open('teammate at floor crate',peer,floor,ground)
+    owner.square=far; lookups=0
+    open('distant floor crate',owner,floor,ground)
+    verify(lookups==0,'distant crate queried the cell')
+    owner.square=up; lookups=0
+    open('wrong-floor crate',owner,floor,ground)
+    verify(lookups==0,'wrong-floor crate queried the cell')
+    owner.square=ground; lookups=0
+    run('incomplete crate coordinates',owner,'open_crate',{itemId=floor.id,x=100,z=1,revision=1},'')
+    run('fractional crate coordinates',owner,'open_crate',{itemId=floor.id,x=100.5,y=200,z=1,revision=1},'')
+    verify(lookups==0,'invalid coordinates queried the cell')
+    drop.stale=true
+    open('unattached floor crate',owner,floor,ground)
+    drop.stale=false; ground.protected=true
+    open('protected floor crate',owner,floor,ground)
+    assert(records[floorKey] and ground.world[1]==drop,'invalid floor crate was consumed')
+    ground.protected=false
+    open('same-square floor crate',owner,floor,ground,true)
+    verify(#ground.world==0 and not records[floorKey],'floor crate not removed from square')
+    open('floor crate replay',owner,floor,ground)
+
+    local storedKey=tostring(stored.id)
+    ground.blocked=true
+    open('blocked container crate',owner,stored,near)
+    ground.blocked=false; near.protected=true
+    open('protected container crate',owner,stored,near)
+    near.protected=false
+    open('container crate at wrong square',owner,stored,ground)
+    assert(bin:getItemById(stored.id)==stored and records[storedKey],'invalid container crate was consumed')
+    open('adjacent container crate',owner,stored,near,true)
+    verify(not bin:getItemById(stored.id) and not records[storedKey],'container crate not removed')
+    open('container crate replay',owner,stored,near)
+    ZombRand,sendServerCommand,SafeHouse=random,send,oldSafeHouse
+    assert(#failures==0,table.concat(failures,', '))
+end
+phase52()
+
 -- Run production data through the strict disk loader without the legacy fixture or test companion.
 local function vanilla()
     function getActivatedMods() return list({'KnoxQuest'}) end
@@ -1477,26 +1733,25 @@ local function vanilla()
     end
     firstPage()
     local bag=admin:getInventory().items
-    assert(#bag==2 and bag[1].data.KnoxQuestTable=='starter_crate')
-    local key=bag[1].id
-    local record=saved.admin.crates[tostring(key)]
-    saved.admin.crates[tostring(key)]={id='starter_crate',item=bag[1].name}
-    S.handle(admin,'open_crate',{itemId=key,revision=1})
-    assert(#bag==2 and bag[1].id==key,'legacy demo crate redeemed against a different table')
-    saved.admin.crates[tostring(key)]=record
-    local owner=record.pack; record.pack='example_pack'
-    S.handle(admin,'open_crate',{itemId=key,revision=1})
-    assert(#bag==2 and bag[1].id==key,'foreign pack crate redeemed')
-    record.pack=owner
-    S.handle(admin,'open_crate',{itemId=key}); assert(#bag==2 and bag[1].id==key,'stale crate command')
-    for pass=1,2 do S.handle(admin,'open_crate',{itemId=key,revision=1}) end
-    local count=#bag
-    assert(count==3,'vanilla crate replay')
+    assert(#bag==3 and bag[1].name=='Base.GranolaBar' and bag[2].name=='Base.GranolaBar' and bag[3].name=='Base.Pencil',
+        'vanilla starter rolls did not grant items immediately')
+    assert(admin.messages.reward_delivered=='Base.GranolaBar=2;Base.Pencil=1','vanilla starter delivery payload')
+    admin.messages.reward_delivered=nil
+    firstPage()
+    assert(#bag==3 and not admin.messages.reward_delivered,'vanilla starter replay')
     S.handle(admin,'claim_emergency_item',{packId='vanilla_b42',itemId='dressing',revision=0})
-    assert(#bag==count,'stale emergency payout')
+    assert(#bag==3 and not admin.messages.reward_delivered,'stale emergency payout')
     saved,private=copySave(saved),copySave(private); Events.OnInitGlobalModData.fire()
     S.handle(admin,'editor_reset',{value='v_first_page',revision=1}); firstPage()
-    assert(#bag==count and #D.order==total,'replay after vanilla publish and save')
+    assert(#bag==3 and #D.order==total and not admin.messages.reward_delivered,'replay after vanilla publish and save')
+    local oldCrate=admin:getInventory():AddItem(instanceItem('KnoxQuest.LootCrate'))
+    local key=tostring(oldCrate.id)
+    oldCrate.data.KnoxQuestTable='starter_crate'
+    saved.admin.crates[key]={id='starter_crate',item=oldCrate.name,pack='vanilla_b42',mod='KnoxQuest'}
+    saved,private=copySave(saved),copySave(private); Events.OnInitGlobalModData.fire()
+    S.handle(admin,'open_crate',{itemId=oldCrate.id,revision=1})
+    assert(#bag==5 and not saved.admin.crates[key] and admin.messages.reward_delivered=='Base.GranolaBar=2',
+        'Phase 5.1 crate did not redeem after loading the Phase 5.2 guide')
     return 'shipped packs='..#D.packs..', quests='..total
 end
 return true,vanilla()

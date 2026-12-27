@@ -2,7 +2,14 @@
 
 All notable changes to **KnoxQuest** are documented in this file.
 
-## [Unreleased] - Phase 5.1 / 2026-12-27
+## [Unreleased] - Phase 5.2 / 2026-12-27
+
+- [OFFLINE-VERIFIED] The vanilla guide gives rolled items on claim. Six former crate payouts use the same tables and reward IDs. The receipt shows the delivered items and counts in the player's language.
+- [OFFLINE-VERIFIED] Reward Crates have English and Russian item names. Open them from the inventory, a bag, or a reachable floor or world container using the top context-menu option. Issued crates with a matching saved origin remain redeemable.
+- [OFFLINE-VERIFIED] Fixed the B42 ImGui context wrapper alias that could select KnoxQuest's fonts in Viewpoint Settings. Native GL tests cover both initialization orders.
+- [UNVERIFIED] Retest Viewpoint Settings and reward delivery in a live SP save and on a dedicated server.
+
+## Phase 5.1 / 2026-12-27
 
 - [OFFLINE-VERIFIED] Fixed the ZombieBuddy 2.3.4 registration error that prevented quest sync and hid the editor pencil. The smoke test now checks the Lua global and its methods after registration.
 - [OFFLINE-VERIFIED] The quest window explains why quests are read-only in single-player and multiplayer. A missing bridge produces one warning at game start.

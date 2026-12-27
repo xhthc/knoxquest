@@ -885,18 +885,21 @@ final class FieldAtlas {
         return !snap.toasts().isEmpty() && System.nanoTime()-snap.toasts().getLast().started()<3_600_000_000L;
     }
     void overlay(RenderSnapshot snap, boolean interactive) {
-        if (interactive && editor!=null) return;
         if (!hasOverlay(snap)) return;
         if (!interactive || s!=snap) update(snap);
         d=ImGui.getForegroundDrawList();
         w=ImGui.getIO().getDisplaySizeX(); h=ImGui.getIO().getDisplaySizeY();
         if (!interactive) { editHud=moving=false; }
         if (prefs.hudVisible() && !s.pinnedQuestIds().isEmpty() && (!interactive || editHud)) pinnedHud(interactive);
-        boolean covered=interactive && (searching || sheet!=Panel.NONE || editHud || selected!=null);
+        boolean covered=interactive && (editor!=null || searching || sheet!=Panel.NONE || editHud || selected!=null);
         long now=System.nanoTime(); float y=interactive ? 10 : 24;
         for (var t:s.toasts()) {
             float age=(now-t.started())/1e9f;
             if (age>=3.6f) continue;
+            if (!t.delivered().isEmpty()) {
+                if (!prefs.notificationStyle.equals("off")) y+=receipt(t,y,age);
+                continue;
+            }
             var q=t.chapter()?null:book.quests().get(t.questId());
             String title=t.chapter()?chapterTitle(t.questId()):tr(q.titleKey());
             boolean ready=t.ready() && s.state(t.questId())==COMPLETE_UNCLAIMED;
@@ -914,6 +917,28 @@ final class FieldAtlas {
             small(x+81,top+9,tint,status);
             write(bold,x+55,top+28,withAlpha(ink,a),shorten(bold,title,275)); y+=63;
         }
+    }
+    private float receipt(Toast toast,float y,float age) {
+        boolean chat=prefs.notificationStyle.equals("chat");
+        if (chat && toast.started()<=lastNotification) return 0;
+        var items=new StringJoiner(", ");
+        toast.delivered().forEach((item,count)->items.add(textures.name(item)+" ×"+count));
+        String title=ui("RewardReceived"), summary=items.toString();
+        if (chat) {
+            store.action("local_chat",title+": "+summary);
+            lastNotification=toast.started();
+            return 0;
+        }
+        float fade=reduced?1:clamp(min(age/.18f,(3.6f-age)/.4f),0,1);
+        int alpha=round(255*fade);
+        float size=font.getFontSize(), maxWidth=max(1,min(560,w-48));
+        float wrap=min(maxWidth,max(230,width(font,summary)+1)), width=wrap+28;
+        float height=(float)ceil(font.calcTextSizeAY(size,Float.MAX_VALUE,wrap,summary))+39;
+        float x=(w-width)/2;
+        box(x,y,width,height,withAlpha(panel,alpha),withAlpha(rim,alpha));
+        small(x+14,y+8,withAlpha(green,alpha),title);
+        d.addText(font,size,x+14,y+26,withAlpha(ink,alpha),summary,wrap);
+        return height+7;
     }
     private void pinnedHud(boolean editing) {
         float scale=prefs.pinnedHudScale;

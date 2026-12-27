@@ -1,0 +1,149 @@
+package io.github.xhthc.knoxquest;
+
+import imgui.ImGui;
+import imgui.gl3.ImGuiImplGl3;
+import imgui.internal.ImGuiContext;
+import io.github.xhthc.knoxquest.ui.KnoxQuestOverlay;
+import org.lwjgl.opengl.GL;
+
+import java.lang.reflect.Method;
+import java.nio.file.Path;
+import java.util.Set;
+
+import static org.lwjgl.glfw.GLFW.*;
+import static org.lwjgl.opengl.GL11.glIsTexture;
+
+/** Exercises the packaged host using B42's actual JNI and GL3 renderer, without starting PZ. */
+public final class ImGuiIsolationTest {
+    private record FontState(long atlas, long font, int texture) {
+        static FontState read() {
+            var atlas = ImGui.getIO().getFonts();
+            return new FontState(atlas.ptr, ImGui.getFont().ptr, atlas.getTexID());
+        }
+    }
+
+    private static final class MockViewpoint {
+        private final ImGuiImplGl3 backend = new ImGuiImplGl3();
+        private ImGuiContext context;
+        private ImGuiContext owned;
+
+        void init() {
+            var previous = new ImGuiContext(ImGui.getCurrentContext().ptr);
+            try {
+                // Viewpoint 0.1.7.2 keeps the wrapper returned by createContext().
+                context = ImGui.createContext();
+                owned = new ImGuiContext(context.ptr);
+                ImGui.setCurrentContext(context);
+                var io = ImGui.getIO();
+                io.setIniFilename(null);
+                io.setFontDefault(io.getFonts().addFontDefault());
+                backend.init("#version 130");
+            } finally {
+                ImGui.setCurrentContext(previous);
+            }
+        }
+
+        void draw(FontState expected) {
+            var previous = ImGui.getCurrentContext();
+            long pointer = previous.ptr;
+            try {
+                ImGui.setCurrentContext(context);
+                var io = ImGui.getIO();
+                io.setDisplaySize(640, 480);
+                ImGui.newFrame();
+                check(expected.equals(FontState.read()), "MockViewpoint changed font while drawing");
+                ImGui.getForegroundDrawList().addText(20, 20, -1, "MockViewpoint settings");
+                ImGui.render();
+                var data = ImGui.getDrawData();
+                try { backend.renderDrawData(data); }
+                finally { ImGui.freeDrawData(data); }
+            } finally {
+                previous.ptr = pointer;
+                ImGui.setCurrentContext(previous);
+            }
+        }
+    }
+
+    private static void check(boolean condition, String reason) {
+        if (!condition) throw new AssertionError(reason);
+    }
+
+    private static long current() { return ImGui.getCurrentContext().ptr; }
+
+    private static FontState state(ImGuiContext context) {
+        var previous = new ImGuiContext(current());
+        try {
+            ImGui.setCurrentContext(context);
+            var io = ImGui.getIO();
+            io.setDisplaySize(640, 480);
+            ImGui.newFrame();
+            var font = FontState.read();
+            ImGui.endFrame();
+            check(font.atlas != 0 && font.font != 0 && font.texture != 0 && glIsTexture(font.texture),
+                    "Missing atlas, default font or GL texture");
+            return font;
+        } finally { ImGui.setCurrentContext(previous); }
+    }
+
+    public static void main(String[] args) throws Exception {
+        boolean viewpointFirst = args[1].equals("viewpoint-first");
+        check(glfwInit(), "GLFW init failed");
+        glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
+        long window = glfwCreateWindow(640, 480, "KnoxQuest ImGui isolation", 0, 0);
+        check(window != 0, "GLFW window creation failed");
+        try {
+            glfwMakeContextCurrent(window);
+            GL.createCapabilities();
+            check(KnoxQuestOverlay.STORE.reloadFromDisk(Path.of(args[0]), Set.of()).errors().isEmpty(), "Pack load failed");
+            Method init = KnoxQuestOverlay.class.getDeclaredMethod("initHost", long.class);
+            Method draw = KnoxQuestOverlay.class.getDeclaredMethod("renderIsolatedFrame", long.class, boolean.class);
+            var hostContext = KnoxQuestOverlay.class.getDeclaredField("context");
+            init.setAccessible(true);
+            draw.setAccessible(true);
+            hostContext.setAccessible(true);
+            var mock = new MockViewpoint();
+            long previous = current();
+            check(previous == 0, "Expected no current ImGui context");
+            FontState mockFont = null;
+            if (viewpointFirst) {
+                mock.init();
+                check(current() == previous, "MockViewpoint init did not restore context");
+                ImGui.setCurrentContext(mock.owned);
+                previous = current();
+                mockFont = state(mock.owned);
+            }
+            init.invoke(null, window);
+            check(!viewpointFirst || mock.context.ptr == mock.owned.ptr, "KnoxQuest init overwrote Viewpoint's retained JNI wrapper");
+            check(current() == previous, "KnoxQuest init did not restore context");
+            var knox = (ImGuiContext) hostContext.get(null);
+            check(knox.ptr != 0, "KnoxQuest lost its context");
+            var knoxFont = state(knox);
+            if (!viewpointFirst) {
+                mock.init();
+                check(current() == previous, "MockViewpoint init did not restore context");
+                ImGui.setCurrentContext(mock.owned);
+                previous = current();
+                mockFont = state(mock.owned);
+            }
+            check(knox.ptr != mock.owned.ptr, "Context pointer shared");
+            check(knoxFont.atlas != mockFont.atlas && knoxFont.font != mockFont.font && knoxFont.texture != mockFont.texture,
+                    "Atlas, default font or font texture shared");
+            for (int i = 0; i < 2; i++) {
+                draw.invoke(null, window, i == 0);
+                check(mock.context.ptr == mock.owned.ptr && current() == previous, "KnoxQuest draw did not restore Viewpoint");
+                check(knoxFont.equals(state(knox)), "KnoxQuest font state changed");
+                mock.draw(mockFont);
+                check(current() == previous, "MockViewpoint draw did not restore context");
+                check(mockFont.equals(state(mock.owned)), "MockViewpoint lost its font state");
+            }
+            ImGui.setCurrentContext(new ImGuiContext(0));
+            draw.invoke(null, window, false);
+            check(current() == 0, "KnoxQuest draw did not restore a null native context");
+            System.out.printf("[PASS] Native ImGui isolation (%s): distinct contexts, atlases, default fonts and textures %d/%d; context restored%n",
+                    args[1], knoxFont.texture, mockFont.texture);
+        } finally {
+            glfwDestroyWindow(window);
+            glfwTerminate();
+        }
+    }
+}

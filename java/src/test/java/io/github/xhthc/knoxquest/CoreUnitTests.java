@@ -44,12 +44,14 @@ public final class CoreUnitTests {
             for (var task:q.tasks()) { tasks.add(task.type()); for (var bonus:task.bonusRewards()) rewards.add(bonus.type()); }
             for (var reward:q.rewards()) rewards.add(reward.type());
         }
-        eq(EnumSet.allOf(TaskType.class),tasks); eq(EnumSet.allOf(RewardType.class),rewards);
+        eq(EnumSet.allOf(TaskType.class),tasks); eq(EnumSet.complementOf(EnumSet.of(RewardType.LOOT_CRATE)),rewards);
+        var starter=book.quests().get("v_first_page").rewards().getFirst();
+        eq(RewardType.RANDOM,starter.type()); eq("starter_crate",starter.tableId());
         var data=PackLoader.document(MOD.resolve("media/data/packs/vanilla_b42"));
         eq(lang(data,"EN").keySet(),lang(data,"RU").keySet());
         String json=MiniJsonWriter.write(data); eq(true,json.length()<=524288);
         eq(book.quests().size(),new PackLoader(Set.of()).load(MOD,Map.of("vanilla_b42",MiniJson.parseObject(json))).quests().size());
-        System.out.println("[PASS] PackLoader: 6 groups, 12 chapters, 97 quests, 20 task/11 reward types, "+json.length()+" draft characters");
+        System.out.println("[PASS] PackLoader: 6 groups, 12 chapters, 97 quests, 20 task/10 reward types (no guide crates), "+json.length()+" draft characters");
         passed++;
     }
 
@@ -264,6 +266,23 @@ public final class CoreUnitTests {
         eq(null,store.poll()); eq(Map.of(),store.getSnapshot().choices()); passed++;
         store.claimAll(); store.disconnect(); store.drain(); eq(null,store.poll());
         eq(false,store.active()); eq(AVAILABLE,store.getSnapshot().state("ex_welcome")); passed++;
+
+        store.receive("reward_delivered","Base.Stale=1"); store.drain();
+        eq(List.of(),store.getSnapshot().toasts());
+        store.receive("snapshot","f:user=Alex;"); store.drain();
+        var snapshot=store.getSnapshot();
+        store.receive("reward_delivered","Base.Bandage=2;Base.Beans=1;invalid;Base.Bad=-4");
+        store.receive("reward_delivered","Base.Beans=1;Custom.Key%3B%3D%25=1");
+        store.drain();
+        eq(List.of(),snapshot.toasts());
+        eq(1,store.getSnapshot().toasts().size());
+        var receipt=store.getSnapshot().toasts().getFirst();
+        eq(Map.of("Base.Bandage",2,"Base.Beans",2,"Custom.Key;=%",1),receipt.delivered());
+        eq(List.of("Base.Bandage","Base.Beans","Custom.Key;=%"),List.copyOf(receipt.delivered().keySet()));
+        store.receive("snapshot","f:user=Alex;d:ex_welcome=1;"); store.drain();
+        eq(List.of(receipt),store.getSnapshot().toasts());
+        store.receive("snapshot","f:user=Robin;"); store.drain();
+        eq(List.of(),store.getSnapshot().toasts()); passed++;
     }
 
     private static void progression() {

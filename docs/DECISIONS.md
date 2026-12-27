@@ -41,6 +41,8 @@ All major architectural choices are recorded here. Do not silently reverse an AD
 - **Decision:** KnoxQuest creates its own isolated `ImGuiContext` + `ImGuiImplGl3("#version 130")` on the RenderThread (`Display.update` `@OnEnter`), NEVER installs `ImGuiImplGlfw`, chains `GLFW.glfwSetCharCallback`, strictly saves/restores `ImGui.getCurrentContext()` and `GL_DRAW_FRAMEBUFFER_BINDING` (binding FBO `0` during draw + calling `ImGui.freeDrawData`), and coordinates cursor unlock / input gating cleanly with PZ and Viewpoint `FP.cursorMode()`.
 - **Consequences:** Zero competition with Viewpoint `SettingsWindow`, vanilla debug ImGui, DeadCountyNights `AfterHudless`, or ArcFrame compute barriers on Intel Arc B580 and GTX 1060 6GB.
 
+**Phase 5.2 note [OFFLINE-VERIFIED]:** B42 reuses a mutable Java context wrapper. Save the native pointer by value, retain a private KnoxQuest handle and restore the shared wrapper as well as native state. See [the bytecode and two-order native test](API_CONTRACT_ZB_B4223.md#35-adr-005-phase-52-context-and-font-isolation-offline-verified).
+
 ## ADR-006: Root-Package `@Patch`/`@LuaClass` Entrypoints & Non-Invasive Lua Modal Anchor
 - **Status:** Accepted (`[OFFLINE-VERIFIED]` in Phase 1; runtime live check `[UNVERIFIED]`)
 - **Context:** Real offline ZombieBuddy `2.3.4` weaving (`PatchEngine.applyPatches`) proved that ZB only scans classes directly inside the exact `javaPkgName` (`io.github.xhthc.knoxquest`) and skips subpackages for both `@Patch` and `@Exposer.LuaClass`. Additionally, `Display.update()` delegates to `Display.update(boolean)`, and Viewpoint `0.1.7.2` unlocks FPS mouse look via `GamePopups.up()` inspecting `UIManager.getUI()` for recognized Lua popup `Type` names.

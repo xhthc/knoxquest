@@ -363,7 +363,7 @@
           "id": "reward_2",
           "labelKey": "table_tools_crate",
           "tableId": "tools_crate",
-          "type": "LOOT_CRATE"
+          "type": "RANDOM"
         }
       ],
       "subtitleKey": "q_month_sub",

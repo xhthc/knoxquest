@@ -65,7 +65,7 @@ public class SnapshotStore implements ProgressStore {
             book = next;
             this.mods=Set.copyOf(mods); this.roots=Map.copyOf(roots);
             documents=loader.documents; directories=loader.directories;
-            toasts.removeIf(t->!t.chapter() && !next.quests().containsKey(t.questId()));
+            toasts.removeIf(t->t.delivered().isEmpty() && !t.chapter() && !next.quests().containsKey(t.questId()));
             choices.clear();
             pins.retainAll(book.quests().keySet());
             errors = List.of();
@@ -159,11 +159,14 @@ public class SnapshotStore implements ProgressStore {
                 s.pinnedQuestIds(),s.toasts(),Map.copyOf(cameras),filter,query,s.results(),s.visible(),s.claimedRewards(),s.profile(),s.deadlines()));
     }
 
-    private void toast(String id,boolean ready,boolean chapter) {
+    private void toast(String id,boolean ready,boolean chapter,Map<String,Integer> delivered) {
         if (toasts.size()>=4) toasts.removeFirst();
-        toasts.add(new Toast(id,System.nanoTime(),ready,chapter));
+        toasts.add(new Toast(id,System.nanoTime(),ready,chapter,delivered));
     }
     RenderSnapshot publish(boolean notify) {
+        return publish(notify,Map.of());
+    }
+    RenderSnapshot publish(boolean notify,Map<String,Integer> delivered) {
         var states = new HashMap<String,QuestState>();
         var hidden=new HashSet<String>();
         int claimable = 0;
@@ -191,7 +194,7 @@ public class SnapshotStore implements ProgressStore {
                     if (!claimed.contains(id)) for (var r:q.earned(progress)) if (!claimedRewards.contains(id+":"+r.id()))
                         state=COMPLETE_UNCLAIMED;
                     if (notify && (!getSnapshot().state(id).done() || getSnapshot().state(id)==CLAIMED && state==COMPLETE_UNCLAIMED)) {
-                        toast(id,state==COMPLETE_UNCLAIMED,false);
+                        toast(id,state==COMPLETE_UNCLAIMED,false,Map.of());
                     }
                 } else state = started ? IN_PROGRESS : AVAILABLE;
             }
@@ -226,7 +229,7 @@ public class SnapshotStore implements ProgressStore {
             if (!unlocked) continue;
             if (notify && total>0 && done==total) {
                 Count before=getSnapshot().counts().get(c.id());
-                if (before!=null && before.done()<before.total()) toast(c.id(),false,true);
+                if (before!=null && before.done()<before.total()) toast(c.id(),false,true,Map.of());
             }
             for (Node node : c.nodes()) if (!node.link()) {
                 var q = node.quest();
@@ -255,8 +258,10 @@ public class SnapshotStore implements ProgressStore {
             }
         }
         results.addAll(fuzzyHits);
-        toasts.removeIf(t -> t.chapter() ? !counts.containsKey(t.questId()) || counts.get(t.questId()).done()<counts.get(t.questId()).total()
-                : !visible.contains(t.questId()) || !states.get(t.questId()).done());
+        toasts.removeIf(t -> t.delivered().isEmpty() && (t.chapter()
+                ? !counts.containsKey(t.questId()) || counts.get(t.questId()).done()<counts.get(t.questId()).total()
+                : !visible.contains(t.questId()) || !states.get(t.questId()).done()));
+        if (!delivered.isEmpty()) toast("",false,false,Collections.unmodifiableMap(delivered));
         pins.retainAll(visible);
         var s = new RenderSnapshot(revision,book,errors,Map.copyOf(states),Map.copyOf(progress),Map.copyOf(choices),
                 Map.copyOf(counts),claimable,List.copyOf(pins),List.copyOf(toasts),Map.copyOf(cameras),filter,query,

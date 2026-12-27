@@ -302,14 +302,17 @@ public final class KnoxQuestOverlay {
     }
 
     private static void initHost(long window) {
-        ImGuiContext prev = ImGui.getCurrentContext();
+        ImGuiContext shared = ImGui.getCurrentContext();
+        long previous = shared.ptr;
         try {
             RenderSnapshot snap = STORE.getSnapshot();
             if (snap == null) {
                 snap = reloadData();
             }
 
-            context = ImGui.createContext();
+            // B42 reuses one mutable JNI wrapper for both context queries and creation.
+            // The no-arg native create owns a new font atlas; retain only the context pointer.
+            context = new ImGuiContext(ImGui.createContext().ptr);
             ImGui.setCurrentContext(context);
 
             ImGuiIO io = ImGui.getIO();
@@ -328,8 +331,14 @@ public final class KnoxQuestOverlay {
                     + ", cyrillic=" + !ATLAS.fonts.isEmpty()
                     + ", viewpoint=" + ViewpointCompat.isViewpointDetected() + ")");
         } finally {
-            ImGui.setCurrentContext(prev);
+            restoreContext(shared, previous);
         }
+    }
+
+    private static void restoreContext(ImGuiContext shared, long previous) {
+        // Viewpoint 0.1.7.2 also retains this wrapper, so restore its pointer as well as native state.
+        shared.ptr = previous;
+        ImGui.setCurrentContext(shared);
     }
 
     private static byte[] readFont(Path dir,String name) {
@@ -443,7 +452,8 @@ public final class KnoxQuestOverlay {
 
     private static void renderIsolatedFrame(long window, boolean interactive) {
         long startNs = System.nanoTime();
-        ImGuiContext prevCtx = ImGui.getCurrentContext();
+        ImGuiContext shared = ImGui.getCurrentContext();
+        long previous = shared.ptr;
         int prevFbo = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         lastFboBefore = prevFbo;
 
@@ -471,8 +481,8 @@ public final class KnoxQuestOverlay {
             lastFrameMs = (System.nanoTime() - startNs) / 1_000_000.0f;
         } finally {
             // Ensure draw FBO and previous ImGuiContext are always restored even on exception
-            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, prevFbo);
-            ImGui.setCurrentContext(prevCtx);
+            try { GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, prevFbo); }
+            finally { restoreContext(shared, previous); }
         }
     }
 

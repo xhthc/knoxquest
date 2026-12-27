@@ -86,6 +86,7 @@ public final class LiveProgressStore extends SnapshotStore {
 
     public void drain() {
         boolean dirty=false, notify=false;
+        var delivered=new LinkedHashMap<String,Integer>();
         if (rendered!=current) {
             // Lua may have committed the SP save immediately before leaving the world.
             boolean refresh=localSave!=null || !publishedPacks.isEmpty();
@@ -106,12 +107,24 @@ public final class LiveProgressStore extends SnapshotStore {
             switch (reply.type()) {
                 case "snapshot", "admin_snapshot" -> {
                     var incoming=profile(tokens);
-                    if (!connected || !profile.user().equals(incoming.user())) { toasts.clear(); notify=false; }
+                    if (!connected || !profile.user().equals(incoming.user())) { toasts.clear(); delivered.clear(); notify=false; }
                     clearState(); connected=true; admin=reply.type().equals("admin_snapshot");
                     profile=incoming;
                 }
                 case "quest_completed", "reward_ready" -> notify=true;
                 case "progress_delta", "reward_claimed" -> {}
+                case "reward_delivered" -> {
+                    if (connected) for (String token:tokens) {
+                        int sep=token.indexOf('=');
+                        if (sep<1) continue;
+                        String item=token.substring(0,sep).replace("%3D","=").replace("%3B",";").replace("%25","%");
+                        try {
+                            int count=Integer.parseInt(token.substring(sep+1));
+                            if (count>0 && count<=4096) delivered.merge(item,count,Math::addExact);
+                        } catch (NumberFormatException | ArithmeticException ignored) { }
+                    }
+                    continue;
+                }
                 default -> { continue; }
             }
             if (!connected) continue;
@@ -136,7 +149,7 @@ public final class LiveProgressStore extends SnapshotStore {
             }
             dirty=true;
         }
-        if (dirty) publish(notify);
+        if (dirty || !delivered.isEmpty()) publish(notify,delivered);
     }
 
     private void notice(Reply message) {

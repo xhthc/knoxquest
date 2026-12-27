@@ -130,7 +130,7 @@ public final class QuestModel {
         }
     }
     public record Camera(float panX, float panY, float zoom) {}
-    public record Toast(String questId, long started, boolean ready, boolean chapter) {}
+    public record Toast(String questId, long started, boolean ready, boolean chapter, Map<String,Integer> delivered) {}
     public record Count(int done, int total, int ready) {}
     public record Profile(String user,String name,String owner,String color,List<String> members,
                           Map<String,String> invites,String title,List<String> titles) {

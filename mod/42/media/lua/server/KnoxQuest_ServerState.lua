@@ -325,6 +325,31 @@ local function apply(p,c,batch)
     end
 end
 
+local function pay(p,c,batch)
+    local ok,err=pcall(apply,p,c,batch)
+    -- Check placement after apply so a partial engine failure never reports undelivered items.
+    local inventory,counts,types=p:getInventory(),{},{}
+    for _,grant in ipairs(batch) do
+        for _,item in ipairs(grant.items or {}) do
+            local world=item:getWorldItem()
+            if item:getContainer()==inventory or (world and world:getWorldObjectIndex()>=0) then
+                local name=item:getFullType()
+                if not counts[name] then types[#types+1]=name end
+                counts[name]=(counts[name] or 0)+1
+            end
+        end
+    end
+    local data=''
+    for _,name in ipairs(types) do
+        local key=string.gsub(string.gsub(string.gsub(name,'%%','%%25'),';','%%3B'),'=','%%3D')
+        local entry=key..'='..tostring(counts[name])
+        if #data+#entry>=6000 and data~='' then S.send(p,'reward_delivered',{data=data}); data='' end
+        data=data..(data=='' and '' or ';')..entry
+    end
+    if data~='' then S.send(p,'reward_delivered',{data=data}) end
+    if not ok then error(err) end
+end
+
 function S.emergency(p,c,packId,id)
     local items=D.emergency[packId]
     local item=items and items[id]
@@ -350,19 +375,55 @@ local function remove(p,item)
     sendRemoveItemFromContainer(container,item)
 end
 
-function S.openCrate(p,c,id)
+local function crateAt(p,id,a)
+    local x,y,z=a.x,a.y,a.z
+    local origin=p:getCurrentSquare()
+    if not origin or type(x)~='number' or x~=math.floor(x) or type(y)~='number' or y~=math.floor(y)
+        or z~=origin:getZ() or math.abs(x-origin:getX())>1 or math.abs(y-origin:getY())>1 then return end
+    local square=getCell():getGridSquare(x,y,z)
+    if not square or not origin:canReachTo(square) or (isServer() and not SafeHouse.isSafehouseAllowLoot(square,p)) then return end
+    local floor=square:getWorldObjects()
+    for i=0,floor:size()-1 do
+        local world=floor:get(i)
+        local item=world:getItem()
+        if item and item:getID()==id and world:getSquare()==square and world:getWorldObjectIndex()>=0 then
+            return item,world,square
+        end
+    end
+    local objects=square:getObjects()
+    for i=0,objects:size()-1 do
+        local object=objects:get(i)
+        if not instanceof(object,'IsoThumpable') or not object:isLockedToCharacter(p) then
+            for j=0,object:getContainerCount()-1 do
+                local container=object:getContainerByIndex(j)
+                local item=container and container:getItemById(id)
+                if item then return item end
+            end
+        end
+    end
+end
+
+function S.openCrate(p,c,a)
+    local id=a.itemId
     if type(id)~='number' then return end
     local key=tostring(id)
     local record=c.state.crates[key]
     -- A table ID alone cannot distinguish an old crate from a new pack reusing the ID.
-    if not record or not record.pack or D.tableOwners[record.id]~=record.pack or D.roots[record.pack].mod~=record.mod then return end
+    local root=record and D.roots[record.pack]
+    if not root or not D.tables[record.id] or D.tableOwners[record.id]~=record.pack or root.mod~=record.mod then return end
     local item=p:getInventory():getItemById(id)
-    if not item or item:getFullType()~=record.item or item:getModData().KnoxQuestTable~=record.id then return end
+    local world,square
+    if not item and a.x~=nil then item,world,square=crateAt(p,id,a) end
+    if not item or item:getFullType()~=record.item or item:getModData().KnoxQuestTable~=record.id
+        or (not world and (not item:getContainer() or not item:getContainer():contains(item))) then return end
     local batch={}
     if not plan(p,batch,{type='RANDOM',tableId=record.id}) then return end
     c.state.crates[key]=nil
-    remove(p,item)
-    apply(p,c,batch)
+    if world then
+        square:transmitRemoveItemFromSquare(world)
+        assert(world:getWorldObjectIndex()==-1,'World item removal failed')
+    else remove(p,item) end
+    pay(p,c,batch)
     S.activity(c,'crate',record.id)
     if c.profileChanged then c.profileChanged=nil; S.snapshot(p,c) end
 end
@@ -405,7 +466,7 @@ function S.claim(p,c,quests,rewardId,choice)
         if entry.team then c.group.claimedTeamRewards[entry.key]=true
         else c.state.pending[entry.key]=true end
     end
-    apply(p,c,batch)
+    pay(p,c,batch)
     local data,now='',S.now(c.root)
     for _,entry in ipairs(keys) do
         local key=entry.key

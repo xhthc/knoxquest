@@ -71,6 +71,7 @@ java/src/main/java/io/github/xhthc/knoxquest/ui/FieldAtlas.java
 java/src/main/java/io/github/xhthc/knoxquest/ui/KnoxQuestOverlay.java
 java/src/test/java/io/github/xhthc/knoxquest/CoreUnitTests.java
 java/src/test/java/io/github/xhthc/knoxquest/DesignLabRenderer.java
+java/src/test/java/io/github/xhthc/knoxquest/ImGuiIsolationTest.java
 java/src/test/java/io/github/xhthc/knoxquest/OfflineWeaveSmokeTest.java
 java/src/test/java/io/github/xhthc/knoxquest/TestAgent.java
 mod/42/media/data/packs/index.json
@@ -115,7 +116,9 @@ mod/42/media/lua/shared/KnoxQuest_Data.lua
 mod/42/media/lua/shared/KnoxQuest_Schema.lua
 mod/42/media/lua/shared/KnoxQuest_Shared.lua
 mod/42/media/lua/shared/Translate/EN/IG_UI.json
+mod/42/media/lua/shared/Translate/EN/ItemName.json
 mod/42/media/lua/shared/Translate/RU/IG_UI.json
+mod/42/media/lua/shared/Translate/RU/ItemName.json
 mod/42/media/scripts/knoxquest_items.txt
 mod/42/mod.info
 opencode.jsonc

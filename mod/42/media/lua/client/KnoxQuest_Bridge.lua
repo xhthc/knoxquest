@@ -8,6 +8,7 @@ KnoxQuestBridgeLua.wasOpen = false
 local player, synced, parts, retry, folders = nil, false, {}, 0, nil
 local resumeSpeed,drain,upload
 local downloads={}
+local receipts={}
 local K=KnoxQuestShared
 local sequence,wanted,attempts,checkAt=0,0,0,nil
 
@@ -82,7 +83,7 @@ local function snapshot(cmd,args)
     return header
 end
 
-function KnoxQuestReceive(module,cmd,args)
+function KnoxQuestReceive(module,cmd,args,recipient)
     if module~='KnoxQuest' or not args or not player then return end
     if cmd=='track_loot' then KnoxQuestLootActive=args.enabled==true
     elseif cmd=='map_reveal' then
@@ -95,6 +96,8 @@ function KnoxQuestReceive(module,cmd,args)
             synced=true
             KnoxQuestLootActive=args.trackLoot==true
             KnoxQuestBridge.receive(args.admin and 'admin_snapshot' or 'snapshot',args.data)
+            for _,data in ipairs(receipts) do KnoxQuestBridge.receive('reward_delivered',data) end
+            receipts={}
             KnoxQuestBridge.receive('editor_access',tostring(args.canEdit==true)..':'..tostring(args.revision or 0)..':'..tostring(args.publicationCount or 0))
             if upload and not args.canEdit then
                 if upload.cmd=='editor_save_draft' then KnoxQuestBridge.receive('editor_save_error',upload.transfer..':denied') end
@@ -104,6 +107,11 @@ function KnoxQuestReceive(module,cmd,args)
                 for _,part in pairs(downloads) do if part.received==part.total then deliver(part) end end
             end
             if first and KnoxQuestBridge.isOverlayOpen() and isClient() then KnoxQuestIntent(player,'check_inventory',{}) end
+        elseif cmd=='reward_delivered' then
+            if (not recipient or recipient==player) and type(args.data)=='string' then
+                if synced then KnoxQuestBridge.receive(cmd,args.data)
+                else receipts[#receipts+1]=args.data end
+            end
         elseif cmd=='editor_draft' or cmd=='pack_published' then
             if type(args.transfer)~='string' or not synced and cmd=='editor_draft' then return end
             local now=getTimestampMs()
@@ -125,6 +133,7 @@ local function disconnect()
     player, synced, parts, retry, folders = nil, false, {}, 0, nil
     sequence,wanted,attempts,checkAt=0,0,0,nil
     upload,downloads=nil,{}
+    receipts={}
     pauseBook()
     KnoxQuestLootActive=false
 end

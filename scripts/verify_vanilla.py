@@ -19,6 +19,15 @@ def objects(value):
 def verify(media):
     pack = Path(__file__).resolve().parents[1] / 'mod/42/media/data/packs/vanilla_b42'
     rows = list(objects([json.loads(p.read_bytes()) for p in pack.rglob('*.json') if p.parent.name != 'lang']))
+    if any(r.get('type') == 'LOOT_CRATE' for r in rows):
+        raise ValueError('The vanilla guide must deliver rewards directly')
+    reward_items = {r['item'] for r in rows if r.get('type') == 'ITEM'}
+    for locale in ('EN', 'RU'):
+        path = media / 'lua/shared/Translate' / locale / 'ItemName.json'
+        names = json.loads(path.read_bytes())
+        if missing := {item for item in reward_items if not names.get(item) or names[item] == item}:
+            raise ValueError(f'{locale}/ItemName.json: missing reward names: {sorted(missing)}')
+    print(f'[PASS] Direct guide rewards; {len(reward_items)} reward item names in both vanilla locales')
     generated = media / 'scripts/generated'
 
     def check(kind, references, files, pattern):

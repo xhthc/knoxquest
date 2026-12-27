@@ -49,7 +49,7 @@
           "id": "reward_1",
           "labelKey": "table_medical_crate",
           "tableId": "medical_crate",
-          "type": "LOOT_CRATE"
+          "type": "RANDOM"
         }
       ],
       "subtitleKey": "q_medicine_sub",

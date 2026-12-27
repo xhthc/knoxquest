@@ -49,7 +49,7 @@
           "id": "reward_1",
           "labelKey": "table_tools_crate",
           "tableId": "tools_crate",
-          "type": "LOOT_CRATE"
+          "type": "RANDOM"
         },
         {
           "count": 4,

@@ -34,7 +34,15 @@ public final class ItemTextureCache {
     private final Map<String, IconTex> cache = new ConcurrentHashMap<>();
     private final Map<String,String> names = new ConcurrentHashMap<>();
 
-    public String name(String itemId) { return names.getOrDefault(itemId,itemId); }
+    public String name(String itemId) {
+        try {
+            String name=names.computeIfAbsent(itemId,id -> {
+                Item item=ScriptManager.instance.FindItem(id);
+                return item==null?null:item.getDisplayName();
+            });
+            return name==null?itemId:name;
+        } catch (RuntimeException | LinkageError unavailable) { return itemId; }
+    }
 
     public void clear() {
         cache.clear();

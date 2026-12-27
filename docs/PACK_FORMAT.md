@@ -16,9 +16,9 @@ packs/vanilla_b42/
   lang/RU.json
 ```
 
-`vanilla_b42` contains 97 quests in 12 chapters and six groups. It uses all 20 task types and 11 reward types. The 22-quest demonstration and its translations live only in [`tests/packs/example_pack`](../tests/packs/example_pack). Java, Kahlua and Python use that fixture for regression tests. Do not copy it alongside the survival guide: both define `starter_crate`.
+`vanilla_b42` contains 97 quests in 12 chapters and six groups. It uses all 20 task types and 10 reward types. The 22-quest demonstration and its translations live only in [`tests/packs/example_pack`](../tests/packs/example_pack). Java, Kahlua and Python use that fixture for regression tests. Do not copy it alongside the survival guide: both define `starter_crate`.
 
-Open old crates before updating a world. Phase 5 records the originating pack and mod with each crate. The server leaves older crates with no ownership record in the inventory and refuses to redeem them against another pack's table.
+Phase 5.2 changes six guide crate payouts to direct `RANDOM` grants. Reward IDs and weighted tables are unchanged, so previous claims stay claimed and crates already issued by those tables can still be opened. Keep a crate's pack, mod and table ID stable across updates. A crate with no saved origin or with a missing table stays where it is.
 
 ## Edit and publish [OFFLINE-VERIFIED]
 
@@ -42,7 +42,7 @@ The MP draft limit is 524,288 UTF-16 code units, including indentation and trans
 
 ## Vanilla evidence [OFFLINE-VERIFIED]
 
-Run `python scripts/verify_vanilla.py PZ_INSTALL_DIR` with the path to the local game installation. The script reads only vanilla files and prints relative source paths and line numbers. Run `python scripts/test_validate.py` to check the language dictionaries and fixture separation without the game.
+Run `python scripts/verify_vanilla.py PZ_INSTALL_DIR` with the path to the local game installation. It checks direct rewards, vanilla item names in both locales, and resource references with relative source paths and line numbers. Run `python scripts/test_validate.py` to check the language dictionaries and fixture separation without the game.
 
 Checked against the local 42.23.0 installation: 131 item and icon IDs under `media/scripts/generated/items/`, 13 crafting recipes under `recipes/`, 15 entities under `entities/`, `Water` and `Petrol` in `fluids.txt` and `base:outdoorsman` in `characters/character_traits.txt`. The 17 perk identifiers occur in `media/lua/shared/RadioCom/ISRadioInteractions.lua:109–145`. The animal definitions are in `Definitions/animal/CowDefinitions.lua:177` and `SheepDefinitions.lua:206`. The 536 keys in each language cover every pack reference.
 
@@ -118,7 +118,9 @@ Optional `<pack_id>/lang/EN.json` and `lang/RU.json` are dictionaries such as `{
 | `FARM`, `HARVEST` | Optional crop `target`. Farming accepts `action` `SEED` or `WATER`. |
 | `DRIVE`, `VISIT` | Driver distance in world squares (`count`); visit a radius around `x`,`y` with optional `z`. A coordinate pair enables the map button for either type. |
 
-`ITEM` grants `count` instances. Vanilla overflow drops at the player. `XP` uses base `amount` with multipliers disabled and game caps intact. `CHOICE` uses a one-based wire index. `RANDOM` and `LOOT_CRATE` roll `rolls` times with replacement; `ALL_TABLE` grants each entry once. A crate defaults to `KnoxQuest.LootCrate`; optional `item` selects a different physical type. Right-click it in the recipient's inventory. The server checks its persisted ID, item type, table and owner before opening.
+`ITEM` grants `count` instances. `RANDOM` rolls `rolls` times with replacement and grants the results on claim. `CHOICE` grants the selected entry and uses a one-based wire index. `ALL_TABLE` grants each entry once. Vanilla inventory overflow drops at the player. Item deliveries are summarized for the recipient by localized item name and count; the player's notification setting chooses toast, chat or off. `XP` uses base `amount` with multipliers disabled and game caps intact.
+
+Use `LOOT_CRATE` to issue a physical item that rolls when opened. It defaults to `KnoxQuest.LootCrate` (localized through `Translate/{EN,RU}/ItemName.json`); optional `item` selects a different physical type. **Open Reward Crate** appears at the top of the right-click menu for the inventory, a carried bag, or a reachable floor item or world container. The server checks the sender's saved crate ID, item type, table, pack and mod. World sources must be on the same level, no more than one tile away, reachable and permitted by safehouse and container locks. The server reserves the opening before removing the crate and granting its contents.
 
 For a filled container use `{"id":"drink","type":"ITEM","item":"Base.WaterBottle","fluid":"Water","fluidAmount":0.5}`. The server replaces the new item's randomized contents before delivery. `fluidAmount` is litres per item and defaults to full capacity. An unknown fluid, incompatible container or overfill fails preflight.
 

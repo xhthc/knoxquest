@@ -334,7 +334,7 @@
           "id": "reward_1",
           "labelKey": "table_starter_crate",
           "tableId": "starter_crate",
-          "type": "LOOT_CRATE"
+          "type": "RANDOM"
         },
         {
           "id": "reward_2",

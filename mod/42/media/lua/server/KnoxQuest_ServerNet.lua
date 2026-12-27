@@ -5,7 +5,7 @@ local S,D,K = KnoxQuestServer,KnoxQuestData,KnoxQuestShared
 function S.send(p,cmd,args)
     local ok,err=true,nil
     if isServer() then ok,err=pcall(sendServerCommand,p,'KnoxQuest',cmd,args)
-    elseif KnoxQuestReceive then ok,err=pcall(KnoxQuestReceive,'KnoxQuest',cmd,args) end
+    elseif KnoxQuestReceive then ok,err=pcall(KnoxQuestReceive,'KnoxQuest',cmd,args,p) end
     if not ok then print('[KnoxQuest] Reply failed: '..cmd..' '..tostring(err)) end
 end
 
@@ -137,7 +137,7 @@ local function dispatch(p,cmd,a,c)
         else return end
         S.snapshot(p,c)
     elseif cmd=='claim_all' then S.claim(p,c,D.order)
-    elseif cmd=='open_crate' then S.openCrate(p,c,a.itemId)
+    elseif cmd=='open_crate' then S.openCrate(p,c,a)
     elseif cmd=='loot_source' and S.source then S.source(p,c,a)
     elseif cmd=='loot' and S.loot then S.loot(p,c,a.itemId)
     elseif cmd=='check_inventory' and not a.questId then S.inventory(p,c,nil,nil,steps)

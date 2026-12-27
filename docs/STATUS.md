@@ -1,6 +1,6 @@
 # KnoxQuest Project Status
 
-**Current Phase:** Phase 5.1 Lua bridge and quest book hotfix installed on PC #1 [OFFLINE-VERIFIED].
+**Current Phase:** Phase 5.2 loot delivery and ImGui isolation [OFFLINE-VERIFIED].
 **Next Milestone:** SP acceptance, then a dedicated MP test with two clients [UNVERIFIED].
 
 > **Evidence Tags:** `[LIVE-VERIFIED]` (in-game PZ 42.23.0 + logs), `[TESTER-CLAIM]` (tester report awaiting log repro), `[OFFLINE-VERIFIED]` (`javap`/unit tests/offline `PatchEngine.applyPatches`), `[UNVERIFIED]` (untested runtime behavior).
@@ -8,6 +8,13 @@
 ---
 
 ## Active Baton
+
+- [OFFLINE-VERIFIED] Phase 5.2 starts at `6365399`. The guide uses the same weighted tables and reward IDs for six immediate `RANDOM` payouts. Both locales have 536 guide keys and 389 UI keys. Item-name JSON resolves in B42 in both locales. Native captures at 1366×768 show localized receipts over an open quest window and with the book closed on Intel Arc B580.
+- [OFFLINE-VERIFIED] B42's mutable `ImGuiContext` wrapper overwrote KnoxQuest's saved pointer and Viewpoint's retained handle. Both init orders fail with Phase 5.1 and pass with the private KnoxQuest handle and pointer restoration. Tests check distinct contexts, atlases, default fonts and GL textures with default and installed fonts. See [ADR-005 audit](API_CONTRACT_ZB_B4223.md#35-adr-005-phase-52-context-and-font-isolation-offline-verified).
+- [OFFLINE-VERIFIED] Kahlua covers direct grants, recipient-only summaries, replay, worn bags, the floor, adjacent containers, reach, safehouse checks and redemption of a saved Phase 5.1 crate. Two Java 21 builds produced the same SHA-256. All 62 core groups, the four exact ASM targets, the real Exposer, eight Python tests and repository validation passed. The 68-class client JAR has zero JSON. All six reward tables match Phase 5.1 byte for byte. Vanilla verification checks 64 localized reward item names in each locale and eight town centers.
+- [UNVERIFIED] Retest Viewpoint Settings in both opening orders and collect items and crates in existing SP and dedicated MP saves. Check local menu organizers and MP inventory replication.
+
+## Phase 5.1 history
 
 - [LIVE-VERIFIED] Phase 5 on PC #1 ran in single-player on 42.23.0. ZombieBuddy 2.3.4 logged `Exposing class to Lua: KnoxQuestBridge as KnoxQuestBridge`. The save contained tracked progress but lacked the preference written by `request_sync`.
 - [OFFLINE-VERIFIED] Phase 5.1 starts at `22e61f4`. The real `Exposer.afterExposeAll()` regression test rejected the Phase 5 JAR and retained the global and three callable methods with the empty alias. See [ADR-006](DECISIONS.md). Kahlua tested one warning on a missing bridge, recovery, SP sync and editor access.
@@ -149,3 +156,4 @@
 | 2026-12-26 | Phase 4.6 review fixes | `KnoxQuest_Client.jar` | `5b2f1cc1c1ffe0a195275496707aa9cf37e661ec1476fef9e23574e91b55d244` | 156,894 bytes; 59 classes, 44 core groups, Kahlua, 4 ASM targets, zero JSON [OFFLINE-VERIFIED] |
 | 2026-12-27 | Phase 5 editor and publication | `KnoxQuest_Client.jar` | `ffd871e37d4b578e504453026106be29abe7472d4cff3934d5ccd17248997be0` | 224,435 bytes; 68 classes, 61 core groups, Kahlua, 4 ASM targets, zero JSON [OFFLINE-VERIFIED] |
 | 2026-12-27 | Phase 5.1 bridge and quest book | `KnoxQuest_Client.jar` | `0b1bf25d9e7235a8a7ff7645fb52732cabb9d72511e00c28a42d6cef72820d2e` | 224,536 bytes; 68 classes, 61 core groups, Kahlua, real Exposer, 4 ASM targets, zero JSON [OFFLINE-VERIFIED] |
+| 2026-12-27 | Phase 5.2 loot delivery and context isolation | `KnoxQuest_Client.jar` | `15c46464b77cde783ee7aae7deaa81404bc2ea8dd393d8c3d740b6a37f3123ae` | 226,302 bytes; 62 core groups, Kahlua, real Exposer, 4 ASM targets, two native init orders, zero JSON [OFFLINE-VERIFIED] |

@@ -255,6 +255,8 @@ def validate_pack(pack_dir, errors, registry=None, translations=None):
     def rewards(rows):
         for r in rows:
             kind = r['type']
+            if kind == 'LOOT_CRATE' and pack_dir.name == 'vanilla_b42':
+                raise ValueError('The vanilla guide must deliver rewards directly')
             if 'fluid' in r and kind != 'ITEM':
                 raise ValueError('Only ITEM rewards can specify a fluid')
             if kind in ('CHOICE','RANDOM','LOOT_CRATE','ALL_TABLE'):
@@ -283,6 +285,8 @@ def validate_pack(pack_dir, errors, registry=None, translations=None):
         manifest = document(pack_dir / 'pack.json', 'pack')
         if manifest['id'] != pack_dir.name:
             raise ValueError('manifest id must match directory')
+        if manifest['id'] == 'vanilla_b42' and locales['EN'].keys() != locales['RU'].keys():
+            raise ValueError('The vanilla guide requires EN/RU key parity')
         groups = unique(document(pack_dir / 'chapter_groups.json','chapter_group')['groups'], 'group')
         tables = unique([document(p,'reward_table') for p in sorted((pack_dir / 'reward_tables').glob('*.json'))], 'table')
         chapters = unique([document(p,'chapter') for p in sorted((pack_dir / 'chapters').glob('*.json'))], 'chapter')
@@ -503,6 +507,11 @@ def main() -> int:
             if not isinstance(values, dict) or not all(isinstance(v, str) for v in values.values()):
                 raise ValueError('expected a string dictionary')
             translations[locale] = values
+            names = json.loads(path.with_name('ItemName.json').read_text(encoding='utf-8'))
+            if not isinstance(names, dict) or not all(isinstance(v, str) and v.strip() for v in names.values()):
+                raise ValueError('ItemName.json: expected a nonempty string for each item name')
+            if names.get('KnoxQuest.LootCrate') in (None, 'KnoxQuest.LootCrate'):
+                raise ValueError('ItemName.json: missing localized KnoxQuest.LootCrate name')
         except (ValueError, OSError) as exc:
             errors.append(f'[I18N] {locale}: {exc}')
     if not (packs / 'vanilla_b42').is_dir():
