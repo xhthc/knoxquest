@@ -1,6 +1,6 @@
 # KnoxQuest Project Status
 
-**Current Phase:** Phase 5.3 co-op, book controls and Linux path checks [OFFLINE-VERIFIED].
+**Current Phase:** Phase 5.3 co-op and book controls installed on PC #1 [OFFLINE-VERIFIED].
 **Next Milestone:** SP acceptance, then a live Linux dedicated server test with two clients [UNVERIFIED].
 
 > **Evidence Tags:** `[LIVE-VERIFIED]` (in-game PZ 42.23.0 + logs), `[TESTER-CLAIM]` (tester report awaiting log repro), `[OFFLINE-VERIFIED]` (`javap`/unit tests/offline `PatchEngine.applyPatches`), `[UNVERIFIED]` (untested runtime behavior).
@@ -15,6 +15,7 @@
 - [OFFLINE-VERIFIED] The native test reproduced a queued invitation click kicking a member when the list changed. The corrected build dropped that click and accepted a fresh one. Starting player iteration at index 1 in an isolated copy failed the picker test. A separate Kahlua run loaded all 721 quests with server and shared Lua alone and answered both clients without the Java bridge.
 - [OFFLINE-VERIFIED] Two Java 21 builds matched byte for byte: 231,356 bytes, 68 classes and no JSON. All 65 core groups, the real Exposer, four exact ASM targets and both native context orders passed. `Display.update()V` stays untouched. Both languages have 397 UI keys. Ten Python tests passed. The validator checked the 11 Lua modules and the harness. JDK 25 still warns about the lock test's `ExtendedOpenOption` and Byte Buddy's `Unsafe` calls.
 - [OFFLINE-VERIFIED] Independent read-only review approved the changes after fixes for reset reservations, snapshot ordering, moved Teams actions, optional bonuses, mouse ownership, path casing and emergency items. The main session ran the tests. See [ADR-014](DECISIONS.md#adr-014-pack-visibility-and-team-updates-offline-verified) for the per-recipient snapshot after expiry.
+- [OFFLINE-VERIFIED] Installed `7e4cce4` on PC #1. All five process checks found the game stopped. The installed JAR and approved entry matched Phase 5.2 before replacement. `Zomboid/backups/knoxquest-phase53-20261227-061421/` contains the previous 63 files and approvals. Only `mods[256].jar_hash` changed in approvals. All 48 release files match the source. The 15 font and license files and client preferences retained their bytes. The installed JAR passed 65 core groups, both native ImGui orders, the real Exposer and four ASM checks. Installed path checks and Kahlua on a copy of the installed files passed. No companion mod was deployed.
 - [UNVERIFIED] Before rollout, check real networking, item replication, chat and cursor ownership, concurrent claims, a world save and reconnect, and Viewpoint on both GPUs. No live Linux server or second PC participated in the offline checks.
 
 ## Phase 5.2 history
