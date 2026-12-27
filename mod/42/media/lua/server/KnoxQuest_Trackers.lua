@@ -44,6 +44,7 @@ local function event(p,kind,action,target,item,amount,crawler,steps)
     for _,e in ipairs(list) do
         local t=e.t
         if (not t.action or t.action==action) and S.matchesItem(t,item)
+            and (action~='SMOKE' or t.item or t.items or t.target==item)
             and matchesTarget(t,target,item,action,crawler) and inWindow(t.window)
             and (not t.animalType or t.animalType==target) then
             S.advance(p,c,e.q,t,(c.progress[e.key] or 0)+(amount or 1),steps)
@@ -177,26 +178,35 @@ local function atSource(square,id)
     end
 end
 
-function S.source(p,c,a)
-    local index=S.index(c)
-    local deposit=a.deposit==true
-    if (deposit and not index.compost) or (not deposit and not index.LOOT) or type(a.itemId)~='number' or type(a.x)~='number' or type(a.y)~='number'
-        or a.z~=math.floor(p:getZ()) or not ((a.x-p:getX())^2+(a.y-p:getY())^2<=16) then return end
-    local sq=getCell():getGridSquare(a.x,a.y,a.z)
-    if not sq then return end
-    local item
-    if deposit then item=p:getInventory():getItemById(a.itemId)
-    else item=atSource(sq,a.itemId) end
-    if not item then return end
-    local now=getTimestampMs()
-    if not c.sources or now<c.sourceTime or now-c.sourceTime>60000 then c.sources={}; c.sourceTime=now end
-    c.sources[a.itemId]={name=item:getFullType(),bin=deposit and sq,revision=S.editor.revision}
+local function owned(c,id)
+    c.group.seen[tostring(id)]=true
+    if c.sources then c.sources[id]=nil end
 end
 
-function S.loot(p,c,id)
-    local src=c.sources and c.sources[id]
-    local now=getTimestampMs()
-    if not src or src.revision~=S.editor.revision or now<c.sourceTime or now-c.sourceTime>60000 then return end
+local function dropped(p,item,source)
+    local container=source and source:getContainer() or item:getContainer()
+    if not container or not container:isInCharacterInventory(p) then return end
+    local c=S.context(p)
+    if c then owned(c,item:getID()) end
+end
+
+-- MP transactions can arrive before the client witness. Placement and vehicle drops use separate actions.
+Events.OnProcessTransaction.Add(function(action,p,item,source)
+    if action=='dropOnFloor' and item then safe(dropped,p,item,source) end
+end)
+
+local function dropHook(class)
+    local complete=class and class.complete
+    if not complete then return end
+    class.complete=function(a,...)
+        if a.item then safe(dropped,a.character,a.item) end
+        return complete(a,...)
+    end
+end
+
+local function confirm(p,c,id)
+    local src=c.sources[id]
+    if not src then return end
     local item=p:getInventory():getItemById(id)
     if src.bin then
         if item or not S.index(c).compost or src.bin:getZ()~=math.floor(p:getZ())
@@ -207,13 +217,63 @@ function S.loot(p,c,id)
             if instanceof(obj,'IsoCompost') then item=obj:getContainer():getItemById(id); if item then break end end
         end
     elseif not S.index(c).LOOT then return end
-    if not item or item:getFullType()~=src.name then return end
+    if not item then return end
     c.sources[id]=nil
+    if item:getFullType()~=src.name then return end
     local key=(src.bin and 'compost:' or '')..tostring(id)
     if c.group.seen[key] then return end
     c.group.seen[key]=true
     if src.bin then event(p,'FARM','COMPOST',nil,src.name)
     else event(p,'LOOT',nil,src.name,src.name) end
+end
+
+function S.transfer(p,c,cmd,a)
+    local ids=a.itemIds
+    if ids==nil then ids={a.itemId} end
+    if type(ids)~='table' then return end
+    local count,last=0,0
+    for i,id in pairs(ids) do
+        if type(i)~='number' or i<1 or i>20 or i~=math.floor(i) or type(id)~='number'
+            or id~=math.floor(id) or id< -2147483648 or id>2147483647 then return end
+        count,last=count+1,math.max(last,i)
+    end
+    if count==0 or last~=count then return end
+    local now=getTimestampMs()
+    if isServer() then
+        if not c.transferAt or now<c.transferAt or now-c.transferAt>=1000 then c.transferAt,c.transferIds=now,0 end
+        c.transferIds=c.transferIds+count
+        if c.transferIds>128 then return end
+    end
+    c.sources=c.sources or {}
+    local pending=0
+    for id,src in pairs(c.sources) do
+        if src.actor~=p or src.revision~=S.editor.revision or now<src.time or now-src.time>60000 then c.sources[id]=nil
+        else pending=pending+1 end
+    end
+    if cmd=='loot' then
+        for _,id in ipairs(ids) do confirm(p,c,id) end
+        return
+    end
+    local index=S.index(c)
+    local deposit=a.deposit==true
+    local outbound=deposit or a.outbound==true
+    if not index.LOOT and not (deposit and index.compost) then return end
+    if type(a.x)~='number' or type(a.y)~='number' or a.x~=math.floor(a.x) or a.y~=math.floor(a.y)
+        or a.z~=math.floor(p:getZ()) or not ((a.x-p:getX())^2+(a.y-p:getY())^2<=16) then return end
+    local sq=getCell():getGridSquare(a.x,a.y,a.z)
+    if not sq then return end
+    for _,id in ipairs(ids) do
+        local item=p:getInventory():getItemById(id)
+        if outbound then
+            if item then owned(c,id) end
+            if not deposit or not index.compost then item=nil end
+        elseif item or c.group.seen[tostring(id)] then item=nil
+        else item=atSource(sq,id) end
+        if item and (pending<128 or c.sources[id]) then
+            if not c.sources[id] then pending=pending+1 end
+            c.sources[id]={name=item:getFullType(),bin=deposit and sq,revision=S.editor.revision,actor=p,time=now}
+        end
+    end
 end
 
 local function history(a)
@@ -225,10 +285,34 @@ local function plantValue(a,action)
     if action=='FERTILIZE' then return plant.fertilizer+(plant.compost and 1 or 0) end
     return (plant.mildewLvl or 0)+(plant.slugsLvl or 0)+(plant.fliesLvl or 0)+(plant.aphidLvl or 0)
 end
-local function before(a,kind,action)
+local function strength(board)
+    if not board then return 0 end
+    if board:isMetal() or board:isMetalBar() then return 1 end
+    return board:getNumPlanks()
+end
+local function boards(square)
+    local objects,n=square:getSpecialObjects(),0
+    for i=0,objects:size()-1 do
+        local obj=objects:get(i)
+        if instanceof(obj,'IsoBarricade') then n=n+strength(obj) end
+    end
+    return n
+end
+
+local function before(a,kind,action,arg)
     if a.knoxQuestCounted then return end
     local c=S.context(a.character)
     if not c or not S.index(c)[kind] then return end
+    if kind=='BUILD' then
+        if not a.objectInfo then return strength(a.item:getBarricadeForCharacter(a.character)) end
+        local script=a.objectInfo:getScript()
+        if script:getOnCreate()=='BuildRecipeCode.barricade.OnCreate' then
+            -- Craft history changes before setInfo, even when placement fails.
+            if action=='BARRICADE' then return {square=arg,n=boards(arg),target=script:getName()} end
+            return
+        end
+        if action=='BARRICADE' then return end
+    end
     if kind=='CRAFT' or action=='ENTITY' then return history(a) end
     if kind=='REPAIR' then return a.generator:getCondition() end
     if kind=='FISH' then return not a.fishInInv end
@@ -241,11 +325,17 @@ local function before(a,kind,action)
     if action=='CURE' or action=='FERTILIZE' then return plantValue(a,action) end
     if action=='WATER' then
         local plant=SFarmingSystem.instance:getLuaObjectOnSquare(a.sq)
-        return plant and plant.waterLvl
+        return plant and {plant=plant,level=plant.waterLvl}
     end
     if action=='SEED' or kind=='HARVEST' then
         local plant=SFarmingSystem.instance:getLuaObjectAt(a.plant.x,a.plant.y,a.plant.z)
         return plant and (action~='SEED' or plant.state=='plow') and plant
+    end
+    if action=='BUTCHER' then
+        local data=a.body and a.body:getModData()
+        if not data or not data.parts then return end
+        return {target=data.AnimalType or a.body:getAnimalType(),size=a.character:getInventory():getItems():size(),
+            index=not a.hook and a.body:getStaticMovingObjectIndex()}
     end
     if kind=='ANIMAL' then
         local animal=a.animal or a.body or (a.animalItem and a.animalItem:getAnimal())
@@ -265,6 +355,11 @@ local function after(a,kind,action,prior,result)
             local product=a.logic:getRecipeData():getFirstCreatedItem()
             item=product and product:getFullType()
         end
+    elseif action=='BARRICADE' then
+        if a.objectInfo then
+            if boards(prior.square)<=prior.n then return end
+            target=prior.target
+        elseif not result or strength(a.item:getBarricadeForCharacter(p))<=prior then return end
     elseif kind=='FISH' then
         if not a.fishInInv or not a.item:getModData().fishing_FishSize or a.item:getContainer()~=p:getInventory() then return end
         item=a.item:getFullType()
@@ -278,10 +373,18 @@ local function after(a,kind,action,prior,result)
     elseif kind=='REPAIR' then
         if a.generator:getCondition()<=prior then return end
         target='GENERATOR'
-    elseif kind=='ANIMAL' then target=prior
+    elseif action=='BUTCHER' then
+        if p:getInventory():getItems():size()<=prior.size then return end
+        if a.body:getModData().parts and not (prior.index and prior.index>=0 and a.body:getStaticMovingObjectIndex()<0) then return end
+        a.knoxQuestCounted=true
+        target=prior.target
+    elseif kind=='ANIMAL' then
+        if action=='PET' then a.knoxQuestCounted=true end
+        target=prior
     elseif kind=='READ' or kind=='EAT' then
         if a.forceStopped or (kind=='EAT' and a.percentage<=0) then return end
         item=a.item:getFullType()
+        if kind=='EAT' and a.item:hasTag(ItemTag.SMOKABLE) then action='SMOKE' end
     elseif kind=='HEAL' then
         if action~='DISINFECT' and not a.doIt then return end
         local used=a.item or a.alcohol
@@ -295,13 +398,13 @@ local function after(a,kind,action,prior,result)
         target=a.plant.typeOfSeed
     elseif action=='WATER' then
         local plant=SFarmingSystem.instance:getLuaObjectOnSquare(a.sq)
-        if not plant or plant.waterLvl<=prior then return end
+        if a.knoxQuestCounted or plant~=prior.plant or plant.waterLvl<=prior.level then return end
+        a.knoxQuestCounted=true
         target=plant.typeOfSeed
     elseif action=='SEED' then
         if prior.state=='plow' then return end
         target=a.typeOfSeed
-    elseif kind=='HARVEST' then target=a.plant.typeOfSeed
-    elseif action=='BARRICADE' and not a.item:getBarricadeForCharacter(p) then return end
+    elseif kind=='HARVEST' then target=a.plant.typeOfSeed end
     event(p,kind,action,target,item)
 end
 
@@ -309,9 +412,65 @@ local function hook(class,method,kind,action)
     if not class or not class[method] then return end
     local original=class[method]
     class[method]=function(a,...)
-        local prior=safe(before,a,kind,action)
+        local prior=safe(before,a,kind,action,...)
         local result=original(a,...)
         if prior then safe(after,a,kind,action,prior,result) end
+        return result
+    end
+end
+
+local function waterHooks()
+    local class=ISWaterPlantAction
+    if not class or not SFarmingSystemCommands or not SFarmingSystemCommands.water then return end
+    local watering,queued={},{}
+    local function bind(method,start)
+        local original=class[method]
+        class[method]=function(a,...)
+            if start then watering[a.character]=a
+            elseif watering[a.character]==a then watering[a.character]=nil end
+            if original then return original(a,...) end
+        end
+    end
+    bind('start',true); bind('serverStart',true); bind('stop',false); bind('serverStop',false)
+    local complete=class.complete
+    class.complete=function(a)
+        local p=a.character
+        local active=watering[p]==a
+        if active then watering[p]=nil end
+        local result=complete(a)
+        -- SP can enqueue the last use in update() and process it after complete().
+        if active and not isServer() and result and (a.usesUsed or 0)>(a.knoxQuestWaterCalls or 0) then
+            a.knoxQuestQueued=getTimestampMs()
+            queued[p]=a
+        end
+        return result
+    end
+    local function matches(a,args)
+        local sq=a and a.sq
+        return sq and args and args.x==sq:getX() and args.y==sq:getY() and args.z==sq:getZ()
+    end
+    local water=SFarmingSystemCommands.water
+    SFarmingSystemCommands.water=function(p,args)
+        local a=queued[p]
+        if a and math.abs(getTimestampMs()-a.knoxQuestQueued)>1000 then queued[p],a=nil,nil end
+        if not matches(a,args) then a=watering[p] end
+        if not matches(a,args) then return water(p,args) end
+        a.knoxQuestWaterCalls=(a.knoxQuestWaterCalls or 0)+1
+        if queued[p]==a and a.knoxQuestWaterCalls>=a.usesUsed then queued[p]=nil end
+        local prior=safe(before,a,'FARM','WATER')
+        local result=water(p,args)
+        if prior then safe(after,a,'FARM','WATER',prior,true) end
+        return result
+    end
+end
+
+local function petHook()
+    local anim=ISPetAnimal and ISPetAnimal.animEvent
+    if not anim then return end
+    ISPetAnimal.animEvent=function(a,name,...)
+        local prior=name=='pettingFinished' and safe(before,a,'ANIMAL','PET')
+        local result=anim(a,name,...)
+        if prior and result~=false and not a.knoxQuestCounted then safe(after,a,'ANIMAL','PET',prior,true) end
         return result
     end
 end
@@ -344,8 +503,11 @@ local installed=false
 local function install()
     if installed then return end
     installed=true
+    dropHook(ISDropVehicleItemAction)
+    dropHook(ISDropWorldItemAction)
     hook(ISHandcraftAction,'performRecipe','CRAFT')
     hook(ISBuildIsoEntity,'create','BUILD','ENTITY')
+    hook(ISBuildIsoEntity,'setInfo','BUILD','BARRICADE')
     hook(ISBarricadeAction,'complete','BUILD','BARRICADE')
     hook(ISFixGenerator,'complete','REPAIR')
     hook(ISPickupFishAction,'PickupFishUpdate','FISH')
@@ -359,11 +521,14 @@ local function install()
     hook(ISFertilizeAction,'complete','FARM','FERTILIZE')
     hook(ISCurePlantAction,'complete','FARM','CURE')
     hook(ISWaterPlantAction,'complete','FARM','WATER')
+    waterHooks()
     hook(ISHarvestPlantAction,'complete','HARVEST')
     hook(ISKillAnimal,'complete','ANIMAL','KILL')
     hook(ISKillAnimalInInventory,'complete','ANIMAL','KILL')
     hook(ISButcherAnimal,'complete','ANIMAL','BUTCHER')
+    hook(ISRemoveMeatFromAnimal,'complete','ANIMAL','BUTCHER')
     hook(ISPetAnimal,'complete','ANIMAL','PET')
+    petHook()
     hook(ISFeedAnimalFromHand,'complete','ANIMAL','FEED')
     hook(ISMilkAnimal,'milk','ANIMAL','MILK')
     hook(ISShearAnimal,isServer() and 'animEvent' or 'update','ANIMAL','SHEAR')

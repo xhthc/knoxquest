@@ -12,8 +12,9 @@ local downloads={}
 local receipts={}
 local K=KnoxQuestShared
 local sequence,wanted,attempts,checkAt=0,0,0,nil
+local lootSeq=0
 
-local lootRequest
+local lootRequests,lootRetry={},0
 local function lookup(id)
     local spots=KnoxQuestLootLookup.find(id)
     if not spots then return nil end
@@ -28,12 +29,23 @@ end
 Events.OnPreUIDraw.Add(function()
     local bridge=KnoxQuestBridge
     if not bridge or not bridge.pollLoot then return end
-    local id=lootRequest or bridge.pollLoot()
+    -- pollLoot also services Java's pending item names and recipes while tables load.
+    if #lootRequests<64 then
+        local request=bridge.pollLoot()
+        if request then lootRequests[#lootRequests+1]=request end
+    end
+    local id=lootRequests[1]
     if id then
+        local now=getTimestampMs()
+        if now<lootRetry and now>=lootRetry-1000 then return end
         local ok,raw=pcall(lookup,id)
-        if ok and not raw then lootRequest=id; return end
-        lootRequest=nil
-        bridge.receiveLoot(id,ok and raw or '')
+        if not ok then
+            KnoxQuestLootLookup.reset()
+            lootRetry=now+1000
+        elseif raw then
+            table.remove(lootRequests,1)
+            bridge.receiveLoot(id,raw)
+        end
     end
 end)
 
@@ -123,7 +135,12 @@ function KnoxQuestReceive(module,cmd,args,recipient)
             return
         end
     end
-    if cmd=='track_loot' then KnoxQuestLootActive=args.enabled==true
+    if cmd=='track_loot' then
+        if args.deltaSeq then
+            if args.deltaSeq<=lootSeq then return end
+            lootSeq=args.deltaSeq
+        end
+        KnoxQuestLootActive=args.enabled==true
     elseif cmd=='map_reveal' then
         WorldMapVisited.getInstance():setKnownInSquares(args.x,args.y,args.x2,args.y2)
     elseif KnoxQuestBridge then
@@ -132,6 +149,7 @@ function KnoxQuestReceive(module,cmd,args,recipient)
             if not args then return end
             local first=not synced
             synced=true
+            lootSeq=0
             KnoxQuestLootActive=args.trackLoot==true
             KnoxQuestBridge.receive(args.admin and 'admin_snapshot' or 'snapshot',args.data)
             for _,update in ipairs(args.updates or {}) do KnoxQuestReceive(module,update.cmd,update.args) end
@@ -146,6 +164,8 @@ function KnoxQuestReceive(module,cmd,args,recipient)
                 for _,part in pairs(downloads) do if part.received==part.total then deliver(part) end end
             end
             if first and KnoxQuestBridge.isOverlayOpen() and isClient() then KnoxQuestIntent(player,'check_inventory',{}) end
+        elseif args.deltaSeq and args.data then
+            KnoxQuestBridge.receive('delta',tostring(args.deltaSeq)..':'..cmd..':'..args.data)
         elseif cmd=='reward_delivered' then
             if (not recipient or recipient==player) and type(args.data)=='string' then
                 if synced then KnoxQuestBridge.receive(cmd,args.data)
@@ -168,11 +188,12 @@ end
 Events.OnServerCommand.Add(KnoxQuestReceive)
 
 local function disconnect()
-    lootRequest=nil
+    lootRequests,lootRetry={},0
     if KnoxQuestLootLookup then KnoxQuestLootLookup.reset() end
     if KnoxQuestBridge and KnoxQuestBridge.disconnect then KnoxQuestBridge.disconnect() end
     player, synced, parts, retry, folders = nil, false, {}, 0, nil
     sequence,wanted,attempts,checkAt=0,0,0,nil
+    lootSeq=0
     upload,downloads=nil,{}
     receipts={}
     pauseBook()

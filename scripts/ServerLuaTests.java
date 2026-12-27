@@ -22,6 +22,21 @@ class ServerLuaTests {
         KahluaUtil.setupLibraryText(env, vm, Path.of(args[0], "stdlib.lua").toFile());
         Path root = Path.of("mod/42");
         var files = platform.newTable();
+        Path vanilla = Path.of(args[0], "media/lua");
+        for (String file : new String[]{"server/BuildRecipeCode/buildRecipeCode", "server/Farming/farmingCommands",
+                "shared/TimedActions/Animals/ISPetAnimal", "shared/TimedActions/Animals/ISButcherAnimal",
+                "shared/TimedActions/Animals/ISRemoveMeatFromAnimal", "shared/Farming/TimedActions/ISWaterPlantAction"})
+            files.rawset("vanilla/" + file, Files.readString(vanilla.resolve(file + ".lua")));
+        var distributions = platform.newTable();
+        env.rawset("distributions", distributions);
+        for (String folder : new String[]{"Items", "Vehicles"}) {
+            try (var paths = Files.list(vanilla.resolve("server").resolve(folder))) {
+                for (Path path : paths.filter(p -> p.getFileName().toString().matches("(?:Vehicle)?Distribution_\\w+\\.lua")).sorted().toList())
+                    distributions.rawset(distributions.len()+1, LuaCompiler.loadstring(Files.readString(path), path.getFileName().toString(), env));
+            }
+        }
+        for (String file : new String[]{"Items/ProceduralDistributions.lua", "Items/Distributions.lua", "Vehicles/VehicleDistributions.lua"})
+            distributions.rawset(distributions.len()+1, LuaCompiler.loadstring(Files.readString(vanilla.resolve("server").resolve(file)), file, env));
         var fixture = platform.newTable();
         env.rawset("files", fixture);
         env.rawset("shipped", files);

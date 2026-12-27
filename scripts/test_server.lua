@@ -27,6 +27,7 @@ function sendServerCommand(p, cmd, event, args)
 end
 local function list(t)
     function t:size() return #self end
+    function t:isEmpty() return #self==0 end
     function t:get(i) return self[i+1] end
     return t
 end
@@ -66,6 +67,7 @@ function listFilesInModDirectory(mod, path)
     return names
 end
 local serial = 0
+ItemTag={GENERATOR='generator',SMOKABLE='smokable'}
 function instanceItem(name)
     serial = serial + 1
     local i = {name=name, id=serial, data={}}
@@ -75,6 +77,9 @@ function instanceItem(name)
     function i:getWorldItem() return self.world end
     function i:getFluidContainer() return self.fluid end
     function i:getModData() return self.data end
+    function i:hasTag(tag) return self.tag==tag end
+    function i:getWorldObjectSprite() return self.sprite end
+    function i:getItemContainer() return self.child end
     return i
 end
 function sendRemoveItemFromContainer(inv, i) assert(not i.owner) end
@@ -111,6 +116,8 @@ local function player(name)
     local inv=container()
     local p={class="IsoPlayer", xp=0,messages={}}
     function p:getInventory() return inv end
+    function p:isEquipped(item) return item.worn or item.held end
+    function p:isAttachedItem(item) return item.attached end
     function p:getUsername() return name end
     function p:getPlayerNum() return self.slot or name end
     function p:isDead() return false end
@@ -243,11 +250,12 @@ function getSpecificPlayer() return p end
 do
     assert(files['media/lua/client/KnoxQuest_LootLookup.lua'],'missing loot lookup')
     load('client/KnoxQuest_LootLookup')
-    assert(#KnoxQuestLootLookup.find('Base.Nails')==0)
+    assert(KnoxQuestLootLookup.find('Base.Nails')==nil,'024 missing tables')
     local bad=setmetatable({},{__index=function() error('broken mod') end})
     ProceduralDistributions={list={Broken=bad,GarageTools={items={'Nails',4,'Base.Nails',8,'Demo.Nails',99,'Nails','invalid','Nails'}},
         Cabinet={junk={items={'Demo.Paste',5}}},Odd={items=42,junk='no'}}}
     SuburbsDistributions={warehouse={crate={items={'Nails',2},junk={items={'Base.Nails',4}}},bad=false}}
+    assert(not KnoxQuestLootLookup.find('Base.Nails'),'024 partial tables')
     local trunk={items={'Nails',9}}
     VehicleDistributions={Trunk=trunk,[1]={Car={Normal={TruckBed=trunk}}}}
     trunk.cycle=trunk
@@ -266,9 +274,77 @@ do
     assert(#pens==10 and pens[1].weight==14 and pens[10].weight==5)
     trunk.items={}
     assert(#findLoot('Nails')==3,'repeated lookup scanned the tables again')
-    ProceduralDistributions,SuburbsDistributions,VehicleDistributions=nil,nil,nil
 end
 load('client/KnoxQuest_Bridge')
+local function roomLabels()
+    local lookup=KnoxQuestLootLookup
+    local function find(name)
+        for i=1,300 do local result=lookup.find(name); if result then return result end end
+        error('024 lookup stalled: '..name)
+    end
+    lookup.reset()
+    assert(#distributions==13,'vanilla B42 distribution files')
+    for _,run in ipairs(distributions) do run() end
+    local soap=find('Base.Soap2')
+    local spots={}
+    for _,spot in ipairs(soap) do
+        local key=string.match(spot.key,'^[^|]+')
+        assert(not spots[key] and #spot.key<=256,'017 inflated or truncated source '..spot.key)
+        spots[key]=spot
+    end
+    assert(#soap==10 and spots.GigamartBathing.weight==30 and spots.GigamartToiletries.weight==30,'017 soap weights')
+    assert(spots.GigamartBathing.key=='GigamartBathing|gigamart:shelves' and
+        string.find(spots.GigamartToiletries.key,'GigamartToiletries|gigamart:shelves',1,true)==1
+        and string.find(spots.GigamartToiletries.key,'|generalstore:shelves',1,true),'017 incorrect procList join')
+    local en=K.json(files['media/lua/shared/Translate/EN/IG_UI.json'])
+    local ru=K.json(files['media/lua/shared/Translate/RU/IG_UI.json'])
+    local function label(key)
+        local id='IGUI_KnoxQuest_Place_'..key
+        assert(en[id] and ru[id] and #ru[id]>0 and #en[id]>0,'022 missing '..key)
+        return ru[id]
+    end
+    for key in pairs(en) do assert(ru[key],key) end
+    for key in pairs(ru) do assert(en[key],key) end
+    local seen={}
+    for key,spot in pairs(spots) do
+        local text=label(key)
+        assert(not seen[text],'022 indistinguishable soap source '..key); seen[text]=true
+        for room,bin in string.gmatch(spot.key,'|([^:|]+):([^|]+)') do label('Room_'..room); label('Bin_'..bin) end
+    end
+    local roots='Crate All Bag University Serving Clothing Car Safehouse Produce Store Key Fridge Gun Sport Wild Liquor Music Bakery Laundry Spiffos Butcher Freezer Bin Comic Electronic Knife Prison Bar Bedroom Cafe Cafeteria Drug Jewelry Magazine Ranger Ammo Golf Jays Living Medieval Shotgun Tool Anthropology Art Backstage Chinese Classroom Gym Hollow Pizza Post Sushi Tobacco Band Brewery'
+    local n=0
+    for root in string.gmatch(roots,'%S+') do label(root); n=n+1 end
+    assert(n==55,'022 roots')
+    local tackle={}
+    for _,spot in ipairs(find('Base.FishingTackle')) do tackle[spot.key]=spot.weight end
+    assert(tackle['Vehicle:FishermanGloveBox']==30 and tackle['Vehicle:FishermanSeatFront']==30
+        and label('GloveBox')~=label('SeatFront'),'022 fishing tackle compartments')
+    for _,tag in ipairs({'GloveBox','Seat','SeatFront','SeatRear','TruckBed','TrunkStandard','TrunkSports','TrunkHeavy',
+        'Vehicle_Fisherman','Room_electronicstore','Bin_other','CrateGenerator','FloorGenerator','FloorGeneratorHint'}) do label(tag) end
+    for _,key in ipairs({'shed','garage','garagestorage','storageunit','farmstorage'}) do label('Room_'..key) end
+    for _,suffix in ipairs({'','_Blue','_Yellow','_Old'}) do
+        local rows=find('Base.Generator'..suffix)
+        assert(#rows==(suffix=='' and 10 or 2) and rows[1].key=='Floor:Generator' and rows[1].weight==0,'017 floor '..suffix)
+        assert(rows[2].key=='CrateGenerator|electronicstore:other' and rows[2].weight==(suffix=='_Old' and 40 or 10),'017 crate '..suffix)
+        for i=3,#rows do
+            local vehicle=string.match(rows[i].key,'^Vehicle:(.+)TruckBed$')
+            assert(vehicle and rows[i].weight>0,'017 unexpected vehicle '..rows[i].key)
+            label('Vehicle_'..vehicle)
+        end
+    end
+    assert(#find('Demo.Generator')==0,'017 non-vanilla generator hint')
+    local bridge,raw=KnoxQuestBridge,nil
+    bridge.pollLoot=function() return 'Base.Generator' end
+    bridge.receiveLoot=function(id,data) assert(id=='Base.Generator'); raw=data end
+    Events.OnPreUIDraw.fire()
+    assert(string.find(raw,'Floor:Generator\t0\nCrateGenerator|electronicstore:other\t10',1,true)==1,'017 bridge encoding')
+    lookup.reset()
+    local long=string.rep('x',245)
+    ProceduralDistributions={list={[long]={items={'Demo.Pen',1}}}}
+    SuburbsDistributions={warehouse={counter={procList={{name=long}}}}}
+    assert(find('Demo.Pen')[1].key==long,'017 truncated a raw key to add a room')
+    lookup.reset()
+end
 do
     local bridge=KnoxQuestBridge
     local result
@@ -276,19 +352,39 @@ do
     bridge.receiveLoot=function(id,raw) assert(id=='Base.Nails'); result=raw end
     Events.OnPreUIDraw.fire()
     assert(string.find(result,'GarageTools',1,true))
+    roomLabels()
+    bridge.receiveLoot=function(id,raw) assert(id=='Base.Nails'); result=raw end
+    bridge.pollLoot=function() return 'Base.Nails' end
     Events.OnMainMenuEnter.fire()
+    ProceduralDistributions,SuburbsDistributions,VehicleDistributions=nil,nil,nil
+    result=nil
     Events.OnPreUIDraw.fire()
-    assert(result=='','menu returned stale loot')
+    assert(not result,'024 menu cached unavailable data')
     local calls=0
     ProceduralDistributions={list={}}
     for i=1,300 do ProceduralDistributions.list['Room'..i]={items={'Nails',i}} end
-    result=nil
-    bridge.pollLoot=function() calls=calls+1; return 'Base.Nails' end
+    bridge.pollLoot=function() calls=calls+1 end
+    SuburbsDistributions={room={}}
+    VehicleDistributions={}
+    for i=1,10 do Events.OnPreUIDraw.fire() end
+    assert(not result,'024 partial index frozen')
+    VehicleDistributions.Trunk={items={'Nails',1000}}
+    local find=KnoxQuestLootLookup.find
+    KnoxQuestLootLookup.find=function() error('transient lookup failure') end
     Events.OnPreUIDraw.fire()
+    assert(not result,'024 exception cached as empty')
+    KnoxQuestLootLookup.find=find
+    time=time+1100; Events.OnPreUIDraw.fire()
     assert(not result,'large distribution index blocked a single callback')
+    ProceduralDistributions={list={Room301={items={'Nails',301}}}}
     for i=1,20 do if not result then Events.OnPreUIDraw.fire() end end
-    assert(calls==1 and result and string.find(result,'Room300',1,true),'incomplete lookup or repeated poll')
-    ProceduralDistributions=nil
+    assert(calls>0 and result and string.find(result,'Room301',1,true) and not string.find(result,'Room300',1,true)
+        and string.find(result,'Vehicle:Trunk',1,true),'024 retry or partial replacement')
+    result=nil
+    bridge.pollLoot=function() return 'Unknown' end
+    bridge.receiveLoot=function(id,raw) assert(id=='Unknown'); result=raw end
+    Events.OnPreUIDraw.fire(); assert(result=='','024 completed empty result')
+    ProceduralDistributions,SuburbsDistributions,VehicleDistributions=nil,nil,nil
     Events.OnMainMenuEnter.fire()
     bridge.pollLoot=nil
 end
@@ -342,6 +438,24 @@ incoming={'suppress_autoclaim:false'}; Events.OnTick.fire()
 command('claim_reward','ex_welcome',nil,'r0')
 assert(#p:getInventory().items==0 and KnoxQuestServer.context(p).state.done.ex_welcome)
 local S,D=KnoxQuestServer,KnoxQuestData
+do
+    mp=true
+    local a,b=player('delta_one'),player('delta_two')
+    local shared={data='t:fixture=1'}
+    S.snapshot(a,S.context(a)); local base=packets.snapshot.sequence
+    S.snapshot(b,S.context(b))
+    for i,cmd in ipairs({'progress_delta','reward_claimed','quest_completed','quest_reset','team_optional','reward_ready','online_players'}) do
+        S.send(a,cmd,shared)
+        assert(packets[cmd].afterSnapshot==base and packets[cmd].deltaSeq==i,'008 combined delta '..cmd)
+        S.send(a,'track_loot',{enabled=true})
+        assert(packets.track_loot.deltaSeq==i,'008 track_loot consumed a progress number')
+    end
+    S.send(b,'progress_delta',shared)
+    assert(packets.progress_delta.deltaSeq==1 and not shared.deltaSeq,'008 recipient isolation')
+    S.snapshot(a,S.context(a)); S.send(a,'track_loot',{enabled=false}); S.send(a,'quest_reset',shared)
+    assert(packets.track_loot.deltaSeq==1 and packets.quest_reset.deltaSeq==1 and packets.quest_reset.afterSnapshot>base,'008 snapshot reset')
+    mp=false
+end
 function getPlayer() return p end
 function p:getX() return self.x or 0 end
 function p:getY() return 0 end
@@ -355,7 +469,13 @@ ISPickupFishAction={PickupFishUpdate=function(a) a.fishInInv=true end}
 ISFixGenerator={complete=function(a) a.generator.condition=50; return true end}
 ISFeedAnimalFromHand={complete=function(a) return true end}
 ISBarricadeAction={complete=function(a) return true end}
-ISBuildIsoEntity={create=function(a) a.character.crafted=a.character.crafted+1 end}
+ISBuildIsoEntity={create=function(a)
+    a.character.crafted=a.character.crafted+1
+    if a.square then ISBuildIsoEntity.setInfo(a,a.square) end
+end,setInfo=function(a,square)
+    local temporary={getSquare=function() return square end,hasModData=function() return false end}
+    BuildRecipeCode.barricade.OnCreate({character=a.character,thumpable=temporary,craftRecipeData=a.craftRecipe,facing='n'})
+end}
 ISEatFoodAction={complete=function(a) return true end}
 ISApplyBandage={complete=function(a) return true end}
 ISReadABook={complete=function(a) return true end}
@@ -366,9 +486,32 @@ ISCurePlantAction={complete=function(a) if a.valid then a.plant.mildewLvl=0 end;
 ISHarvestPlantAction={complete=function(a) return true end}
 ISMilkAnimal={milk=function(a) a.animal.milk=a.animal.milk-1 end}
 ISShearAnimal={update=function(a) a.animal.wool=a.animal.wool-1 end}
-ISPetAnimal={complete=function(a) return true end}
 ISKillAnimal={complete=function(a) return true end}
-ISButcherAnimal={complete=function(a) return true end}
+ISDropVehicleItemAction={complete=function(a) a.character:getInventory():Remove(a.item); return true end}
+ISDropWorldItemAction={complete=ISDropVehicleItemAction.complete}
+ISBaseTimedAction={derive=function() return {} end}
+loadModule('vanilla/server/BuildRecipeCode/buildRecipeCode')()
+loadModule('vanilla/server/Farming/farmingCommands')()
+loadModule('vanilla/shared/Farming/TimedActions/ISWaterPlantAction')()
+for _,name in ipairs({'ISPetAnimal','ISButcherAnimal','ISRemoveMeatFromAnimal'}) do
+    loadModule('vanilla/shared/TimedActions/Animals/'..name)()
+end
+ISWaterPlantAction.start=function() end
+ISWaterPlantAction.stop=function() end
+ButcheringUtil={butcherAnimalFromGround=function(body,who)
+    if body.unsupported then return end
+    if not body.empty then who:getInventory():AddItem(instanceItem('Base.Meat')) end
+    if body.remove then body.index=-1 else body.data.parts=nil end
+end}
+local function corpse()
+    local body={class='IsoDeadBody',index=0,data={parts=true,AnimalType='sheep',BloodQty=0}}
+    function body:getStaticMovingObjectIndex() return self.index end
+    function body:getModData() return self.data end
+    function body:getAnimalType() return self.data.AnimalType end
+    function body:getTypeAndBreed() return 'sheep' end
+    function body:transmitModData() end
+    return body
+end
 load('server/KnoxQuest_Trackers')
 Events.OnGameStart.fire()
 command('submit_task','bench','t0')
@@ -383,7 +526,7 @@ assert(tracker.done.sawing and not tracker.done.joinery)
 p.level=2
 Events.AddXP.fire(p,'Woodwork',1)
 assert(tracker.done.joinery)
-local crateScript={getName=function() return 'Wood_Crate_Lvl1' end}
+local crateScript={getName=function() return 'Wood_Crate_Lvl1' end,getOnCreate=function() end}
 ISBuildIsoEntity.create({character=p,craftRecipe=crateScript,objectInfo={getScript=function() return crateScript end}})
 assert(tracker.done.storehouse)
 command('dev_complete','triage')
@@ -439,6 +582,7 @@ function getCell() return {getGridSquare=function() return sq end} end
 function saw:getWorldItem() return {getSquare=function() return sq end} end
 p:getInventory():Remove(saw)
 ISInventoryTransferAction={checkQueueList=function() end,perform=function(a)
+    if a.moveGroup then return a:moveGroup() end
     ISInventoryTransferAction.checkQueueList(a); a.destContainer:AddItem(saw)
 end}
 load('client/KnoxQuest_ClientTrackers'); Events.OnGameStart.fire()
@@ -457,12 +601,13 @@ assert(not tracker.progress['test:READ'] and not tracker.progress['test:HEAL'])
 ISReadABook.complete({character=p,item=instanceItem('Base.Book')})
 ISApplyBandage.complete({character=p,doIt=true})
 local animal={milk=3,wool=3,getAnimalType=function() return 'sheep' end,getData=function(self) return self end,
-    getMilkQuantity=function(self) return self.milk end,getWoolQuantity=function(self) return self.wool end}
+    getMilkQuantity=function(self) return self.milk end,getWoolQuantity=function(self) return self.wool end,petAnimal=function() end}
 ISMilkAnimal.milk({character=p,animal=animal})
 ISShearAnimal.update({character=p,animal=animal})
 ISPetAnimal.complete({character=p,animal=animal})
 ISKillAnimal.complete({character=p,animal=animal})
-ISButcherAnimal.complete({character=p,body=animal})
+ISButcherAnimal.complete({character=p,body=corpse()})
+table.remove(p:getInventory().items)
 assert(tracker.done.test)
 local traitCount=0
 local syncFields={}
@@ -1577,14 +1722,27 @@ local function editor()
         local function deliver(i) KnoxQuestReceive('KnoxQuest',queue[i].cmd,queue[i].args) end
         deliver(#queue); deliver(1); deliver(#queue)
         local last=#queue
+        local receive,deltas=KnoxQuestBridge.receive,{}
+        function KnoxQuestBridge.receive(cmd,data)
+            if cmd=='delta' then deltas[#deltas+1]=data end
+            receive(cmd,data)
+        end
         S.send(author,'reward_claimed',{data='c:bulk:shared=1'})
         S.send(author,'quest_reset',{data='repeat_test'})
+        S.send(author,'track_loot',{enabled=true}); S.send(author,'track_loot',{enabled=false})
         replies.reward_claimed,replies.quest_reset=nil,nil
-        deliver(last+1); deliver(last+2)
-        assert(not replies.reward_claimed and not replies.quest_reset,'applied deltas before their snapshot')
+        deliver(last+2); deliver(last+1); deliver(last+4); deliver(last+3)
+        assert(#deltas==0 and not replies.reward_claimed and not replies.quest_reset,'applied deltas before their snapshot')
         assert(not replies.snapshot,'applied incomplete progress')
         for i=last-1,middle+1,-1 do deliver(i) end
-        assert(replies.reward_claimed=='c:bulk:shared=1' and replies.quest_reset=='repeat_test','lost deltas between parts')
+        assert(#deltas==2 and deltas[1]=='2:quest_reset:repeat_test' and deltas[2]=='1:reward_claimed:c:bulk:shared=1','008 buffered envelope')
+        assert(not KnoxQuestLootActive,'008 stale buffered switch')
+        S.send(author,'progress_delta',{data='h:bulk:k=0'}); deliver(#queue)
+        assert(deltas[3]=='3:progress_delta:h:bulk:k=0','008 immediate envelope')
+        S.send(author,'track_loot',{enabled=true}); deliver(#queue); deliver(last+4)
+        assert(KnoxQuestLootActive,'008 late switch')
+        KnoxQuestReceive('KnoxQuest','progress_delta',{data='old=0'})
+        assert(replies.progress_delta=='old=0' and #deltas==3,'008 legacy delta')
         assert(replies.snapshot==expected,'reordered progress fragments')
         queue[middle].args.admin=true
         for i=1,middle do deliver(i) end
@@ -1593,8 +1751,11 @@ local function editor()
         S.resetQuests({members={[author:getUsername()]=true}},{repeat_test=true})
         S.delta(author,'quest_completed','d:repeat_test',1)
         assert(#queue==3 and queue[1].cmd=='quest_reset' and queue[2].cmd=='snapshot','missing cycle boundary')
-        deliver(3); deliver(1); assert(not replies.quest_completed and not replies.quest_reset,'new cycle accepted an old reset')
-        deliver(2); deliver(1); assert(replies.quest_completed=='d:repeat_test=1' and not replies.quest_reset,'late reset erased new cycle')
+        deliver(3); deliver(1); assert(#deltas==3 and not replies.quest_completed and not replies.quest_reset,'new cycle accepted an old reset')
+        deliver(2); deliver(1); assert(#deltas==4 and deltas[4]=='1:quest_completed:d:repeat_test=1' and not replies.quest_reset,'late reset erased new cycle')
+        S.send(author,'track_loot',{enabled=true}); deliver(#queue)
+        assert(KnoxQuestLootActive and queue[#queue].args.deltaSeq==1,'008 loot sequence after snapshot')
+        KnoxQuestBridge.receive=receive
         local relay,requests=sendClientCommand,0
         function sendClientCommand(from,module,cmd,args) assert(cmd=='request_sync'); requests=requests+1 end
         function KnoxQuestBridge.installedRevision() return '1' end
@@ -1931,6 +2092,379 @@ local function phase52()
 end
 phase52()
 
+local function safeHandIns()
+    local failures={}
+    local function verify(ok,msg) if not ok then failures[#failures+1]=msg end end
+    local who=player('hand_ins')
+    local c,bag=S.context(who),who:getInventory()
+    local q={id='hand_ins',tasks={
+        {id='keep',type='ITEM',item='Base.Bag_Schoolbag',consume=true},
+        {id='find',type='FLUID',fluid='Water'}, {id='pour',type='FLUID',fluid='Water',consume=true}}}
+    D.order,D.quests={q},{hand_ins=q}
+    local function check(id) S.inventory(who,c,q.id,id,{}) end
+    for _,slot in ipairs({'held','worn','attached'}) do
+        local item=bag:AddItem(instanceItem('Base.Bag_Schoolbag'))
+        item.class,item.child,item[slot]='InventoryContainer',container(),true
+        function item:getInventory() return self.child end
+    end
+    check('keep')
+    verify(not c.progress['hand_ins:keep'] and #bag.items==3,'030 equipped item consumed')
+    local spare=bag:AddItem(instanceItem('Base.Bag_Schoolbag'))
+    check('keep')
+    verify(not bag:contains(spare) and c.progress['hand_ins:keep']==1,'030 did not select spare')
+    local sync=syncItemFields
+    function syncItemFields() end
+    local function addWater(n)
+        local i=bag:AddItem(instanceItem('Base.WaterBottle'))
+        i.fluid=setmetatable({amount=n},{__index=fluid})
+        return i
+    end
+    local a,b=addWater(0.8999999761581421),addWater(0.10000000149011612)
+    b.held=true; check('pour')
+    verify(not c.progress['hand_ins:pour'] and a.fluid.amount>0,'030 equipped fluid consumed')
+    check('find')
+    verify(c.progress['hand_ins:find']==1,'006 split detection')
+    b.held=nil; b.fluid.amount=0.099
+    check('pour')
+    verify(not c.progress['hand_ins:pour'] and b.fluid.amount==0.099,'006 real shortage')
+    b.fluid.amount=0.10000000149011612
+    S.inventory(who,c,q.id,nil,{})
+    verify(who.messages.progress_delta=='h:hand_ins:pour=1','006 fractional hint')
+    check('pour')
+    verify(c.progress['hand_ins:pour']==1 and a.fluid.amount==0 and b.fluid.amount==0,'006 split consumption')
+    c.done[q.id],c.progress['hand_ins:pour'],c.active=nil,nil,nil
+    a.fluid.amount=1; a.fluid.removeFluid=function() end
+    check('pour')
+    verify(not c.progress['hand_ins:pour'],'006 unchanged fluid credited')
+    syncItemFields=sync
+
+    local squares={}
+    local specials=list({})
+    local function square(x)
+        local sq={floor=list({}),objects=list({})}
+        function sq:getX() return x end
+        function sq:getY() return 0 end
+        function sq:getZ() return 0 end
+        function sq:canReachTo() return true end
+        function sq:getWorldObjects() return self.floor end
+        function sq:getObjects() return self.objects end
+        function sq:getSpecialObjects() return specials end
+        function sq:transmitRemoveItemFromSquare(world) self.floor[1]=nil; world.removed=true end
+        squares[x]=sq
+        return sq
+    end
+    local origin,near=square(0),square(1)
+    function who:getCurrentSquare() return origin end
+    local cell,houses=getCell,SafeHouse
+    function getCell() return {getGridSquare=function(_,x) return squares[x] end} end
+    SafeHouse={isSafehouseAllowLoot=function() return true end}
+    local shelf=container()
+    near.objects[1]={getContainerCount=function() return 1 end,getContainerByIndex=function() return shelf end}
+    for i,where in ipairs({'inventory','floor','shelf'}) do
+        local item=instanceItem('Base.Bag_Schoolbag')
+        item.class,item.child,item.data.KnoxQuestTable='InventoryContainer',container(),'delivery'
+        function item:getInventory() return self.child end
+        local pen=item.child:AddItem(instanceItem('Base.Pen'))
+        local key=tostring(item.id)
+        local record={id='delivery',item=item.name,pack='example_pack',mod='KnoxQuest'}
+        c.state.crates[key]=record
+        local args={itemId=item.id,x=i==3 and 1 or 0,y=0,z=0}
+        if i==1 then bag:AddItem(item)
+        elseif i==2 then origin.floor[1]={getItem=function() return item end,getSquare=function() return origin end,
+            getWorldObjectIndex=function(self) return self.removed and -1 or 0 end}
+        else shelf:AddItem(item) end
+        who.messages.reward_delivered=nil
+        S.openCrate(who,c,args)
+        verify(c.state.crates[key]==record and item.child:contains(pen) and not who.messages.reward_delivered
+            and (item.owner or origin.floor[1]),'001 nonempty '..where)
+        item.child:Remove(pen); S.openCrate(who,c,args)
+        verify(not c.state.crates[key] and who.messages.reward_delivered,'001 empty '..where)
+    end
+    getCell,SafeHouse=cell,houses
+    local add,make=Actions.addOrDropItem,instanceItem
+    function instanceItem(name)
+        local item=make(name)
+        if name=='Test.Portable' then item.tag,item.sprite=ItemTag.GENERATOR,'power' end
+        return item
+    end
+    c.done[q.id]=true
+    for _,name in ipairs({'Base.Generator_Old','Test.Portable'}) do
+        q.rewards={{id=name,type='LOOT_CRATE',item=name,tableId='delivery'}}
+        verify(not S.claim(who,c,{q},name) and not c.claims[q.id..':'..name] and not c.state.pending[q.id..':'..name],
+            '044 reserved identity-losing crate '..name)
+    end
+    local function spawn(name)
+        specials[#specials+1]={class='IsoGenerator',getModData=function() return {generatorFullType=name} end}
+    end
+    spawn('Base.Generator')
+    Actions.addOrDropItem=function() end
+    who.messages.reward_delivered=nil
+    q.rewards={{id='missing',type='ITEM',item='Base.Generator'}}
+    S.claim(who,c,{q},'missing')
+    verify(not who.messages.reward_delivered,'044 pre-existing generator')
+    Actions.addOrDropItem=function(_,item) spawn(item.name) end
+    q.rewards={{id='power',type='ITEM',item='Base.Generator',count=2}}
+    S.claim(who,c,{q},'power')
+    verify(who.messages.reward_delivered=='Base.Generator=2','044 dropped generator receipt')
+    Actions.addOrDropItem,instanceItem=add,make
+    assert(#failures==0,table.concat(failures,', '))
+end
+safeHandIns()
+
+local function successfulActions()
+    local failures={}
+    local who=player('actions')
+    local q={id='actions',tasks={}}
+    local function task(id,kind,action,extra)
+        local t=extra or {}
+        t.id,t.type,t.action,t.count=id,kind,action,20
+        q.tasks[#q.tasks+1]=t
+    end
+    task('any','BUILD'); task('entity','BUILD','ENTITY')
+    task('wood','BUILD','BARRICADE',{targets={'Planks'}}); task('board','BUILD','BARRICADE')
+    task('water','FARM','WATER',{target='Peas'})
+    task('pet','ANIMAL','PET',{animalType='sheep'}); task('meat','ANIMAL','BUTCHER',{animalType='sheep'})
+    task('food','EAT'); task('smoke','EAT',nil,{item='Base.CigaretteSingle'})
+    task('apple','EAT',nil,{items={'Base.Apple'}})
+    D.order,D.quests={q},{actions=q}
+    local c=S.context(who)
+    local function expect(id,n,reason)
+        local got=c.progress['actions:'..id] or 0
+        if got~=n then failures[#failures+1]=reason..' '..id..'='..got end
+    end
+    who.getPlayerCraftHistory,who.getCraftHistoryFor,who.getCraftCount=make.character.getPlayerCraftHistory,make.character.getCraftHistoryFor,make.character.getCraftCount
+    who.crafted=0
+    local square={objects=list({}),special=list({})}
+    function square:getObjects() return self.objects end
+    function square:getSpecialObjects() return self.special end
+    function square:RemoveTileObject() end
+    local script={getOnCreate=function() return 'BuildRecipeCode.barricade.OnCreate' end,
+        getName=function() return 'BarricadePlanks' end,getAllRecordedConsumedItems=function() return list({true}) end}
+    local build={character=who,objectInfo={getScript=function() return script end},craftRecipe=script,square=square}
+    ISBuildIsoEntity.create(build)
+    expect('any',0,'002 failed placement')
+    local window={class='IsoWindow',getNorth=function() return true end,getOppositeSquare=function() end,
+        getBarricadeOnSameSquare=function() return square.special[1] end}
+    function window:addBarricadesFromCraftRecipe()
+        square.special[1]={class='IsoBarricade',n=1,canAddPlank=function() return true end,
+            getNumPlanks=function(self) return self.n end,addPlank=function(self) self.n=self.n+1 end,
+            isMetal=function() return false end,isMetalBar=function() return false end,
+            transmitCompleteItemToClients=function() end,sendObjectChange=function() end}
+        return square.special[1]
+    end
+    square.objects[1]=window; IsoObjectChange={STATE=1}
+    ISBuildIsoEntity.create(build); ISBuildIsoEntity.create(build)
+    expect('wood',2,'002 target and added plank'); expect('board',2,'002 normal placement')
+    expect('any',2,'002 duplicate'); expect('entity',0,'002 generic duplicate')
+    local crop={waterLvl=90,typeOfSeed='Peas'}
+    function crop:water(_,uses) self.waterLvl=math.min(100,self.waterLvl+uses*10) end
+    SFarmingSystem={instance={getLuaObjectAt=function(_,x) if x==3 then return crop end end,
+        getLuaObjectOnSquare=function(_,sq) if sq==square then return crop end end,noise=function() end}}
+    function square:getX() return 3 end
+    function square:getY() return 2 end
+    function square:getZ() return 0 end
+    local function watering(uses)
+        return {character=who,sq=square,item={setJobDelta=function() end,getContainer=function() end},uses=uses,useItemOneUnit=function() end}
+    end
+    local function increment(actor,x) SFarmingSystemCommands.water(actor,{x=x or 3,y=2,z=0,uses=1}) end
+    increment(who); expect('water',0,'003 no action')
+    crop.waterLvl=80
+    local water=watering(0)
+    ISWaterPlantAction.start(water); increment(who); increment(who)
+    ISWaterPlantAction.complete(water); expect('water',1,'003 incremental only')
+    crop.waterLvl=70; water=watering(1)
+    ISWaterPlantAction.start(water); increment(who); ISWaterPlantAction.complete(water)
+    expect('water',2,'003 incremental and remainder')
+    water=watering(0); ISWaterPlantAction.start(water); increment(player('other')); increment(who,4); ISWaterPlantAction.complete(water)
+    expect('water',2,'003 foreign or wrong square')
+    water=watering(1); ISWaterPlantAction.start(water); increment(who); ISWaterPlantAction.complete(water)
+    expect('water',2,'003 capped')
+    crop.waterLvl=50; water=watering(0)
+    ISWaterPlantAction.start(water); ISWaterPlantAction.stop(water); increment(who)
+    expect('water',2,'003 stopped')
+    ISWaterPlantAction.complete(watering(1)); expect('water',3,'003 complete only')
+    if ISWaterPlantAction.serverStart then ISWaterPlantAction.serverStart(water) end
+    increment(who); ISWaterPlantAction.complete(water); expect('water',4,'003 MP start')
+    local pet={character=who,animal=animal,forceStop=function(self) self.stopped=true end}
+    mp=false
+    local pending
+    CFarmingSystem={instance={sendCommand=function(_,actor,cmd,args)
+        assert(actor==who and cmd=='water'); pending=args
+    end}}
+    Metabolics={}; ISFarmingMenu={getWaterUsesInteger=function() return 1 end}
+    who.faceLocation,who.setMetabolicTarget=function() end,function() end
+    water=watering(1)
+    water.usesUsed,water.deltaPerUse,water.getJobDelta=0,1,function() return 1 end
+    crop.waterLvl=40
+    ISWaterPlantAction.start(water); ISWaterPlantAction.update(water); ISWaterPlantAction.complete(water)
+    expect('water',4,'003 queued request alone')
+    assert(water.uses==0 and pending and crop.waterLvl==40)
+    SFarmingSystemCommands.water(who,pending); SFarmingSystemCommands.water(who,pending)
+    expect('water',5,'003 final SP update after complete')
+    ISPetAnimal.animEvent(pet,'other'); expect('pet',0,'004 wrong event')
+    ISPetAnimal.animEvent(pet,'pettingFinished'); assert(pet.stopped)
+    expect('pet',1,'004 SP forceStop')
+    mp=true
+    ISPetAnimal.animEvent(pet,'pettingFinished'); ISPetAnimal.complete(pet); expect('pet',1,'004 replay')
+    ISPetAnimal.complete({character=who,animal=animal}); expect('pet',2,'004 fallback')
+    local cut={character=who,body=corpse()}
+    cut.body.unsupported=true; ISButcherAnimal.complete(cut)
+    cut.body=corpse(); cut.body.empty=true; ISButcherAnimal.complete(cut); expect('meat',0,'005 no yield')
+    for _,remove in ipairs({true,false}) do
+        local body=corpse(); body.remove=remove
+        local action={character=who,body=body}
+        ISButcherAnimal.complete(action); ISButcherAnimal.complete(action)
+    end
+    expect('meat',2,'005 ground')
+    local function noop() end
+    syncVisuals,syncClothingFields,sendHumanVisual,addBloodSplat,ZombRandFloat,who.addBlood=noop,noop,noop,noop,noop,noop
+    ButcheringUtil.isHookUsingSameCharacter=function(h) return h.allowed end
+    ButcheringUtil.getAllPartsDef=function() return {'meat'} end
+    ButcheringUtil.addAnimalPart=function(_,actor,body) if not body.empty then actor:getInventory():AddItem(instanceItem('Base.Meat')) end end
+    ButcheringUtil.updateCorpseDatas,ButcheringUtil.setUsingPlayerForHook=noop,noop
+    local hanging={character=who,body=corpse(),hook={getSquare=noop},perkLevel=1}
+    ISRemoveMeatFromAnimal.complete(hanging); hanging.hook.allowed=true; hanging.body.empty=true
+    ISRemoveMeatFromAnimal.complete(hanging); expect('meat',2,'005 denied or empty hook')
+    hanging.body=corpse(); ISRemoveMeatFromAnimal.complete(hanging); ISRemoveMeatFromAnimal.complete(hanging)
+    expect('meat',3,'005 hanging and replay')
+    local cigarette=instanceItem('Base.CigaretteSingle'); cigarette.tag=ItemTag.SMOKABLE
+    ISEatFoodAction.complete({character=who,item=cigarette,percentage=1})
+    expect('food',0,'026 generic'); expect('smoke',1,'026 explicit'); expect('apple',0,'026 explicit alternatives')
+    ISEatFoodAction.complete({character=who,item=instanceItem('Base.Apple'),percentage=1})
+    expect('food',1,'026 food'); expect('apple',1,'026 food alternatives')
+    assert(#failures==0,table.concat(failures,', '))
+end
+successfulActions()
+
+local function transferEvidence()
+    local oldCell,client,relay=getCell,isClient,sendClientCommand
+    local who,other=player('bulk'),player('bystander')
+    for _,actor in ipairs({who,other}) do
+        function actor:getX() return 5 end
+        function actor:getY() return 0 end
+        function actor:getZ() return 0 end
+    end
+    local q={id='bulk',tasks={{id='take',type='LOOT',count=1000},{id='put',type='FARM',action='COMPOST',count=1000}}}
+    D.order,D.quests={q},{bulk=q}
+    local c,bag=S.context(who),who:getInventory()
+    local shelf,bin=container(),container()
+    local square={getX=who.getX,getY=who.getY,getZ=who.getZ}
+    function square:getWorldObjects() return list({}) end
+    function square:getStaticMovingObjects() return list({}) end
+    function square:getVehicleContainer() end
+    local function object(inv,class)
+        local obj={class=class,getContainerCount=function() return 1 end,getContainerByIndex=function() return inv end,
+            getContainer=function() return inv end}
+        inv.parent=obj
+        function inv:getSourceGrid() return square end
+        return obj
+    end
+    local objects=list({object(shelf,'IsoObject'),object(bin,'IsoCompost')})
+    function square:getObjects() return objects end
+    function getCell() return {getGridSquare=function() return square end} end
+    local function intent(cmd,args,actor)
+        args.revision=S.editor.revision
+        Events.OnClientCommand.fire('KnoxQuest',cmd,actor or who,args)
+    end
+    local function source(item,extra)
+        local args=extra or {}
+        args.itemId,args.x,args.y,args.z=item.id,5,0,0
+        intent('loot_source',args)
+    end
+    local function move(item,dest) item.owner:Remove(item); dest:AddItem(item) end
+    local function take(item,actor) intent('loot',{itemId=item.id},actor) end
+    local function found() return c.progress['bulk:take'] or 0 end
+    local errors={}
+    local function check(ok,msg) if not ok then errors[#errors+1]=msg end end
+    local old=shelf:AddItem(instanceItem('Base.Nails')); source(old)
+    time=time+59900
+    local fresh=shelf:AddItem(instanceItem('Base.Nails')); source(fresh)
+    time=time+200
+    local newest=shelf:AddItem(instanceItem('Base.Nails')); source(newest)
+    move(old,bag); take(old); check(found()==0,'007 expired')
+    move(fresh,bag); take(fresh,other); check(found()==0,'007 wrong sender')
+    take(fresh); take(fresh); check(found()==1,'007 independent expiry')
+    move(newest,bag); newest.name='Base.Pen'; take(newest); check(found()==1,'007 type mismatch')
+    newest.name='Base.Nails'; take(newest); check(found()==1,'007 mismatch replay')
+    local own=bag:AddItem(instanceItem('Base.Nails'))
+    local action={character=who,srcContainer=bag,destContainer=shelf,queueList={{items={own}}}}
+    KnoxQuestLootActive=true
+    function KnoxQuestBridge.installedRevision() return tostring(S.editor.revision) end
+    local sent=0
+    function isClient() return true end
+    function sendClientCommand(actor,module,cmd,args)
+        sent=sent+1
+        Events.OnClientCommand.fire(module,cmd,actor,args)
+    end
+    ISInventoryTransferAction.checkQueueList(action)
+    check(c.group.seen[tostring(own.id)] and not c.sources[own.id],'031 missing outbound ownership')
+    move(own,shelf); source(own); move(own,bag); take(own)
+    check(not c.sources[own.id] and c.group.seen[tostring(own.id)] and found()==1,'031 returned shelf item')
+    local drop=bag:AddItem(instanceItem('Base.Nails'))
+    if Events.OnProcessTransaction.fire then
+        Events.OnProcessTransaction.fire('dropOnFloor',who,drop,{getContainer=function() return bag end})
+    end
+    move(drop,shelf); source(drop); move(drop,bag); take(drop)
+    check(c.group.seen[tostring(drop.id)] and found()==1,'031 authoritative floor drop')
+    for _,class in ipairs({ISDropVehicleItemAction,ISDropWorldItemAction}) do
+        local placed=bag:AddItem(instanceItem('Base.Nails'))
+        class.complete({character=who,item=placed})
+        check(c.group.seen[tostring(placed.id)],'031 direct drop')
+    end
+    local foreign=shelf:AddItem(instanceItem('Base.Nails'))
+    source(foreign,{outbound=true}); check(not c.group.seen[tostring(foreign.id)],'031 forged outbound')
+    sent=0
+    action.destContainer=bag
+    ISInventoryTransferAction.checkQueueList(action)
+    check(sent==0,'031 carried transfers')
+    function action:moveGroup()
+        local group=table.remove(self.queueList,1)
+        for _,item in ipairs(group.items) do move(item,self.destContainer) end
+        ISInventoryTransferAction.checkQueueList(self)
+    end
+    local function bulk(src,dest)
+        action.srcContainer,action.destContainer,action.queueList=src,dest,{}
+        for j=1,2 do
+            local items={}
+            for i=1,20 do items[i]=src:AddItem(instanceItem('Base.Apple')) end
+            action.queueList[j]={items=items}
+        end
+        time=time+1100; sent=0
+        for i=1,16 do intent('unrelated',{}) end
+        ISInventoryTransferAction.checkQueueList(action)
+        ISInventoryTransferAction.perform(action); ISInventoryTransferAction.perform(action)
+        check(sent==4,'007 two groups used '..sent..' commands')
+    end
+    local start=found()
+    bulk(shelf,bag); check(found()==start+40,'007 incomplete bulk pickup')
+    bulk(bag,bin); check(c.progress['bulk:put']==40,'007 incomplete bulk compost')
+    time=time+1100
+    start=found()
+    local ids={}
+    for i=1,21 do ids[i]=shelf:AddItem(instanceItem('Base.Pen')).id end
+    local function batch(values) intent('loot_source',{itemIds=values,x=5,y=0,z=0}) end
+    batch(ids); batch({ids[1],false}); batch({[21]=ids[1]})
+    check(not c.sources[ids[1]],'007 oversized or malformed')
+    batch({ids[1],ids[1]}); move(shelf:getItemById(ids[1]),bag)
+    intent('loot',{itemIds={ids[1],ids[1]}}); take(bag:getItemById(ids[1]))
+    check(found()==start+1,'007 replay or duplicated ID')
+    time=time+1100
+    for i=1,64 do intent('unrelated',{}) end
+    batch({ids[2]}); check(not c.sources[ids[2]],'007 64 commands/sec bypass')
+    time=time+1100
+    local batches={}
+    for i=1,8 do
+        local group={}
+        for j=1,20 do group[j]=shelf:AddItem(instanceItem('Base.Pen')).id end
+        batches[i]=group; batch(group)
+    end
+    check(c.sources[batches[1][1]] and not c.sources[batches[8][1]],'007 ID budget')
+    KnoxQuestBridge.installedRevision=nil
+    getCell,isClient,sendClientCommand=oldCell,client,relay
+    assert(#errors==0,table.concat(errors,', '))
+end
+transferEvidence()
+
 -- Run production data through the strict disk loader without the legacy fixture or test companion.
 local function vanilla()
     function getActivatedMods() return list({'KnoxQuest'}) end
@@ -2082,4 +2616,4 @@ do
     for i=1,2 do S.handle(reader,'claim_reward',{questId='st_box',rewardId='tool',choiceIndex=i}) end
     assert(#bag.items==3 and bag.items[3].name=='Base.Hammer','starter choice replay')
 end
-return true,summary..', starter_pack=7'
+return true,summary..', starter_pack=7, B42 action hooks, bulk transfers, receipts, sequenced bridge, 13 loot files, 55 roots'

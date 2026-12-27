@@ -263,6 +263,11 @@ local function plan(p, batch, r, choice)
         for i=1,count do
             local item=instanceItem(name)
             if not item or item:getFullType()~=name then return false end
+            -- AddWorldInventoryItem replaces these items with an IsoGenerator, losing the crate ID.
+            if string.find(name,'.Generator',1,true) or item:hasTag(ItemTag.GENERATOR) and item:getWorldObjectSprite() then
+                if kind=='LOOT_CRATE' then return false end
+                grant.generator=true
+            end
             if fluid then
                 local container=item:getFluidContainer()
                 if not container then return false end
@@ -306,7 +311,19 @@ local function apply(p,c,batch)
                 if r.type=='LOOT_CRATE' then
                     c.state.crates[tostring(item:getID())]={id=r.tableId,item=item:getFullType(),pack=g.pack,mod=g.mod}
                 end
+                local objects=g.generator and p:getCurrentSquare():getSpecialObjects()
+                local first=objects and objects:size()
                 Actions.addOrDropItem(p,item)
+                if objects then
+                    for i=first,objects:size()-1 do
+                        local obj=objects:get(i)
+                        if instanceof(obj,'IsoGenerator') and obj:getModData().generatorFullType==item:getFullType() then
+                            g.dropped=g.dropped or {}
+                            g.dropped[item]=true
+                            break
+                        end
+                    end
+                end
                 if r.fluid and item:getContainer()==p:getInventory() then syncItemFields(p,item) end
             end
         elseif g.perk then
@@ -333,7 +350,7 @@ local function pay(p,c,batch)
     for _,grant in ipairs(batch) do
         for _,item in ipairs(grant.items or {}) do
             local world=item:getWorldItem()
-            if item:getContainer()==inventory or (world and world:getWorldObjectIndex()>=0) then
+            if item:getContainer()==inventory or (world and world:getWorldObjectIndex()>=0) or (grant.dropped and grant.dropped[item]) then
                 local name=item:getFullType()
                 if not counts[name] then types[#types+1]=name end
                 counts[name]=(counts[name] or 0)+1
@@ -367,6 +384,11 @@ function S.emergency(p,c,packId,id)
         apply(p,c,batch)
         S.activity(c,'emergency',key)
     else S.delta(p,'progress_delta','e:'..key,math.ceil((due-now)/1000)) end
+end
+
+local function canRemove(p,item)
+    return not p:isEquipped(item) and not p:isAttachedItem(item)
+        and (not instanceof(item,'InventoryContainer') or item:getItemContainer():getItems():size()==0)
 end
 
 local function remove(p,item)
@@ -415,7 +437,7 @@ function S.openCrate(p,c,a)
     local item=p:getInventory():getItemById(id)
     local world,square
     if not item and a.x~=nil then item,world,square=crateAt(p,id,a) end
-    if not item or item:getFullType()~=record.item or item:getModData().KnoxQuestTable~=record.id
+    if not item or item:getFullType()~=record.item or item:getModData().KnoxQuestTable~=record.id or not canRemove(p,item)
         or (not world and (not item:getContainer() or not item:getContainer():contains(item))) then return end
     local batch={}
     if not plan(p,batch,{type='RANDOM',tableId=record.id}) then return end
@@ -554,7 +576,7 @@ local function collect(container,items)
 end
 
 function S.matchesItem(t,name)
-    if not t.item or name==t.item then return true end
+    if not t.item and not t.items or t.item and name==t.item then return true end
     if t.items then
         for _,id in ipairs(t.items) do if name==id then return true end end
     end
@@ -566,8 +588,7 @@ local function check(p,c,entry,items,submit,steps)
     local target,found,parts=K.target(t),0,{}
     for _,item in ipairs(items) do
         local amount,fluid=0,nil
-        if t.type=='ITEM' and t.item and S.matchesItem(t,item:getFullType()) and not (t.consume and instanceof(item,'InventoryContainer')
-            and item:getItemContainer():getItems():size()>0) then
+        if t.type=='ITEM' and t.item and S.matchesItem(t,item:getFullType()) then
             amount=1
         elseif t.type=='FLUID' and (not t.item or item:getFullType()==t.item) then
             fluid=item:getFluidContainer()
@@ -576,9 +597,10 @@ local function check(p,c,entry,items,submit,steps)
                 amount=math.min(target-found,fluid:getAmount())
             end
         end
-        if amount>0 then
+        if amount>0 and (not t.consume or canRemove(p,item)) then
             parts[#parts+1]={item=item,amount=amount,fluid=fluid}
             found=found+amount
+            if fluid and target-found<=0.00001 then found=target end
             if found>=target then break end
         end
     end
@@ -587,8 +609,10 @@ local function check(p,c,entry,items,submit,steps)
         if not submit or found<target then return end
         for _,part in ipairs(parts) do
             if part.fluid then
+                local expected=part.fluid:getAmount()-part.amount
                 part.fluid:removeFluid(part.amount)
                 syncItemFields(p,part.item)
+                if math.abs(part.fluid:getAmount()-expected)>0.00001 then return end
             else remove(p,part.item) end
         end
     end

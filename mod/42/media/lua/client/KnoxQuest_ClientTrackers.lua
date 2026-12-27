@@ -2,24 +2,32 @@
 local function witness(a)
     local group=a.queueList[1]
     if not group then return end
-    local deposit=a.srcContainer:isInCharacterInventory(a.character)
-    if deposit then
-        if not instanceof(a.destContainer:getParent(),'IsoCompost') then return end
-    elseif not a.destContainer:isInCharacterInventory(a.character) then return end
-    local ids={}
+    local outbound=a.srcContainer:isInCharacterInventory(a.character)
+    if outbound==a.destContainer:isInCharacterInventory(a.character) then return end
+    local parent=outbound and a.destContainer:getParent()
+    local deposit=parent and instanceof(parent,'IsoCompost') or false
+    local ids,batches={},{}
     for _,item in ipairs(group.items) do
+        if #ids>=20 then break end
         local square
-        if deposit then square=a.destContainer:getSourceGrid()
+        if outbound then square=a.destContainer:getSourceGrid() or a.character:getCurrentSquare()
         else
             local world=item:getWorldItem()
             square=world and world:getSquare() or a.srcContainer:getSourceGrid()
         end
         if square then
-            ids[#ids+1]=item:getID()
-            KnoxQuestIntent(a.character,'loot_source',{itemId=item:getID(),x=square:getX(),y=square:getY(),z=square:getZ(),deposit=deposit})
+            local id=item:getID()
+            ids[#ids+1]=id
+            local batch=batches[square] or {}
+            batch[#batch+1]=id
+            batches[square]=batch
         end
     end
-    a.knoxQuestLoot=ids
+    for square,batch in pairs(batches) do
+        KnoxQuestIntent(a.character,'loot_source',{itemIds=batch,x=square:getX(),y=square:getY(),z=square:getZ(),
+            deposit=deposit,outbound=outbound})
+    end
+    if #ids>0 and (not outbound or deposit) then a.knoxQuestLoot=ids end
 end
 
 Events.OnGameStart.Add(function()
@@ -38,9 +46,7 @@ Events.OnGameStart.Add(function()
         a.knoxQuestLoot=nil
         local result=perform(a)
         if not isClient() then ids=a.knoxQuestLoot; a.knoxQuestLoot=nil end
-        if ids then
-            for _,id in ipairs(ids) do pcall(KnoxQuestIntent,a.character,'loot',{itemId=id}) end
-        end
+        if ids then pcall(KnoxQuestIntent,a.character,'loot',{itemIds=ids}) end
         return result
     end
 end)

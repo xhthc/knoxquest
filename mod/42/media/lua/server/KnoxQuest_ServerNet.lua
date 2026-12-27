@@ -10,7 +10,12 @@ function S.send(p,cmd,args)
     if isServer() then
         if delta[cmd] then
             -- A broadcast table is shared, but each recipient has a different snapshot serial.
-            args={data=args.data,enabled=args.enabled,afterSnapshot=latest[p:getUsername()] or 0}
+            local name=p:getUsername()
+            local stream=latest[name] or {serial=0,updates=0,loot=0}
+            latest[name]=stream
+            local key=cmd=='track_loot' and 'loot' or 'updates'
+            stream[key]=stream[key]+1
+            args={data=args.data,enabled=args.enabled,afterSnapshot=stream.serial,deltaSeq=stream[key]}
         end
         ok,err=pcall(sendServerCommand,p,'KnoxQuest',cmd,args)
     elseif KnoxQuestReceive then ok,err=pcall(KnoxQuestReceive,'KnoxQuest',cmd,args,p) end
@@ -75,7 +80,7 @@ end
 
 function S.snapshot(p,c,invitation)
     sequence=sequence+1
-    if isServer() then latest[c.name]=sequence end
+    if isServer() then latest[c.name]={serial=sequence,updates=0,loot=0} end
     local serial,part,data=sequence,1,''
     local function add(key,value)
         if #data>6000 then
@@ -190,8 +195,7 @@ local function dispatch(p,cmd,a,c)
         end
         S.claim(p,c,quests)
     elseif cmd=='open_crate' then S.openCrate(p,c,a)
-    elseif cmd=='loot_source' and S.source then S.source(p,c,a)
-    elseif cmd=='loot' and S.loot then S.loot(p,c,a.itemId)
+    elseif (cmd=='loot_source' or cmd=='loot') and S.transfer then S.transfer(p,c,cmd,a)
     elseif cmd=='check_inventory' and not a.questId then S.inventory(p,c,nil,nil,steps)
     else
         local q=D.quests[a.questId]
