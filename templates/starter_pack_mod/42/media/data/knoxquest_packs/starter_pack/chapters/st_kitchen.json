@@ -1,0 +1,40 @@
+{
+  "id": "st_kitchen",
+  "groupId": "st_house",
+  "titleKey": "kitchen",
+  "icon": "Base.TinOpener",
+  "order": 1,
+  "canvasLabels": [
+    {"id":"plan","textKey":"plan","x":0,"y":-2.65,"scale":1.25,"lockPosition":true}
+  ],
+  "zones": [
+    {"id":"pantry","labelKey":"pantry","x":-0.8,"y":-1.68,"w":1.6,"h":3.6,"tintHex":"#E5B875"},
+    {"id":"shed","labelKey":"shed","x":2,"y":-0.64,"w":1.6,"h":1.8,"tintHex":"#E5B875"}
+  ],
+  "quests": [
+    {
+      "id":"st_note", "titleKey":"note", "descKey":"note_text", "icon":"Base.Journal",
+      "x":-2.8, "y":0, "shape":"hexagon", "size":1.35,
+      "tasks":[{"id":"read","type":"CHECKMARK"}],
+      "rewards":[{"id":"snack","type":"ITEM","item":"Base.GranolaBar"}]
+    },
+    {
+      "id":"st_opener", "titleKey":"opener", "descKey":"opener_text", "icon":"Base.TinOpener",
+      "x":0, "y":-1.06, "dependencies":["st_note"],
+      "tasks":[{"id":"find","type":"ITEM","item":"Base.TinOpener","consume":false,"hintKey":"drawer"}],
+      "rewards":[{"id":"nails","type":"ITEM","item":"Base.Nails","count":4}]
+    },
+    {
+      "id":"st_water", "titleKey":"water", "descKey":"water_text", "icon":"Base.WaterBottle",
+      "x":0, "y":1.06, "shape":"circle", "dependencies":["st_note"],
+      "tasks":[{"id":"fill","type":"FLUID","fluid":"Water","count":1,"consume":false}],
+      "rewards":[{"id":"nails","type":"ITEM","item":"Base.Nails","count":4}]
+    },
+    {
+      "id":"st_box", "titleKey":"box", "descKey":"box_text", "icon":"Base.Nails",
+      "x":2.8, "y":0, "shape":"octagon", "size":1.25, "dependencies":["st_opener","st_water"],
+      "tasks":[{"id":"hand_in","type":"ITEM","item":"Base.Nails","count":8,"consume":true}],
+      "rewards":[{"id":"tool","type":"CHOICE","tableId":"st_tools","labelKey":"toolbox"}]
+    }
+  ]
+}

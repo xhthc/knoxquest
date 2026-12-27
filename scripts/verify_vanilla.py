@@ -17,8 +17,16 @@ def objects(value):
 
 
 def verify(media):
-    pack = Path(__file__).resolve().parents[1] / 'mod/42/media/data/packs/vanilla_b42'
-    rows = list(objects([json.loads(p.read_bytes()) for p in pack.rglob('*.json') if p.parent.name != 'lang']))
+    root = Path(__file__).resolve().parents[1]
+    packs = (root / 'mod/42/media/data/packs/vanilla_b42', root / 'templates/starter_pack_mod/42/media/data/knoxquest_packs/starter_pack')
+    rows = []
+    for pack in packs:
+        docs = [json.loads(p.read_bytes()) for p in pack.rglob('*.json') if p.parent.name != 'lang']
+        count = sum(len(doc.get('quests', [])) for doc in docs)
+        if count != (7 if pack.name == 'starter_pack' else 97):
+            raise ValueError(f'Unexpected quest count in {pack.name}: {count}')
+        print(f'{pack.name}: {count} quests')
+        rows.extend(objects(docs))
     if any(r.get('type') == 'LOOT_CRATE' for r in rows):
         raise ValueError('The vanilla guide must deliver rewards directly')
     reward_items = {r['item'] for r in rows if r.get('type') == 'ITEM'}
@@ -27,7 +35,7 @@ def verify(media):
         names = json.loads(path.read_bytes())
         if missing := {item for item in reward_items if not names.get(item) or names[item] == item}:
             raise ValueError(f'{locale}/ItemName.json: missing reward names: {sorted(missing)}')
-    print(f'[PASS] Direct guide rewards; {len(reward_items)} reward item names in both vanilla locales')
+    print(f'[PASS] Guide and starter: {len(reward_items)} ITEM names in both vanilla locales')
     generated = media / 'scripts/generated'
 
     def check(kind, references, files, pattern):

@@ -24,6 +24,8 @@ from pathlib import Path
 from functools import cache
 
 ROOT = Path(__file__).resolve().parent.parent
+STARTER_MOD = ROOT / 'templates/starter_pack_mod/42'
+STARTER = STARTER_MOD / 'media/data/knoxquest_packs/starter_pack'
 
 SKIP_DIRS = {
     ".git",
@@ -290,8 +292,9 @@ def validate_pack(pack_dir, errors, registry=None, translations=None):
             raise ValueError('manifest id must match directory')
         if manifest['id'] in manifest.get('replacesPacks', []):
             raise ValueError('a pack cannot replace itself')
-        if manifest['id'] == 'vanilla_b42' and (not {'EN','RU'} <= locales.keys() or locales['EN'].keys() != locales['RU'].keys()):
-            raise ValueError('The vanilla guide requires EN/RU key parity')
+        bilingual = manifest['id'] == 'vanilla_b42' or pack_dir == STARTER
+        if bilingual and (not {'EN','RU'} <= locales.keys() or locales['EN'].keys() != locales['RU'].keys()):
+            raise ValueError('The guide and starter pack require EN/RU key parity')
         groups = unique(document(pack_dir / 'chapter_groups.json','chapter_group')['groups'], 'group')
         tables = unique([document(p,'reward_table') for p in sorted((pack_dir / 'reward_tables').glob('*.json'))], 'table')
         chapters = unique([document(p,'chapter') for p in sorted((pack_dir / 'chapters').glob('*.json'))], 'chapter')
@@ -350,8 +353,8 @@ def validate_pack(pack_dir, errors, registry=None, translations=None):
                 rewards(rows)
         graphlib.TopologicalSorter({k:q.get('dependencies', []) for k,q in quests.items()}).prepare()
         collect([manifest, *groups.values(), *tables.values(), *chapters.values()])
-        if manifest['id'] == 'vanilla_b42' and keys != locales['EN'].keys():
-            raise ValueError('The vanilla guide must translate every key')
+        if bilingual and keys != locales['EN'].keys():
+            raise ValueError('The guide and starter pack must translate every key')
         for code, values in locales.items():
             if missing := keys - values.keys():
                 warnings.warn(f'{pack_dir.name}: {code} lacks {len(missing)} translations')
@@ -374,7 +377,7 @@ def check_linux_paths(mod: Path, errors: list[str], companion=False) -> None:
     need('mod.info')
     if not companion:
         need('media/scripts/knoxquest_items.txt')
-    if not companion or index.lower() in {path.lower() for path in files}:
+    if not companion or mod == STARTER_MOD or index.lower() in {path.lower() for path in files}:
         need(index)
     try:
         folders = {path[len(base):].split('/')[0] for path in files if path.startswith(base) and '/' in path[len(base):]}
@@ -390,7 +393,7 @@ def check_linux_paths(mod: Path, errors: list[str], companion=False) -> None:
             prefix = base + pack + '/'
             need(prefix + 'pack.json')
             need(prefix + 'chapter_groups.json')
-            if not companion:
+            if not companion or mod == STARTER_MOD:
                 need(prefix + 'lang/EN.json')
                 need(prefix + 'lang/RU.json')
             if prefix+'pack.json' in files and json.loads((mod / prefix / 'pack.json').read_bytes())['id'] != pack:
@@ -438,7 +441,7 @@ def check_linux_paths(mod: Path, errors: list[str], companion=False) -> None:
                 errors.append(f'[CASE] {path}: unverified dynamic reader {arg}')
         if loader:
             # The only dynamic reader builds paths from these literals and the index/file names above.
-            for part in ('media/data/packs/','media/data/knoxquest_packs/','index.json','pack.json','/pack.json','chapter_groups.json',
+            for part in ('media/data/packs/','media/data/knoxquest_packs/','KnoxQuest/packs/','index.json','pack.json','/pack.json','chapter_groups.json',
                          'chapters','reward_tables','emergency_items.json','lang','lang/','^([A-Z]+)%.json$'):
                 if f"'{part}'" not in text or any(s!=part for s in re.findall("'("+re.escape(part)+")'",text,re.I)):
                     errors.append(f'[CASE] {path}: expected loader literal {part}')
@@ -544,6 +547,11 @@ def check_mod_info(errors: list[str]) -> None:
         errors.append(f"[MODINFO] Unexpected javaJarFile={kv.get('javajarfile')!r}")
     if not kv.get("javapkgname"):
         errors.append("[MODINFO] Missing javaPkgName")
+    version = kv.get('modversion', '')
+    marker = ROOT / 'java/src/main/java/io/github/xhthc/knoxquest/KnoxQuestMarker.java'
+    if not re.fullmatch(r'\d+\.\d+\.\d+',version) or f'VERSION = "{version}";' not in marker.read_text(encoding='utf-8') or \
+            f"version = '{version}'" not in (ROOT / 'java/build.gradle').read_text(encoding='utf-8'):
+        errors.append('[MODINFO] Release version mismatch in mod.info, Gradle or KnoxQuestMarker')
     if kv.get("zbversionmin") != "2.3.4":
         errors.append(f"[MODINFO] Expected ZBVersionMin=2.3.4, got {kv.get('zbversionmin')!r}")
 
@@ -590,11 +598,12 @@ def main() -> int:
     check_json_and_schemas(errors)
     check_mod_info(errors)
     check_linux_paths(ROOT / 'mod/42', errors)
+    check_linux_paths(STARTER_MOD, errors, companion=True)
     staged = sorted((ROOT / 'build').glob('*_staging/*/42'))
     for mod in staged:
         check_linux_paths(mod, errors, companion=True)
     if not errors:
-        print(f'[PASS] Linux case-sensitive paths: engine and {len(staged)} staged companion(s)')
+        print(f'[PASS] Linux case-sensitive paths: engine, starter template and {len(staged)} staged companion(s)')
 
     packs = ROOT / 'mod/42/media/data/packs'
     registry, pack_keys = {}, set()
@@ -617,6 +626,7 @@ def main() -> int:
         errors.append('[PACK] Missing packs/vanilla_b42')
     for folder in sorted(p for p in packs.glob('*') if p.is_dir()):
         pack_keys.update(validate_pack(folder, errors, registry, translations))
+    validate_pack(STARTER,errors,registry)
     if args.pack_dir:
         validate_pack(args.pack_dir.resolve(), errors)
 

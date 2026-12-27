@@ -14,7 +14,7 @@ public final class EditSession {
         var pack=new LinkedHashMap<String,Object>(Map.of("id",id,"nameKey","name","author",author,"version","1","priority",0,"defaultLanguage",code));
         if (replace) pack.put("replacesPacks",List.of("vanilla_b42"));
         String prefix=id.substring(0,Math.min(54,id.length()))+(id.length()>54?"_"+Integer.toHexString(id.hashCode()):"");
-        String icon="Base.Pen";
+        String icon="Base.Journal";
         var group=Map.of("id",prefix,"titleKey","name","icon",icon,"order",1);
         var quest=Map.of("id",prefix,"titleKey","first","descKey","confirm","icon",icon,"tasks",List.of(Map.of("id","step","type","CHECKMARK")));
         var chapter=Map.of("id",prefix,"groupId",prefix,"titleKey","name","icon",icon,"order",1,"quests",List.of(quest));

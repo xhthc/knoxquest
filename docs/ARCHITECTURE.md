@@ -34,6 +34,10 @@ Four thin advice classes target `Display.update(Z)V`, `Mouse.update()V`, `Keyboa
 
 ## Editor and publication [OFFLINE-VERIFIED]
 
+The main menu opens a local editing session while the client flag is clear and no player exists. World entry drops that session. In SP and MP the Lua handshake controls editor access. `PackDialog` handles explicit file and clipboard actions. `PackTransfer` checks ZIP entries, byte counts and CRCs, then passes decoded objects through `PackSchema` and the same graph loader used by the editor. A paste validates the combined draft before adding one history entry.
+
+`PackWriter` stages a user tree under `<cache>/Lua/KnoxQuest/packs/`, moves the old tree to a backup on replacement, moves the new one into place and atomically replaces `index.json` under a writer lock. Each rename is atomic. A crash between renames can require restoring the backup. Java and Kahlua read the same index with the [storage caveat](API_CONTRACT_ZB_B4223.md#13-user-files-on-b42230-offline-verified). The server can load a published user pack from its editor store after a restart. Clients never install a received publication on disk.
+
 `AtlasEditor` uses `EditSession` to track the active draft, clipboard, history and the state submitted by each save. `EditorInspector` edits a detached copy. Java validates the full book before applying an edit. SP stages JSON and backups beside their destinations. The writer retains the replacement list until the Lua registry accepts the reload. An explicit rejection restores the files.
 
 `ServerEditor` resolves the author from the connection, checks privileges, reassembles chunks, validates the schema and builds a temporary catalog. Only a matching author, pack owner, draft token and base revision can publish. See [ADR-013](DECISIONS.md) for storage and privacy limits. The client waits for the full set of published packs at the announced revision. Queued actions carry the revision the player saw. The server checks it before applying the action.

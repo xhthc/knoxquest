@@ -1,6 +1,6 @@
 # KnoxQuest Project Status
 
-**Current Phase:** Pass A item layout, menu preview and multilingual editing built locally [OFFLINE-VERIFIED].
+**Current Phase:** Pass B / v1.0.0 local client and Lua-only server archives [OFFLINE-VERIFIED].
 **Next Milestone:** Coordinated rollout, SP acceptance and dedicated server testing with two clients [UNVERIFIED].
 
 > **Evidence Tags:** `[LIVE-VERIFIED]` (in-game PZ 42.23.0 + logs), `[TESTER-CLAIM]` (tester report awaiting log repro), `[OFFLINE-VERIFIED]` (`javap`/unit tests/offline `PatchEngine.applyPatches`), `[UNVERIFIED]` (untested runtime behavior).
@@ -8,6 +8,14 @@
 ---
 
 ## Active Baton
+
+- [OFFLINE-VERIFIED] Pass B starts at `b232716` on `main`. `1d70b53` integrates the five FX classes, tests and motion spec. Branding, the brand renderer and the separate motion lab remain on `feat/motion-and-art`. `ccf684c` adds indexed user packs and offline editing. `5df4441` adds ZIP and clipboard transfer and admin publication. The release includes the [companion template](../templates/starter_pack_mod/README.md) outside the engine. No deployment, approval change, remote access or push.
+- [OFFLINE-VERIFIED] See [the B42 storage audit](API_CONTRACT_ZB_B4223.md#13-user-files-on-b42230-offline-verified). The game resolves per-mod storage before the shared `Lua/` fallback. Keep duplicate files out of `mod_storage/knoxquest/KnoxQuest/packs/`. Read [ADR-016](DECISIONS.md#adr-016-pass-b-motion-integration-main-menu-editor-and-packtransfer-offline-verified) before changing this boundary.
+- [OFFLINE-VERIFIED] `build/passB/` holds 1920×1080 Intel Arc B580 GL3 captures from the packaged JAR, using local OFL fonts, in-memory vanilla item mappings, simulated input, server replies and toast timestamps. The fixture checks the completion contour, two unlocks, reduced motion, disabled Publish, read-only save options, new pack, import, undo, redo, menu save and immediate reload, overwrite prompt, transition to an unauthorized MP client and the Settings entry point. The captures use a repository-local sandbox.
+- [OFFLINE-VERIFIED] The template supplies seven quests and 24 keys in each language. The guide keeps 97 quests. The two UI dictionaries have 487 keys each. Vanilla checks cover 131 item/icon references, 65 localized ITEM names, 17 perks, two fluids, 13 recipes, 15 entities, two animal types, one trait and eight map centers. Python: 13 tests. Release inputs include eight TTFs and five OFL texts verified against `scripts/fonts.sha256`. `build/release/` contains the two ZIPs and `SHA256SUMS.txt`.
+- [UNVERIFIED] Coordinate both clients and the server in one rollout. Confirm actual mod storage on Linux, native clipboard behavior, menu entry, save/restart, two-player publication and grants, Viewpoint and FrameGen on both GPUs. No live game or remote host took part in these tests.
+
+## Pass A history
 
 - [OFFLINE-VERIFIED] Pass A starts at `8e33285` on `main`. No deployment, approval change or push. The game language and player state cross threads as an immutable snapshot. See [the API audit](API_CONTRACT_ZB_B4223.md#12-pass-a-language-menu-and-atlas-bounds-offline-verified) and [ADR-016](DECISIONS.md#adr-016-game-language-and-pack-dictionaries-offline-verified). Keep the SP and dedicated Lua in step with the client before using new language codes.
 - [OFFLINE-VERIFIED] `build/passA/` holds 1920×1080 native GL3 frames on Intel Arc B580. The fixture uses local Design Lab fonts, vanilla textures, names and distribution tables, sample recipes, simulated clicks and replies. The four reward stacks and numbered chapter title are in-memory examples. Coverage includes Shift, editor inspection, recipes, the menu notice, settings, per-language forms, adding DE, Apply, undo and redo.
@@ -193,3 +201,7 @@
 | 2026-12-27 | Phase 5.3 dedicated co-op and pack visibility | `KnoxQuest_Client.jar` | `f7b752bd513142306b291c3c2e501c78aa713bb60714da1266a8a5675745ff5b` | 231,356 bytes; 65 core groups, Kahlua, real Exposer, 4 ASM targets, two native init orders, zero JSON [OFFLINE-VERIFIED] |
 | 2026-12-27 | Phase 5.5 item inspection and hints | `KnoxQuest_Client.jar` | `a723439d1de71ca78dcc0643405458ccfde42aae92553d7f5c610db3293f647c` | 269,043 bytes; 81 classes, 72 core groups, Kahlua, real Exposer, 4 ASM targets, two native init orders, zero JSON; local only [OFFLINE-VERIFIED] |
 | 2026-12-27 | Pass A | `KnoxQuest_Client.jar` | `55070dd994956a96b82e05582d1000c23d2bb53472140179e7617ca9092ce3f8` | 278,603 bytes; 84 classes, 82 core groups, Kahlua, real Exposer, 4 ASM targets, two native init orders, zero JSON; local only [OFFLINE-VERIFIED] |
+| 2026-12-27 | Pass B.1 | `KnoxQuest_Client.jar` | `bb61553b10e0d14bc68e1ba57f0cf4725705a4f4c7118fb0a5c56db62f710c64` | 301,189 bytes; 82 core groups, 2,240 motion assertions; local only [OFFLINE-VERIFIED] |
+| 2026-12-27 | Pass B.2 | `KnoxQuest_Client.jar` | `09158458638fa696968e317348bdf48ae9ca49c014630f0d4acb913f5e3387b3` | 312,938 bytes; 86 core groups, user pack and Kahlua checks; local only [OFFLINE-VERIFIED] |
+| 2026-12-27 | Pass B.3 | `KnoxQuest_Client.jar` | `0a0e17982363c91b891bf4450d1c5297865a1798e66fc15072212fe988f916bc` | 334,671 bytes; 114 core groups, portable data and admin publication; local only [OFFLINE-VERIFIED] |
+| 2026-12-27 | Pass B.4 / v1.0.0 | `KnoxQuest_Client.jar` | `9377ab1c68bc4233a53fc35d66cbc13a3e556154afdc32fbfac0e35455f3997e` | 334,670 bytes; 96 classes, 114 core groups, 2,240 motion assertions, Kahlua, real Exposer, 4 ASM targets, two native init orders, zero JSON; local only [OFFLINE-VERIFIED] |

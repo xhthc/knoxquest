@@ -1,0 +1,5 @@
+{
+  "items": [
+    {"id":"dressing","item":"Base.Bandage","labelKey":"spare","cooldownSeconds":3600}
+  ]
+}

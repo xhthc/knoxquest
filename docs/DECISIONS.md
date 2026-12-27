@@ -147,3 +147,11 @@ The client owns item information. Read recipe scripts and Lua distribution table
 Supersede the language order in ADR-009 and the two-dictionary assumption in ADR-015. Keep the existing top-level document fields and allow an object per validated language code. Older EN/RU drafts keep their shape. The renderer resolves pack keys against the active code, pack default, English and the first translation in code order. Authors edit one language at a time. The editor never writes fallback text into an empty translation merely because the author opened a field.
 
 Use the existing mouse update hook for game state. `Translator.getLanguage()` can initialize global state. Keep that call off the RenderThread and keep the preview setting local. See [the bytecode audit](API_CONTRACT_ZB_B4223.md#12-pass-a-language-menu-and-atlas-bounds-offline-verified).
+
+### ADR-016, Pass B: Motion integration, main menu editor and PackTransfer [OFFLINE-VERIFIED]
+
+Extend the dictionary contract above to local user files and portable content. Keep one FX layer per atlas. Use the existing render context, theme, input queues and four hooks. Snapshot transitions drive effects. Reduced motion snaps springs and suppresses transients and countdowns.
+
+Extend ADR-013 to allow local authoring with no player, no MP client and menu access enabled. Recheck the session and privileges before handling edits. Keep world actions behind the server handshake. Publish new MP pack IDs only after an administrator saves and publishes a validated draft. Existing packs retain the Questmaster rules. A received publication lives in memory on the client.
+
+Use the case-sensitive fallback described in [the storage audit](API_CONTRACT_ZB_B4223.md#13-user-files-on-b42230-offline-verified). Keep the user index separate from mod discovery hints. Reject redirected writes and Workshop paths. Translate archives into validated documents in memory, then let the same pack writer derive the destination file names. A replacement keeps a backup directory; an import publishes its index last. See [the transfer contract](PACK_FORMAT.md#local-packs-and-transfers-offline-verified).

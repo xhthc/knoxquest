@@ -25,6 +25,13 @@ class ServerLuaTests {
         var fixture = platform.newTable();
         env.rawset("files", fixture);
         env.rawset("shipped", files);
+        var starter=platform.newTable();
+        env.rawset("starter",starter);
+        Path template=Path.of("templates/starter_pack_mod/42");
+        try (var paths=Files.walk(template.resolve("media/data/knoxquest_packs"))) {
+            for (var file:paths.filter(p->p.toString().endsWith(".json")).toList())
+                starter.rawset(template.relativize(file).toString().replace('\\','/'),Files.readString(file));
+        }
         try (var paths = Files.walk(root.resolve("media"))) {
             for (Path path : paths.filter(Files::isRegularFile).toList()) {
                 String name = root.relativize(path).toString().replace('\\', '/');

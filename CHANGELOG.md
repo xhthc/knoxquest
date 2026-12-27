@@ -2,7 +2,12 @@
 
 All notable changes to **KnoxQuest** are documented in this file.
 
-## [Unreleased] - Pass A / 2026-12-27
+## [1.0.0] - 2026-12-27
+
+- [OFFLINE-VERIFIED] The pencil works in the main menu. Create a user pack or save a local copy. SP and dedicated servers read indexed user packs through Lua.
+- [OFFLINE-VERIFIED] Export a pack or companion mod as a ZIP. Import either through Settings or the editor. Copy a chapter or quest with its translations and paste it in one undoable step.
+- [OFFLINE-VERIFIED] The book uses vector controls, camera and sidebar springs, completion outlines, reward feedback and a toast countdown. Reduce motion skips these transitions.
+- [OFFLINE-VERIFIED] The companion template has seven vanilla quests in two chapters. `new_pack.py` gives them unique IDs. `package_release.ps1` produces separate client and server archives and their SHA-256 checksums.
 
 - [OFFLINE-VERIFIED] Item sprites sit in the center of their slots. Only stacks larger than one show a count. Item tips follow the cursor. Hold Shift to see item IDs and loot table keys. Edit Mode and diagnostics also show them.
 - [OFFLINE-VERIFIED] The loot list distinguishes kitchen supplies and makes smaller weights easier to compare. Chapter numbers use the font's natural spacing. English and Russian instructions now name the actions and supplies involved.

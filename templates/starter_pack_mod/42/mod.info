@@ -1,0 +1,4 @@
+name=The Corner House
+id=MyQuestPack
+require=\KnoxQuest
+versionMin=42.23

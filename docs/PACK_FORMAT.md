@@ -20,6 +20,22 @@ packs/vanilla_b42/
 
 Phase 5.2 changes six guide crate payouts to direct `RANDOM` grants. Reward IDs and weighted tables are unchanged, so previous claims stay claimed and crates already issued by those tables can still be opened. Keep a crate's pack, mod and table ID stable across updates. A crate with no saved origin or with a missing table stays where it is.
 
+## Local packs and transfers [OFFLINE-VERIFIED]
+
+Press F9 in the main menu. Click the pencil, then **+ New Pack**, or open **Settings → Pack manager**. Supply an ID (`[a-z0-9_]{1,64}`), a title and an author. Choose whether to hide `vanilla_b42`. The editor opens the first chapter. Edit the checkmark quest or start with the [seven-quest companion template](../templates/starter_pack_mod/README.md).
+
+User files live under `<cache>/Lua/KnoxQuest/packs/`. For a manual server installation, extract the portable archive there after reviewing the data. Add its folder name to `index.json` at that level, for example `{"packs":["river_watch","camp"]}`. Copy the same folders and index to clients for unpublished packs. Match case exactly. Keep the corresponding `mod_storage/knoxquest/KnoxQuest/packs/` tree absent. The [game storage API](API_CONTRACT_ZB_B4223.md#13-user-files-on-b42230-offline-verified) checks that location first. Java reports a conflict if it exists. Each process uses its own cache directory.
+
+**Ctrl+S** in the menu reloads local data immediately. It can update a user pack or writable local development mod. To edit the built-in guide or a Workshop pack, choose **Save a copy as a user pack** or **Export pack (.zip)**. A copy receives new group, chapter, quest and table IDs, including updated dependencies and links. Keep the original IDs if the new version must reuse existing progress. Loading a world closes the offline editor. Save your changes first.
+
+Open **Import / Export** in Settings or the editor’s More menu:
+
+1. Export a portable ZIP (`<id>/pack.json` and related JSON) or a standalone ZIP (`KQ_<id>/42/mod.info`, companion index and pack). The book copies the path under `<cache>/KnoxQuest/exports/` to the clipboard. To install the standalone mod, extract the mod folder into `Zomboid/mods/` and enable it with KnoxQuest.
+2. Put an archive into `<cache>/KnoxQuest/imports/`, click Reload and import it. Both formats install as user data. The importer accepts one pack, ignores only the standalone wrapper metadata and rebuilds files from validated JSON. An existing user ID offers overwrite with a `.bak` directory, a copy under a new ID, or cancel. An MP admin can save the imported draft and publish it. The server validates each draft and publication, including new IDs.
+3. Right-click a chapter or quest in Edit Mode and choose **Copy code (KXQ1)**. Paste the code in Import / Export. A quest goes into the current chapter, a chapter into the current group. Codes include referenced reward tables and translations from all dictionaries. Links and prerequisites outside the shared selection are detached. IDs and translated keys are remapped on paste. Ctrl+Z reverses the paste. Raw chapter or quest JSON can use existing references in the target pack.
+
+The ZIP reader compares local entries with the central directory, rejects traversal, duplicate names and unexpected files, and counts actual decompressed bytes. Limits: 256 entries, 2 MiB per entry, 16 MiB total, 20 MiB for the archive itself. Clipboard codes use `KXQ1:` plus Base64 of gzip-compressed JSON (version 1, CRC32 over the compact sorted payload before adding `crc32`). The decoded JSON limit is 2 MiB. Checksums detect corruption. Review reward definitions and hand-ins before publishing another author’s data.
+
 ## Edit and publish [OFFLINE-VERIFIED]
 
 Open the relevant chapter, then the pencil. The active pack includes entries hidden by progression and `requiresMods`. Use lowercase ASCII letters, digits and underscores for IDs, 1–64 characters. Keep IDs stable across revisions: they identify saved progress and claims. Do not reuse a retired ID for unrelated content.
@@ -34,7 +50,7 @@ Open the relevant chapter, then the pencil. The active pack includes entries hid
 | Test | Alt+C and Alt+R send self-only completion and reset requests for a selected live quest. Use a disposable save outside a team. |
 | Undo and redo | Ctrl+Z and Ctrl+Y keep 100 changes. A multi-selection drag or inventory import is one change. |
 
-SP Ctrl+S writes the validated pack under the local `mods` directory. Each JSON file uses UTF-8 without a BOM, sorted object keys, two-space indentation and LF. Arrays preserve order. The writer stages temporary files, reads them back, copies prior files to `.bak` and uses atomic replacement per file. A failed move triggers rollback. A process crash can interrupt a multi-file save. Back up your pack before editing. For read-only content use **More → Export local copy** under `KnoxQuest/exports/<packId>` in the game cache. Keep `.bak` files out of releases.
+SP Ctrl+S writes the validated user pack or local development mod. Each JSON file uses UTF-8 without a BOM, sorted object keys, two-space indentation and LF. Arrays preserve order. The writer stages temporary files, reads them back, copies prior files to `.bak` and uses atomic replacement per file. A failed move triggers rollback. A process crash can interrupt a multi-file save. Back up your pack before editing. For read-only content use **More → Export local copy** under `KnoxQuest/exports/<packId>` in the game cache. Keep `.bak` files out of releases.
 
 The cache keeps `.kq-<packId>-languages.json` beside the exported folder. It records which languages the last export wrote. After undo or reopening the editor, exporting again backs up and removes obsolete dictionaries from that list. Other language files stay in place. Distribute only the pack folder, without backups.
 
@@ -91,7 +107,7 @@ See [manifest](../schemas/pack.schema.json), [groups](../schemas/chapter_group.s
 - `dependencies` names prerequisites anywhere in the pack. `all` is the default, `one` accepts any completed prerequisite. A positive `minRequiredDependencies` overrides the mode. Both completed and claimed quests unlock children. Optional quests do not count toward chapter completion. A hidden dependency line changes presentation only.
 - Tasks have local IDs. Use `labelKey` for a specific instruction, `icon` or `item` for the slot, and a positive integer `count`, `level` or `amount` for the target. `CHECKMARK` confirms a step once. Optional tasks never block required steps.
 - Rewards have local IDs and default to `teamReward: false`. `ITEM` needs `item`, `XP` needs `perk` and `amount`. `CHOICE`, `RANDOM`, `ALL_TABLE` and `LOOT_CRATE` reference a `tableId` with nonempty weighted leaf entries. Claim All and `autoClaim` skip choices. Choose one entry per CHOICE before a single claim.
-- Without a server handshake, the book allows browsing and pinning only. Ctrl+Shift+D exposes completion and reset in SP and to the authenticated MP admin role. Reset requires solo play outside a team. It clears task progress and completion flags. Earned stages, titles, issued crates, emergency timers and reserved rewards persist. Use a disposable save for testing. Run `python scripts/validate_all.py` for the repository or add `--pack-dir PATH` for a standalone pack.
+- In a loaded world without a server handshake, the book allows browsing and pinning only. Ctrl+Shift+D exposes completion and reset in SP and to the authenticated MP admin role. Reset requires solo play outside a team. It clears task progress and completion flags. Earned stages, titles, issued crates, emergency timers and reserved rewards persist. Use a disposable save for testing. Run `python scripts/validate_all.py` for the repository or add `--pack-dir PATH` for a standalone pack.
 
 ### Custom titles and hints [OFFLINE-VERIFIED]
 

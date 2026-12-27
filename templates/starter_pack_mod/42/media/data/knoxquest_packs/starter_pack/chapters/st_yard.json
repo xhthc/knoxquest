@@ -1,0 +1,33 @@
+{
+  "id": "st_yard",
+  "groupId": "st_house",
+  "titleKey": "yard",
+  "icon": "Base.Hammer",
+  "order": 2,
+  "quest_links": [{"questId":"st_box","x":-2.8,"y":0}],
+  "canvasLabels": [{"id":"back","textKey":"back","x":-2.8,"y":-0.95,"clickQuestId":"st_box"}],
+  "quests": [
+    {
+      "id":"st_hammer", "titleKey":"hammer", "descKey":"hammer_text", "icon":"Base.Hammer",
+      "x":0, "y":-1, "dependencies":["st_box"],
+      "tasks":[
+        {"id":"hammer","type":"ITEM","item":"Base.Hammer"},
+        {"id":"saw","type":"ITEM","item":"Base.Saw","optional":true,
+         "bonusRewards":[{"id":"boards","type":"ITEM","item":"Base.Plank","count":2}]}
+      ],
+      "rewards":[{"id":"practice","type":"XP","perk":"Woodwork","amount":25}]
+    },
+    {
+      "id":"st_watch", "titleKey":"watch", "descKey":"watch_text", "icon":"Base.Bandage",
+      "x":0, "y":1, "optional":true, "shape":"diamond", "dependencies":["st_box"],
+      "tasks":[{"id":"clear","type":"KILL","count":3}],
+      "rewards":[{"id":"bandage","type":"ITEM","item":"Base.Bandage"}]
+    },
+    {
+      "id":"st_carpentry", "titleKey":"carpentry", "descKey":"carpentry_text", "icon":"Base.Plank",
+      "x":2.8, "y":-1, "shape":"hexagon", "size":1.35, "dependencies":["st_hammer"],
+      "tasks":[{"id":"learn","type":"SKILL","perk":"Woodwork","level":1}],
+      "rewards":[{"id":"nails","type":"ITEM","item":"Base.Nails","count":12}]
+    }
+  ]
+}

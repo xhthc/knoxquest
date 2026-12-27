@@ -1,0 +1,5 @@
+{
+  "groups": [
+    {"id":"st_house","titleKey":"house","icon":"Base.Journal","order":1}
+  ]
+}

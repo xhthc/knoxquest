@@ -23,10 +23,11 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run validate_all.py (open-source safe, no PZ JARs)
-        run: |
-          python scripts/test_validate.py
-          python scripts/validate_all.py
+      - name: Test validation and companion scaffolding
+        run: python scripts/test_validate.py
+
+      - name: Validate engine and starter pack including case-sensitive paths
+        run: python scripts/validate_all.py --pack-dir templates/starter_pack_mod/42/media/data/knoxquest_packs/starter_pack
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -42,5 +43,8 @@ jobs:
             java/src/main/java/io/github/xhthc/knoxquest/core/*.java \
             java/src/main/java/io/github/xhthc/knoxquest/editor/*.java \
             java/src/main/java/io/github/xhthc/knoxquest/runtime/RecipeIndex.java \
+            java/src/main/java/io/github/xhthc/knoxquest/ui/fx/{FxDraw,IconGlyphs,QuestFxLayer,SpringMotion}.java \
+            java/src/test/java/io/github/xhthc/knoxquest/MotionFxTests.java \
             java/src/test/java/io/github/xhthc/knoxquest/CoreUnitTests.java
           java -Dknoxquest.mod.dir=mod/42 -cp java/build/ci-core io.github.xhthc.knoxquest.CoreUnitTests
+          java -cp java/build/ci-core io.github.xhthc.knoxquest.MotionFxTests

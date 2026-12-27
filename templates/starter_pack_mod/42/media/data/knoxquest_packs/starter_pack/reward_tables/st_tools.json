@@ -1,0 +1,8 @@
+{
+  "id": "st_tools",
+  "titleKey": "toolbox",
+  "entries": [
+    {"type":"ITEM","item":"Base.Hammer","weight":1},
+    {"type":"ITEM","item":"Base.Saw","weight":1}
+  ]
+}

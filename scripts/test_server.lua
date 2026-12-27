@@ -2033,4 +2033,38 @@ local function vanilla()
     assert(D.quests.camp_q and #D.order==total+1,'user publication lost on restart')
     return 'shipped packs='..shippedCount..', quests='..total..', user discovery and admin publication'
 end
-return true,vanilla()
+local summary=vanilla()
+do
+    local original,listing=getModFileReader,listFilesInModDirectory
+    function getActivatedMods() return list({'KnoxQuest','MyQuestPack'}) end
+    function getModFileReader(mod,path)
+        assert(mod=='KnoxQuest' or mod=='MyQuestPack')
+        if mod=='MyQuestPack' then assert(string.find(path,'media/data/knoxquest_packs/',1,true)==1) end
+        return original('KnoxQuest',path)
+    end
+    for path,body in pairs(starter) do files[path]=body end
+    function listFilesInModDirectory(mod,path) return listing('KnoxQuest',path) end
+    local candidate=KnoxQuestData.prepare(nil,{},true)
+    assert(candidate.ids.starter_pack and candidate.roots.starter_pack.mod=='MyQuestPack')
+    assert(#candidate.order==104 and candidate.quests.st_watch and candidate.tables.st_tools and candidate.emergency.starter_pack)
+    saved,private,mp={},{},true
+    Events.OnInitGlobalModData.fire()
+    local reader=player('reader')
+    local bag=reader:getInventory()
+    function getOnlinePlayers() return list({reader}) end
+    S.handle(reader,'request_sync',{})
+    S.handle(reader,'submit_task',{questId='st_note',taskId='read'})
+    bag:AddItem(instanceItem('Base.TinOpener'))
+    local water=bag:AddItem(instanceItem('Base.WaterBottle'))
+    fluid.amount=1; water.fluid=fluid
+    S.handle(reader,'check_inventory',{})
+    for _,quest in ipairs({'st_opener','st_water'}) do
+        S.handle(reader,'claim_reward',{questId=quest,rewardId='nails'})
+    end
+    assert(fluid.amount==1 and #bag.items==10,'starter detection or nails')
+    S.handle(reader,'submit_task',{questId='st_box',taskId='hand_in'})
+    assert(#bag.items==2 and saved.reader.done.st_box,'starter hand-in')
+    for i=1,2 do S.handle(reader,'claim_reward',{questId='st_box',rewardId='tool',choiceIndex=i}) end
+    assert(#bag.items==3 and bag.items[3].name=='Base.Hammer','starter choice replay')
+end
+return true,summary..', starter_pack=7'

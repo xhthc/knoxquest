@@ -4,10 +4,43 @@ from pathlib import Path
 import tempfile
 import json
 import shutil
+import subprocess
+import sys
 import validate_all as v
 
 
 class ValidationTests(unittest.TestCase):
+    def test_scaffold(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / 'RiverWatch'
+            def scaffold(mod, pack, title='River Watch'):
+                return subprocess.run([sys.executable, str(v.ROOT / 'scripts/new_pack.py'), '--out', str(out),
+                                       '--mod-id', mod, '--pack-id', pack, '--title', title, '--replace-vanilla'],
+                                      capture_output=True, text=True)
+            for args in [('../River', 'river'), ('RiverWatch', 'A'), ('KnoxQuest','river'),
+                         ('RiverWatch','vanilla_b42'), ('RiverWatch','river','Bad\nid=Other')]:
+                self.assertNotEqual(scaffold(*args).returncode, 0)
+                self.assertFalse(out.exists())
+            result = scaffold('RiverWatch', 'river_watch')
+            self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+            self.assertIn('VALIDATION PASSED', result.stdout)
+            self.assertNotEqual(scaffold('Other', 'other').returncode, 0)
+            self.assertIn('id=RiverWatch\n', (out/'42/mod.info').read_text(encoding='utf-8'))
+            base = out/'42/media/data/knoxquest_packs'
+            self.assertEqual(json.loads((base/'index.json').read_bytes()), {'packs':['river_watch']})
+            pack = base/'river_watch'
+            manifest = json.loads((pack/'pack.json').read_bytes())
+            self.assertEqual(manifest['id'], 'river_watch')
+            self.assertEqual(manifest['replacesPacks'], ['vanilla_b42'])
+            for code in ('EN','RU'):
+                self.assertEqual(json.loads((pack/f'lang/{code}.json').read_bytes())[manifest['nameKey']], 'River Watch')
+            errors,registry = [],{}
+            v.check_linux_paths(out/'42', errors, companion=True)
+            v.validate_pack(v.STARTER,errors,registry)
+            v.validate_pack(pack,errors,registry)
+            self.assertEqual(errors,[])
+            self.assertEqual(len(registry['quest']),14)
+
     def test_linux_paths(self):
         with tempfile.TemporaryDirectory() as tmp:
             mod = Path(tmp) / '42'
