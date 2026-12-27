@@ -71,8 +71,10 @@ public final class KnoxQuestOverlay {
     private static ImGuiContext context;
     private static ImGuiImplGl3 backend;
     record Faces(ImFont heading, ImFont body, ImFont bold, ImFont label, String name) {}
-    private static final short[] RANGES={0x20,0x2f,0x3a,0xff,0x400,0x4ff,0x2010,0x2026,0x2116,0x2116,0};
-    private static final short[] DIGITS={'0','9',0};
+    private static final short[] RANGES={0x20,0x17f,0x400,0x4ff,0x2010,0x2026,0x2116,0x2116,0};
+    private record GameState(boolean inGame,boolean client,String language) {}
+    private static volatile GameState game=new GameState(false,false,"EN");
+    private static volatile boolean allowed=true;
     private static double lastTime;
 
     // Chained GLFW callbacks (never leak or replace without forwarding)
@@ -90,7 +92,7 @@ public final class KnoxQuestOverlay {
 
     // Edge-triggered hotkey latches
     private static boolean prevToggle;
-    private static int startupKey;
+    private static ClientPrefs startupPrefs;
     private static boolean prevEsc;
     private static boolean prevReloadChord;
     private static boolean prevDiagChord;
@@ -122,13 +124,13 @@ public final class KnoxQuestOverlay {
 
     public static void setOpen(boolean value) {
         if (!disabledByCircuitBreaker) {
-            open = value;
+            open = value && allowed;
         }
     }
 
     public static void toggleOpen() {
         if (!disabledByCircuitBreaker) {
-            open = !open;
+            open = !open && allowed;
         }
     }
 
@@ -153,6 +155,19 @@ public final class KnoxQuestOverlay {
      * Mirrors Viewpoint's safe {@code buttonDownStates} clearing pattern.
      */
     public static void swallowGameMouse() {
+        // Translator can initialize language lazily. Read it on the game thread only.
+        var old=game;
+        String code=old.language;
+        try {
+            var language=zombie.core.Translator.getLanguage();
+            if (language!=null && language.name()!=null) code=language.name();
+        } catch (Throwable unavailable) { logOnce("Game language",unavailable); }
+        try {
+            boolean client=zombie.network.GameClient.client;
+            boolean playing=client || zombie.characters.IsoPlayer.getInstance()!=null;
+            if (old.inGame!=playing || old.client!=client || !old.language.equals(code))
+                game=new GameState(playing,client,code);
+        } catch (Throwable unavailable) { logOnce("Game state",unavailable); }
         if (!isOpen()) {
             return;
         }
@@ -192,9 +207,11 @@ public final class KnoxQuestOverlay {
                 return;
             }
 
+            var state=game;
+            ATLAS.inGame=state.inGame; ATLAS.multiplayer=state.client; ATLAS.gameLanguage=state.language;
+            STORE.mainMenu(!state.inGame);
             if (STORE.needsBook()) reloadData();
             if (!langInitialized && STORE.getSnapshot()!=null) {
-                ATLAS.russian = ViewpointCompat.isRussianLanguageActive();
                 try { ATLAS.loadPrefs(prefsPath()); }
                 catch (Throwable t) { logOnce("HUD preferences", t); }
                 langInitialized = true;
@@ -252,16 +269,18 @@ public final class KnoxQuestOverlay {
     }
 
     private static void pollToggle(boolean pressed) {
-        if (pressed && !prevToggle && !gameTyping() && (!open || !ATLAS.typing())) toggleOpen();
+        if (!allowed) open=false;
+        else if (pressed && !prevToggle && !gameTyping() && (!open || !ATLAS.typing())) toggleOpen();
         prevToggle=pressed;
     }
 
     private static void pollHotkeys(long window) {
-        if (!langInitialized && startupKey==0) {
-            try { startupKey=toggleCode(ClientPrefs.load(prefsPath()).toggleKey); }
-            catch (RuntimeException | LinkageError unavailable) { startupKey=GLFW.GLFW_KEY_F9; }
+        if (!langInitialized && startupPrefs==null) {
+            try { startupPrefs=ClientPrefs.load(prefsPath()); }
+            catch (RuntimeException | LinkageError unavailable) { startupPrefs=new ClientPrefs(); }
         }
-        int key=langInitialized ? toggleCode(ATLAS.toggleKey()) : startupKey;
+        allowed=langInitialized?ATLAS.canOpen():startupPrefs.canOpen(ATLAS.inGame);
+        int key=toggleCode(langInitialized?ATLAS.toggleKey():startupPrefs.toggleKey);
         pollToggle(down(window,key));
 
         if (!shouldSwallowInput()) {
@@ -365,28 +384,28 @@ public final class KnoxQuestOverlay {
         if (!name.matches("[A-Za-z0-9_-]+\\.ttf")) return null;
         try {
             Path file=dir.resolve(name);
-            if (!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS) || Files.size(file)>8_388_608) return null;
+            boolean cjk=name.equals("fallback_cjk.ttf");
+            if (!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS) || Files.size(file)>(cjk?25_165_824:8_388_608)) return null;
             byte[] data=Files.readAllBytes(file);
             // Reject broken or Latin-only files before passing the bytes to the native rasterizer.
             Font face=Font.createFont(Font.TRUETYPE_FONT,new ByteArrayInputStream(data));
+            if (cjk) return data;
             if (face.canDisplayUpTo("KnoxQuest 0123456789 \u0401\u0451«»—…")!=-1) return null;
             for (int c=0x410;c<=0x44f;c++) if (!face.canDisplay(c)) return null;
             return data;
         } catch (Exception | LinkageError e) { logOnce("font: "+name,e); return null; }
     }
 
-    private static ImFont bake(ImFontAtlas atlas,byte[] data,float size,boolean tabular) {
+    private static ImFont bake(ImFontAtlas atlas,byte[] data,float size,byte[] cjk,short[] ranges) {
         var cfg=new ImFontConfig();
         try {
             cfg.setOversampleH(3); cfg.setOversampleV(2); cfg.setPixelSnapH(true);
             ImFont face=atlas.addFontFromMemoryTTF(data,size,cfg,RANGES);
             if (face==null || face.isNotValidPtr()) throw new IllegalStateException("Invalid font handle");
-            // Headings keep the face's natural digit widths. Only counters need equal advances.
-            cfg.setMergeMode(true);
-            if (tabular) {
-                cfg.setGlyphMinAdvanceX(Math.round(size*.52f)); cfg.setGlyphMaxAdvanceX(Math.round(size*.52f));
+            if (cjk!=null) {
+                cfg.setMergeMode(true);
+                if (atlas.addFontFromMemoryTTF(cjk,size,cfg,ranges).isNotValidPtr()) throw new IllegalStateException("Invalid CJK font");
             }
-            if (atlas.addFontFromMemoryTTF(data,size,cfg,DIGITS).isNotValidPtr()) throw new IllegalStateException("Invalid digits");
             return face;
         } finally { cfg.destroy(); }
     }
@@ -395,6 +414,15 @@ public final class KnoxQuestOverlay {
         atlas.clear();
         try {
             Path dir=root.resolve("media/fonts");
+            byte[] cjk=readFont(dir,"fallback_cjk.ttf");
+            var glyphs=new imgui.ImFontGlyphRangesBuilder();
+            if (cjk!=null) {
+                // Bake the loaded dictionaries, not the entire CJK block for every preset and weight.
+                glyphs.addRanges(new short[]{0x3000,0x30ff,0});
+                var snap=STORE.getSnapshot();
+                if (snap!=null) for (var dict:snap.book().strings().values()) dict.values().forEach(glyphs::addText);
+            }
+            short[] ranges=cjk==null?null:glyphs.buildRanges();
             var baked=new LinkedHashMap<FontFiles,Faces>();
             var result=new LinkedHashMap<String,Faces>();
             for (String preset:ClientPrefs.THEMES) {
@@ -405,18 +433,18 @@ public final class KnoxQuestOverlay {
                     byte[] body=readFont(dir,f.body());
                     if (body==null || Arrays.equals(body,bold)) return null;
                     byte[] heading=f.heading().equals(f.bold())?bold:readFont(dir,f.heading());
-                    return new Faces(bake(atlas,heading==null?bold:heading,theme.titleSizePx(),false),
-                            bake(atlas,body,theme.baseSizePx(),true),bake(atlas,bold,theme.baseSizePx(),true),
-                            bake(atlas,body,theme.labelSizePx(),true),f.body());
+                    return new Faces(bake(atlas,heading==null?bold:heading,theme.titleSizePx(),cjk,ranges),
+                            bake(atlas,body,theme.baseSizePx(),cjk,ranges),bake(atlas,bold,theme.baseSizePx(),cjk,ranges),
+                            bake(atlas,body,theme.labelSizePx(),cjk,ranges),f.body());
                 });
                 if (faces!=null) result.put(preset,faces);
             }
             if (result.isEmpty()) {
                 byte[] legacy=readFont(dir,"Inter-Regular.ttf");
                 if (legacy!=null) {
-                    ImFont body=bake(atlas,legacy,theme.baseSizePx(),true);
-                    result.put(ClientPrefs.THEMES.getFirst(),new Faces(bake(atlas,legacy,theme.titleSizePx(),false),body,body,
-                            bake(atlas,legacy,theme.labelSizePx(),true),"Inter-Regular.ttf"));
+                    ImFont body=bake(atlas,legacy,theme.baseSizePx(),cjk,ranges);
+                    result.put(ClientPrefs.THEMES.getFirst(),new Faces(bake(atlas,legacy,theme.titleSizePx(),cjk,ranges),body,body,
+                            bake(atlas,legacy,theme.labelSizePx(),cjk,ranges),"Inter-Regular.ttf"));
                 }
             }
             if (!result.isEmpty() && atlas.build()) {
@@ -558,7 +586,7 @@ public final class KnoxQuestOverlay {
                 && !ATLAS.typing() && !gameTyping()?inspect:0;
         inspectKey=inspect;
         int chord=0;
-        if (ATLAS.editor!=null && !gameTyping() && (io.getKeyCtrl() || io.getKeyAlt())) {
+        if (ATLAS.editor!=null && !ATLAS.inspector.modal() && !gameTyping() && (io.getKeyCtrl() || io.getKeyAlt())) {
             String keys=io.getKeyCtrl()?"ZYSCV":"CR";
             for (int i=0;i<keys.length();i++) if (down(window,keys.charAt(i))) chord=keys.charAt(i);
             if (chord!=0 && chord!=editChord) ATLAS.editor.key((char)chord,io.getKeyCtrl(),io.getKeyShift(),io.getKeyAlt());

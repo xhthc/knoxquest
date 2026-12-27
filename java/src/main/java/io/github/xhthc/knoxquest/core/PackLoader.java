@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
 import io.github.xhthc.knoxquest.editor.PackWriter;
+import io.github.xhthc.knoxquest.editor.EditSession;
 import static io.github.xhthc.knoxquest.core.QuestModel.*;
 
 /** One transaction per reload. All IDs are data, never paths. */
@@ -79,10 +80,18 @@ public final class PackLoader {
         Path items=dir.resolve("emergency_items.json");
         m.put("emergency",Files.exists(items)?objects(read(items),"items"):List.of());
         require(!Files.exists(items) || !objects(m,"emergency").isEmpty(),"Empty emergency_items.json");
-        for (String locale:List.of("EN","RU")) {
-            Path lang=dir.resolve("lang/"+locale+".json");
-            m.put(locale,Files.exists(lang)?read(lang):Map.of());
+        Path lang=dir.resolve("lang");
+        boolean found=false;
+        if (Files.isDirectory(lang,LinkOption.NOFOLLOW_LINKS)) try (var files=Files.newDirectoryStream(lang,"*.json")) {
+            for (Path path:files) {
+                String file=path.getFileName().toString();
+                String code=file.substring(0,file.length()-5);
+                require(file.endsWith(".json") && ClientPrefs.validLanguage(code) && Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS),"Invalid language file: "+file);
+                m.put(code,read(path)); found=true;
+            }
         }
+        // Legacy packs can rely entirely on engine keys.
+        if (!found) m.put("EN",Map.of());
         return m;
     }
 
@@ -104,24 +113,40 @@ public final class PackLoader {
         require(directories.keySet().containsAll(overrides.keySet()),"Unknown or disabled pack");
         packs.sort(Comparator.comparingInt(Pack::priority).reversed().thenComparing(Pack::id));
         Path tr = root.resolve("media/lua/shared/Translate");
-        var en=new HashMap<>(translations(tr.resolve("EN/IG_UI.json")));
-        var ru=new HashMap<>(translations(tr.resolve("RU/IG_UI.json")));
+        var strings=new TreeMap<String,Map<String,String>>();
+        var fallback=new HashMap<String,String>();
+        try (var folders=Files.newDirectoryStream(tr)) {
+            for (var dir:folders) {
+                String code=dir.getFileName().toString();
+                Path path=dir.resolve("IG_UI.json");
+                if (ClientPrefs.validLanguage(code) && Files.isDirectory(dir,LinkOption.NOFOLLOW_LINKS)
+                        && Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS)) strings.put(code,translations(path));
+            }
+        }
+        require(strings.containsKey("EN"),"Missing English UI");
+        fallback.putAll(strings.get("EN"));
+        for (var dict:strings.values()) dict.forEach(fallback::putIfAbsent);
         for (int i=0;i<packs.size();i++) {
             Pack pack=packs.get(i);
             var doc=documents.get(pack.id());
             localKeys.clear();
-            for (String lang:List.of("EN","RU")) {
+            String primary=str(map(doc.get("pack")),"defaultLanguage","EN");
+            require(ClientPrefs.validLanguage(primary),"Invalid defaultLanguage");
+            for (String lang:EditSession.languages(doc)) {
+                var target=strings.computeIfAbsent(lang,k->new HashMap<>());
                 for (var entry:map(doc.get(lang)).entrySet()) {
                     String key=entry.getKey(), scoped=pack.id()+":"+key, value=(String)entry.getValue();
                     require(!key.isBlank() && !value.isBlank(),"Blank translation: "+key);
                     localKeys.put(key,scoped);
-                    if (lang.equals("EN")) en.put(scoped,value);
-                    else if (en.containsKey(key)) en.putIfAbsent(scoped,en.get(key));
-                    ru.put(scoped,value);
+                    target.put(scoped,value);
+                    if (lang.equals("EN")) fallback.put(scoped,value);
+                    else fallback.putIfAbsent(scoped,value);
                 }
             }
+            var preferred=strings.getOrDefault(primary,Map.of());
+            for (String key:localKeys.values()) if (preferred.containsKey(key)) fallback.put(key,preferred.get(key));
             packs.set(i,new Pack(pack.id(),key(pack.nameKey()),pack.author(),pack.version(),pack.priority(),pack.requiresMods(),pack.replacesPacks()));
-            loadPack(doc,pack,theme,List.of(en,ru));
+            loadPack(doc,pack,theme,strings.values());
         }
         var children = new HashMap<String,List<String>>();
         var depth = new HashMap<String,Integer>();
@@ -137,12 +162,13 @@ public final class PackLoader {
         }
         children.replaceAll((id, list) -> List.copyOf(list));
         titles.forEach((id,label) -> {
-            if (en.containsKey(label)) en.put("$title:"+id,en.get(label));
-            if (ru.containsKey(label)) ru.put("$title:"+id,ru.get(label));
+            for (var dict:strings.values()) if (dict.containsKey(label)) dict.put("$title:"+id,dict.get(label));
+            if (fallback.containsKey(label)) fallback.put("$title:"+id,fallback.get(label));
         });
+        strings.replaceAll((code,dict)->Map.copyOf(dict));
         return new Book(root, theme, List.copyOf(packs), List.copyOf(groups), List.copyOf(chapters),
                 Collections.unmodifiableMap(new LinkedHashMap<>(quests)), Map.copyOf(tables), Map.copyOf(children),
-                Map.copyOf(en),Map.copyOf(ru),longest,List.copyOf(emergency));
+                Map.copyOf(strings),Map.copyOf(fallback),longest,List.copyOf(emergency));
     }
 
     private String key(String raw) { return localKeys.getOrDefault(raw,raw); }
@@ -152,7 +178,7 @@ public final class PackLoader {
         return raw.toString().isBlank()?"":key(raw.toString());
     }
 
-    private void loadPack(Map<String,Object> doc, Pack pack, ThemeData theme,List<Map<String,String>> locales) {
+    private void loadPack(Map<String,Object> doc, Pack pack, ThemeData theme,Collection<Map<String,String>> locales) {
         boolean edit=pack.id().equals(editing);
         if (!objects(doc,"emergency").isEmpty()) {
             Set<String> ids=new HashSet<>();
@@ -346,13 +372,14 @@ public final class PackLoader {
         String table = str(m,"tableId","");
         require(table.isEmpty() || !entry && tables.contains(table),"Invalid table: "+table);
         require(table.isEmpty() || Set.of(RewardType.CHOICE,RewardType.RANDOM,RewardType.ALL_TABLE,RewardType.LOOT_CRATE).contains(type),"Unexpected table: "+table);
-        batch(m,"count",1024);
+        int count=batch(m,"count",1024);
+        int amount=positive(m,"amount",type==RewardType.XP?0:1);
         if (m.containsKey("fluidAmount")) { text(m,"fluid"); require(number(m,"fluidAmount",0)>0,"Invalid fluid amount"); }
         if (m.containsKey("fluid")) { require(type==RewardType.ITEM,"Only ITEM can specify a fluid"); text(m,"fluid"); text(m,"item"); }
         switch (type) {
             case CHOICE, RANDOM, LOOT_CRATE, ALL_TABLE -> require(!entry && tables.contains(table), "Invalid table: " + table);
             case ITEM -> text(m,"item");
-            case XP -> { text(m,"perk"); positive(m,"amount",0); }
+            case XP -> text(m,"perk");
             case MAP_REVEAL -> {
                 int w=positive(m,"w",0),h=positive(m,"h",0);
                 require(w<=4096 && h<=4096 && Math.abs((double)coord(m,"x"))+w<=Integer.MAX_VALUE
@@ -365,7 +392,7 @@ public final class PackLoader {
         String label=optionalKey(m,"labelKey");
         if (type==RewardType.TITLE && !label.isEmpty()) titles.putIfAbsent(text(m,"title"),label);
         return new RewardSpec(entry ? "" : id(m), type, label, optionalKey(m,"hintKey"), str(m,"icon",str(m,"item","")),
-                positive(m,"count",positive(m,"amount",1)), table, flag(m,"teamReward"), weight, m);
+                type==RewardType.XP?amount:count, table, flag(m,"teamReward"), weight, m);
     }
 
     static ThemeData theme(Map<String,Object> m) {
@@ -404,8 +431,8 @@ public final class PackLoader {
 
     private static Map<String,String> translations(Path p) throws IOException {
         var out = new HashMap<String,String>();
-        read(p).forEach((key,val) -> out.put(key, (String)val));
-        return Map.copyOf(out);
+        read(p).forEach((key,val) -> { if (!((String)val).isBlank()) out.put(key,(String)val); });
+        return out;
     }
     private static Map<String,Object> read(Path p) throws IOException {
         try { return MiniJson.parseObject(Files.readString(p)); }

@@ -5,6 +5,19 @@ import java.util.*;
 import java.util.function.Function;
 
 public final class ItemInspection {
+    public record Rect(float x,float y,float width,float height) {}
+    public static Rect icon(float x,float y,float slot,float size,float aspect) {
+        float w=size*Math.min(1,aspect),h=size*Math.min(1,1/aspect);
+        return new Rect(x+(slot-w)*.5f,y+(slot-h)*.5f,w,h);
+    }
+    public static String stack(int count) { return count>1?Integer.toString(count):""; }
+    public static boolean details(boolean shift,boolean editing,boolean diagnostics) { return shift || editing || diagnostics; }
+    public static float weight(double value,double max) { return (float)Math.sqrt(value/max); }
+    public static float anchor(float cursor,float size,float screen) {
+        float pos=cursor+14;
+        if (pos+size>screen-8) pos=cursor-14-size;
+        return Math.max(8,Math.min(pos,screen-size-8));
+    }
     public static final class Page {
         public final String item,hint;
         public int tab,recipe,expanded=-1;
@@ -39,8 +52,7 @@ public final class ItemInspection {
 
     public static String title(TaskSpec task,Book book,Function<String,String> tr,Function<String,String> name,String resource) {
         String key="IGUI_KnoxQuest_"+task.type(),label=tr.apply(task.labelKey()).strip();
-        if (!label.isBlank() && !label.equalsIgnoreCase(book.tr(key,false))
-                && !label.equalsIgnoreCase(book.tr(key,true))) return label;
+        if (!label.isBlank() && book.strings().values().stream().noneMatch(dict->label.equalsIgnoreCase(dict.get(key)))) return label;
         if (task.type()==TaskType.ITEM) {
             var ids=accepted(task);
             return name.apply(ids.getFirst())+(ids.size()>1?" (+"+(ids.size()-1)+")":"");

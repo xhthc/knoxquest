@@ -46,8 +46,10 @@ local function fields(row,required,schema)
 end
 
 local array,object=K.isArray,K.isObject
-local document={pack=object,groups=nonempty,chapters=nonempty,tables=array,emergency=array,EN=object,RU=object}
-local manifest={id=K.packId,nameKey=text,author=text,version=text,priority=integer,requiresMods=strings,replacesPacks=strings,nodePresets=object}
+function K.language(code)
+    return type(code)=='string' and code~='AUTO' and #code>=2 and #code<=6 and string.match(code,'^[A-Z]+$')
+end
+local manifest={id=K.packId,nameKey=text,author=text,version=text,priority=integer,requiresMods=strings,replacesPacks=strings,nodePresets=object,defaultLanguage=K.language}
 local preset={shape=shape,size=size,iconScale=iconScale}
 local group={id=id,titleKey=text,order=integer,icon=text,accentHex=color,titleColor=rgb,defaultCollapsed=flag,requiresMods=strings}
 local chapter={id=id,groupId=id,titleKey=text,icon=text,order=integer,titleColor=rgb,nodePresets=object,
@@ -121,12 +123,21 @@ local function checkLinks(s,owners)
 end
 
 function K.validatePack(doc,packId)
-    fields(doc,'pack groups chapters tables emergency EN RU',document)
+    local document={pack=object,groups=nonempty,chapters=nonempty,tables=array,emergency=array}
+    local dictionaries={}
+    for code,dict in pairs(doc) do
+        if K.language(code) then
+            document[code]=object
+            dictionaries[#dictionaries+1]=dict
+        end
+    end
+    fields(doc,'pack groups chapters tables emergency',document)
+    assert(#dictionaries>0,'Missing pack language')
     fields(doc.pack,'id nameKey author version priority',manifest)
     assert(doc.pack.id==packId,'Pack mismatch')
     for _,other in ipairs(doc.pack.replacesPacks or {}) do assert(id(other) and other~=packId,'Invalid replacement') end
     presets(doc.pack.nodePresets)
-    for _,dict in ipairs({doc.EN,doc.RU}) do
+    for _,dict in ipairs(dictionaries) do
         for key,value in pairs(dict) do assert(text(key) and type(value)=='string' and string.find(value,'%S'),'Invalid translation') end
     end
     for _,g in ipairs(doc.groups) do fields(g,'id titleKey order icon',group) end
@@ -172,7 +183,7 @@ function K.validatePack(doc,packId)
         end
         for _,q in ipairs(ch.quests) do
             if not checked[q.descKey] then
-                checkLinks(doc.EN[q.descKey],owners); checkLinks(doc.RU[q.descKey],owners)
+                for _,dict in ipairs(dictionaries) do checkLinks(dict[q.descKey],owners) end
                 checked[q.descKey]=true
             end
         end

@@ -2,7 +2,7 @@
 
 ## Installation [OFFLINE-VERIFIED]
 
-Place engine packs in `mod/42/media/data/packs/`. Companion mods use their own `42/media/data/knoxquest_packs/`. The shared `theme.json` sits beside the engine's `packs/`. Put engine UI strings in `media/lua/shared/Translate/{EN,RU}/IG_UI.json`. The JAR contains no content or preferences. Ctrl+R reloads client data. Use the editor to apply gameplay changes during a session.
+Place engine packs in `mod/42/media/data/packs/`. Companion mods use their own `42/media/data/knoxquest_packs/`. The shared `theme.json` sits beside the engine's `packs/`. Put engine UI strings in `media/lua/shared/Translate/<CODE>/IG_UI.json`. The JAR contains no content or preferences. Ctrl+R reloads client data. Use the editor to apply gameplay changes during a session.
 
 ```text
 packs/vanilla_b42/
@@ -26,7 +26,7 @@ Open the relevant chapter, then the pencil. The active pack includes entries hid
 
 | Action | Control |
 | --- | --- |
-| Create a quest, label, zone or inventory grid | Right-click blank space. Import reads distinct item types from the player and carried bags once. Generated titles start with the local display name in both languages. Translate the second language before sharing. |
+| Create a quest, label, zone or inventory grid | Right-click blank space. Import reads distinct item types from the player and carried bags once. The editor seeds text in the pack's default dictionary, English or the first available language. Other languages fall back to that text until translated. |
 | Move and select | Drag a node. Alt-drag empty space for a rectangle. Choose 0.5 or 0.25 units; hold Shift for free placement. |
 | Inspect or copy | Alt-click for properties. Right Alt-click for ID. Ctrl+C copies the quest. Ctrl+V keeps prerequisites, Ctrl+Shift+V drops them, Ctrl+Alt+V places a reference in another chapter. |
 | Change dependencies | Right-click a prerequisite, choose Add or Remove, then click its dependent. A cycle rejects the operation. |
@@ -35,6 +35,8 @@ Open the relevant chapter, then the pencil. The active pack includes entries hid
 | Undo and redo | Ctrl+Z and Ctrl+Y keep 100 changes. A multi-selection drag or inventory import is one change. |
 
 SP Ctrl+S writes the validated pack under the local `mods` directory. Each JSON file uses UTF-8 without a BOM, sorted object keys, two-space indentation and LF. Arrays preserve order. The writer stages temporary files, reads them back, copies prior files to `.bak` and uses atomic replacement per file. A failed move triggers rollback. A process crash can interrupt a multi-file save. Back up your pack before editing. For read-only content use **More → Export local copy** under `KnoxQuest/exports/<packId>` in the game cache. Keep `.bak` files out of releases.
+
+The cache keeps `.kq-<packId>-languages.json` beside the exported folder. It records which languages the last export wrote. After undo or reopening the editor, exporting again backs up and removes obsolete dictionaries from that list. Other language files stay in place. Distribute only the pack folder, without backups.
 
 MP Ctrl+S stores a server draft. Use **More → Load draft** to resume. Validate, save and wait for confirmation before publishing. Another publication changes the base revision. Export unsaved changes before reopening a stale draft. Activity log includes inspection and role controls. Only SP and server admins manage Questmasters. Treat this as a trusted author role: it can define rewards. A world publication lives in server ModData. Export a copy to distribute the definitions as files.
 
@@ -79,7 +81,7 @@ With two or more loaded packs, **Settings → Show replaced packs** restores hid
 
 ### Linux release check [OFFLINE-VERIFIED]
 
-For deployment, list the exact folder IDs in `index.json` at each packs root. Include `pack.json` and `chapter_groups.json` in each pack. Companion indexes and translations are optional. Use `lang/EN.json` and `lang/RU.json` for translations. Name chapter and reward table files `<id>.json`. Keep `chapters/` and `reward_tables/` lowercase. `python scripts/validate_all.py` compares directory entries as strings, including staged mods under `build/*_staging/*/42/`. Pass `--pack-dir PATH` as well for a companion's schema, references and dependency graph. Run `python scripts/verify_vanilla.py PZ_INSTALL_DIR` to check the vanilla UI dependency.
+For deployment, list the exact folder IDs in `index.json` at each packs root. Include `pack.json` and `chapter_groups.json` in each pack. Companion indexes are optional. Include at least one `lang/<CODE>.json` file for validation. Name chapter and reward table files `<id>.json`. Keep `chapters/` and `reward_tables/` lowercase. `python scripts/validate_all.py` compares directory entries as strings, including staged mods under `build/*_staging/*/42/`. Pass `--pack-dir PATH` as well for a companion's schema, references and dependency graph. Run `python scripts/verify_vanilla.py PZ_INSTALL_DIR` to check the vanilla UI dependency.
 
 ## Authoring [OFFLINE-VERIFIED]
 
@@ -99,9 +101,9 @@ Every task, reward, optional bonus and reward table entry accepts two optional t
 {"id":"opener","type":"ITEM","item":"Base.TinOpener","hintKey":"q_can_opener_hint"}
 ```
 
-For example, `lang/EN.json` can contain `{"q_can_opener_hint":"Check the **kitchen drawers**.\nTry the next house too."}`. Use the same key in `lang/RU.json`. The guide also includes hints for tweezers and a jack. Missing, empty or generic task titles use the game name where available. `item` is the primary full type. List alternatives in `items`; repeating the primary ID does not increase the displayed count. A missing item script falls back to its ID.
+For example, `lang/EN.json` can contain `{"q_can_opener_hint":"Check the **kitchen drawers**.\nTry the next house too."}`. Use the same key in `lang/RU.json`. The guide also includes hints for tweezers and a jack. Missing, empty or generic task titles use the game name where available. `item` is the primary full type. List alternatives in `items`; repeating the primary ID does not increase the displayed count. If the script name is unavailable, the book splits the short item name into words. Hold Shift to see the full ID.
 
-Choose the pencil, Alt-click a quest and open **Tasks** or **Rewards**. Edit EN and RU side by side. Clear both languages to remove an override. Apply records one undo step. Ctrl+S uses the same pack dictionaries and sorted JSON as the rest of the editor. In MP, save a draft and publish after confirmation. A changed hint has no effect on task targets, claim IDs or payouts.
+Choose the pencil, Alt-click a quest and open **Tasks** or **Rewards**. Choose the editing language. Each property has one input. When editing another language, check the English reference below the field. Clear every translation to remove an optional override. Apply records one undo step. Ctrl+S uses the same pack dictionaries and sorted JSON as the rest of the editor. In MP, save a draft and publish after confirmation. A changed hint has no effect on task targets, claim IDs or payouts.
 
 The editor accepts `orGroup` and `location` as legacy text metadata on tasks. They do not change completion rules. Use `items` for alternative item types and coordinates for travel objectives.
 
@@ -115,10 +117,10 @@ The editor accepts `orGroup` and `location` as legacy text metadata on tasks. Th
 
 ## Canvas and progression [OFFLINE-VERIFIED]
 
-- Add `titleColor: "#RRGGBB"` to a group or chapter. The book adjusts contrast separately on each surface. The chapter's `autofocusQuestId` must name a local quest. The first visit centers on it when visible; later visits restore the camera.
+- Add `titleColor: "#RRGGBB"` to a group or chapter. The editor preserves this metadata. The book uses neutral chapter text and one selection accent. The chapter's `autofocusQuestId` must name a local quest. The first visit centers on it when visible; later visits restore the camera.
 - Define `nodePresets` in `pack.json` or a chapter. For example, `{"hub":{"shape":"hexagon","size":2,"iconScale":0.68}}`. A chapter replaces a same-named pack preset. Reference it with `"nodePreset":"hub"`. Quest values override preset fields. `size` accepts 0.75–2.5. An explicit size replaces the tier multiplier. `iconScale` is a fraction of the diameter (0.3–1, default 0.68). See [Day One](../mod/42/media/data/packs/vanilla_b42/chapters/v_day_one.json).
 - A chapter `canvasLabels` entry looks like `{"id":"base","textKey":"Base_Title","x":0,"y":-2,"color":"#94D2A0","scale":1.2,"lockPosition":true}`. Coordinates specify the center. Scale accepts 0.5–3. `lockPosition` reserves a placement constraint for the editor. Without `clickQuestId` a label passes input to the graph. A target must belong to the same pack and be visible.
-- `hideDependencyLines` hides incoming edges and `hideDependentLines` hides outgoing edges until either endpoint is hovered. Both endpoints must be visible. Choose Chevrons in Settings to see direction on Day One. Theme palettes can override `dependencyRequiresColor` and `dependencyRequiredForColor`. Quests accept unique `tags` such as `["combat"]`. Ctrl+F accepts `#combat`. The first matching `theme.json` `tagColors` entry in quest order colors the available label.
+- `hideDependencyLines` hides incoming edges and `hideDependentLines` hides outgoing edges until either endpoint is hovered. Both endpoints must be visible. Choose Chevrons in Settings to see direction on Day One. Theme palettes can override `dependencyRequiresColor` and `dependencyRequiredForColor`. Quests accept unique `tags` such as `["combat"]`. Ctrl+F accepts `#combat`. A matching `theme.json` `tagColors` entry marks the available label with the preset accent.
 - `sequentialTasks: true` reveals steps through the first unfinished required task. A quest can override the chapter with `false`. The server rejects early submissions before consuming items. Optional steps can be completed later. A single event cannot advance two required steps of a sequence.
 - Put `maxCompletableDependents: 1` on a parent to allow one completed direct child. The limit accepts integers from 1 to 2147483647. Alternative dependencies still occupy a slot. Incomplete siblings become `EXCLUDED` and leave the chapter total. Set `hideExcludedDependents: true` on the parent to hide them. Use `dependencyMode: "one"` where the branches meet so either path works. A team join cannot create or increase an excess. Existing completions from older packs remain valid. A repeating child releases its slot when its cycle expires. A parent reset alone does not. A shared `STAGE` belongs to the group, including members who later leave.
 
@@ -128,7 +130,13 @@ Use `<modDir>/42/media/data/knoxquest_packs/<pack_id>/pack.json` and the same re
 
 For other folder names, the client reports `modId:pack_id;` hints with `request_sync`. The server accepts up to 4,096 characters, checks up to 32 unknown IDs per probe, restricts each to 64 lowercase ASCII letters, digits or underscores and reads only its own active mods. The hints cannot provide quests, paths or reward data. Use an index for large collections. The index is a startup list, not an access control list. Remove disabled packs or use `requiresMods`.
 
-Optional `<pack_id>/lang/EN.json` and `lang/RU.json` are dictionaries such as `{"Story_Title":"The ridge"}`. Keys are scoped by pack, including chapter titles, zones, tasks and table entries. Resolution order: requested pack locale, pack EN, engine translations, PZ Translator, key. Put a complete fallback in EN. Links must stay within the pack.
+### Languages [OFFLINE-VERIFIED]
+
+Use a flat UTF-8 string dictionary such as `lang/FR.json` with `{"Story_Title":"La crête"}`. Codes match `^[A-Z]{2,6}$`. Reserve `AUTO` for client preferences. The same rule applies to `defaultLanguage` in `pack.json` and the top-level dictionaries in a published draft. Existing EN/RU documents keep their format. Keep each translated value nonblank. Omit keys that have no translation yet. Validate with `python scripts/validate_all.py --pack-dir PATH`. A community pack needs at least one dictionary. Partial translations produce warnings. The shipped guide and engine UI require matching EN and RU keys.
+
+`AUTO` follows the game. For a pack key the client tries the active code, `defaultLanguage` if supplied, `EN`, then the first translation in alphabetical code order. For example, with `"defaultLanguage":"DE"` a French player sees German before English when French is missing. Keys belong to their pack. Untranslated engine keys use the UI dictionaries. If no text exists, required labels show the key and item rows can use the game display name. Keep quest links inside the pack.
+
+In Properties choose **+ Add language**, enter a new code and press Enter. Completion measures the share of distinct dictionary keys translated in that language. Switch languages as needed and click Apply once. Undo and redo cover all changes in that step. Save writes one file per code. The MP size limit covers all languages together. Older servers expect exactly EN and RU. Update the server before publishing a third language.
 
 ## Live task and reward fields [OFFLINE-VERIFIED]
 

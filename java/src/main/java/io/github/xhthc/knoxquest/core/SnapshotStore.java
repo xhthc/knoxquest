@@ -75,7 +75,7 @@ public class SnapshotStore implements ProgressStore {
         var quests=new LinkedHashMap<>(catalog.quests());
         quests.values().removeIf(q->!chapterIds.contains(q.chapterId()));
         book=new Book(catalog.root(),catalog.theme(),catalog.packs(),groups,chapters,Collections.unmodifiableMap(quests),
-                catalog.tables(),catalog.unlocks(),catalog.en(),catalog.ru(),catalog.depth(),
+                catalog.tables(),catalog.unlocks(),catalog.strings(),catalog.fallback(),catalog.depth(),
                 catalog.emergency().stream().filter(e->!hiddenPacks.contains(e.packId())).toList());
     }
 
@@ -281,10 +281,8 @@ public class SnapshotStore implements ProgressStore {
                 if (!hit) continue;
                 if (needle.startsWith("#")) {
                     if (q.tags().stream().anyMatch(t -> t.equalsIgnoreCase(needle.substring(1)))) results.add(q.id());
-                } else if (needle.isEmpty() || q.id().equals(needle) || book.tr(q.titleKey(),false).toLowerCase(Locale.ROOT).contains(needle)
-                        || book.tr(q.titleKey(),true).toLowerCase(Locale.ROOT).contains(needle)) results.add(q.id());
-                else if (book.tr(q.descKey(),false).toLowerCase(Locale.ROOT).contains(needle)
-                        || book.tr(q.descKey(),true).toLowerCase(Locale.ROOT).contains(needle) || matches(c,q)) fuzzyHits.add(q.id());
+                } else if (needle.isEmpty() || q.id().equals(needle) || contains(q.titleKey(),needle)) results.add(q.id());
+                else if (contains(q.descKey(),needle) || matches(c,q)) fuzzyHits.add(q.id());
             }
         }
         results.addAll(fuzzyHits);
@@ -311,7 +309,14 @@ public class SnapshotStore implements ProgressStore {
         }
         return false;
     }
-    private boolean key(String k) { return fuzzy(book.tr(k,false)) || fuzzy(book.tr(k,true)); }
+    private boolean contains(String key,String needle) {
+        for (var dict:book.strings().values()) if (dict.getOrDefault(key,"").toLowerCase(Locale.ROOT).contains(needle)) return true;
+        return false;
+    }
+    private boolean key(String k) {
+        for (var dict:book.strings().values()) if (fuzzy(dict.getOrDefault(k,""))) return true;
+        return false;
+    }
     private boolean fuzzy(String text) {
         String needle = query.strip().toLowerCase(Locale.ROOT);
         int i = 0;

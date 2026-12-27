@@ -24,9 +24,14 @@ public final class RecipeIndex {
                 Map.entry("Closet",List.of("closet")),Map.entry("FirstAid",List.of("firstaidkit")),Map.entry("Toolbox",List.of("toolbox","toolroll","bag_breakdownbag")),
                 Map.entry("CarSupply",List.of("carsupply")),Map.entry("GasStore",List.of("gasstore")),Map.entry("Fire",List.of("firestorage","firedept")));
         public String location(Function<String,String> translate) {
+            if (key.equals("KitchenCannedFood") || key.equals("KitchenDishes") || key.equals("KitchenPots"))
+                return translate.apply("Kitchen")+" · "+translate.apply(key.substring(7));
             String lower=key.toLowerCase(Locale.ROOT);
             for (var category:CATEGORIES.entrySet()) for (String prefix:category.getValue())
                 if (lower.startsWith(prefix)) return translate.apply(category.getKey());
+            return humanize(key);
+        }
+        public static String humanize(String key) {
             return key.replaceAll("(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])"," ").replace('_',' ').replace(":"," / ");
         }
     }

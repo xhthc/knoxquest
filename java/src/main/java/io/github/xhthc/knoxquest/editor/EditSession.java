@@ -1,5 +1,6 @@
 package io.github.xhthc.knoxquest.editor;
 
+import io.github.xhthc.knoxquest.core.ClientPrefs;
 import java.util.*;
 import java.util.regex.Pattern;
 
@@ -47,6 +48,26 @@ public final class EditSession {
         for (var m:rows(data,field)) if (id.equals(m.get("id"))) return m;
         throw new IllegalArgumentException("Unknown "+field+": "+id);
     }
+    private static final Set<String> PARTS=Set.of("pack","groups","chapters","tables","emergency");
+    public static List<String> languages(Map<String,Object> data) {
+        var codes=new ArrayList<String>();
+        for (var key:data.keySet()) if (!PARTS.contains(key)) {
+            if (!ClientPrefs.validLanguage(key) || !(data.get(key) instanceof Map)) throw new IllegalArgumentException("Invalid language: "+key);
+            codes.add(key);
+        }
+        if (codes.isEmpty()) throw new IllegalArgumentException("Missing pack language");
+        Collections.sort(codes);
+        return codes;
+    }
+    public static void addLanguage(Map<String,Object> data,String code) {
+        if (!ClientPrefs.validLanguage(code) || data.containsKey(code)) throw new IllegalArgumentException("Invalid language: "+code);
+        data.put(code,new LinkedHashMap<String,String>());
+    }
+    public static String sourceLanguage(Map<String,Object> data) {
+        String primary=(String)((Map<?,?>)data.get("pack")).get("defaultLanguage");
+        if (primary!=null && data.containsKey(primary)) return primary;
+        return data.containsKey("EN")?"EN":languages(data).getFirst();
+    }
     @SuppressWarnings("unchecked")
     public static Map<String,String> lang(Map<String,Object> data,String key) {
         return (Map<String,String>)data.get(key);
@@ -70,7 +91,7 @@ public final class EditSession {
         q.put("id",id); q.put("chapterId",chapter.get("id")); q.put("x",x); q.put("y",y);
         if (detached) { q.remove("dependencies"); q.remove("minRequiredDependencies"); }
         for (String field:List.of("titleKey","subtitleKey","descKey")) if (q.get(field) instanceof String key) {
-            for (String locale:List.of("EN","RU")) {
+            for (String locale:languages(data)) {
                 var lang=lang(data,locale);
                 if (lang.containsKey(key)) { lang.put(id+"_"+field,lang.get(key)); q.put(field,id+"_"+field); }
             }
@@ -87,16 +108,17 @@ public final class EditSession {
             for (var q:rows(ch,"quests")) if (q.get("dependencies") instanceof List<?> deps && deps.remove(id)) trimThreshold(q,deps);
         }
         String pattern="\\[\\[quest:"+Pattern.quote(id)+"\\|([^]]*)]]";
-        for (String locale:List.of("EN","RU")) lang(data,locale).replaceAll((k,v)->v.replaceAll(pattern,"$1"));
+        for (String locale:languages(data)) lang(data,locale).replaceAll((k,v)->v.replaceAll(pattern,"$1"));
     }
     public static void trimThreshold(Map<String,Object> q,List<?> deps) {
         if (q.get("minRequiredDependencies") instanceof Number n && n.intValue()>deps.size()) q.put("minRequiredDependencies",deps.size());
     }
     public static void generate(Map<String,Object> data,Map<String,Object> chapter,Map<String,String> items,float x,float y) {
         int i=0;
+        var titles=lang(data,sourceLanguage(data));
         for (var item:new TreeMap<>(items).entrySet()) {
             String id=fresh(data,"item"), key=id+"_title";
-            for (String locale:List.of("EN","RU")) lang(data,locale).put(key,item.getValue());
+            titles.put(key,item.getValue());
             var task=Map.of("id","find","type","ITEM","item",item.getKey(),"consume",false);
             rows(chapter,"quests").add(copy(Map.of("id",id,"titleKey",key,"descKey","IGUI_KnoxQuest_GeneratedItem",
                     "icon",item.getKey(),"x",x+2*(i%5),"y",y+2*(i/5),"tasks",List.of(task))));

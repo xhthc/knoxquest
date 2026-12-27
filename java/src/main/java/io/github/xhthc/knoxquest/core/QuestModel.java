@@ -110,18 +110,17 @@ public final class QuestModel {
                           List<CanvasLabel> canvasLabels, String autofocusQuestId) {}
     public record Book(Path root, ThemeData theme, List<Pack> packs, List<Group> groups, List<Chapter> chapters,
                        Map<String,Quest> quests, Map<String,RewardTable> tables, Map<String,List<String>> unlocks,
-                       Map<String,String> en, Map<String,String> ru, int depth, List<EmergencyItem> emergency) {
-        public String tr(String key, boolean russian) {
-            String text=optional(key,russian);
-            if (!text.isEmpty()) return text;
-            return ru.containsKey(key)?key.substring(key.indexOf(':')+1):key;
+                       Map<String,Map<String,String>> strings, Map<String,String> fallback, int depth, List<EmergencyItem> emergency) {
+        public String tr(String key,String language) {
+            String text=optional(key,language);
+            return text.isEmpty()?key:text;
         }
-        public String optional(String key,boolean russian) {
-            return (russian?ru:en).getOrDefault(key,en.getOrDefault(key,""));
+        public String optional(String key,String language) {
+            return strings.getOrDefault(language,Map.of()).getOrDefault(key,fallback.getOrDefault(key,""));
         }
-        public String title(String id,boolean russian) {
-            String key="$title:"+id;
-            return (russian ? ru : en).getOrDefault(key,en.getOrDefault(key,id));
+        public String title(String id,String language) {
+            String text=optional("$title:"+id,language);
+            return text.isEmpty()?id:text;
         }
         public Set<String> chain(String id) {
             var chain = new HashSet<String>();

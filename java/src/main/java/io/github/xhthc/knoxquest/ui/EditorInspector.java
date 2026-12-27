@@ -5,6 +5,7 @@ import imgui.flag.ImDrawFlags;
 import io.github.xhthc.knoxquest.core.Markup;
 import io.github.xhthc.knoxquest.core.NodeShape;
 import io.github.xhthc.knoxquest.core.QuestModel;
+import io.github.xhthc.knoxquest.editor.EditSession;
 import java.util.*;
 import java.util.function.Consumer;
 import static io.github.xhthc.knoxquest.editor.EditSession.rows;
@@ -15,7 +16,11 @@ final class EditorInspector {
     private static final List<String> TABS=List.of("text","node","rules","tasks","rewards");
     private static final List<String> SHAPES=QuestModel.SHAPES.stream().sorted().toList();
     private static final Set<String> TABLE_TYPES=Set.of("CHOICE","RANDOM","ALL_TABLE","LOOT_CRATE");
-    private static final List<String> LANGS=List.of("EN","RU");
+    private final FieldAtlas.LanguageMenu languages;
+    private final Map<String,Object> newLanguage=new HashMap<>();
+    private List<String> codes;
+    private String language;
+    private int totalKeys;
     private final FieldAtlas a;
     private final Map<String,Object> data,target;
     private final Map<String,Object> newPreset=new HashMap<>();
@@ -27,6 +32,10 @@ final class EditorInspector {
 
     EditorInspector(FieldAtlas a,Map<String,Object> data,String kind,Map<String,Object> target) {
         this.a=a; this.data=data; this.kind=kind; this.target=target;
+        languages=a.new LanguageMenu();
+        codes=EditSession.languages(data);
+        language=codes.contains(a.language)?a.language:EditSession.sourceLanguage(data);
+        countKeys();
         tab=kind.equals("quest")?"text":kind;
     }
 
@@ -49,7 +58,7 @@ final class EditorInspector {
         return Objects.toString(value,"");
     }
 
-    private enum Format { TEXT, INTEGER, DECIMAL, LIST, TABLE_ID }
+    private enum Format { TEXT, INTEGER, DECIMAL, LIST, TABLE_ID, LANGUAGE }
     private record Input(Map<String,Object> row,String key,String lang,Format format,String initial) {
         boolean matches(Map<String,Object> m,String k,String l) { return row==m && key.equals(k) && lang.equals(l); }
         boolean multiline() { return (key.equals("descKey") || key.equals("hintKey")) && !lang.isEmpty(); }
@@ -62,7 +71,8 @@ final class EditorInspector {
     private boolean selectAll;
 
     boolean escape() {
-        if (pick!=null) pick=null;
+        if (languages.open) languages.open=false;
+        else if (pick!=null) pick=null;
         else if (focus!=null) focus=null;
         else if (confirm!=null) confirm=null;
         else if (nested!=null) back();
@@ -125,7 +135,10 @@ final class EditorInspector {
         String k=focus.key, value=buffer.strip();
         try {
             if (!buffer.equals(focus.initial)) {
-                if (!focus.lang.isEmpty()) translate(m,k,focus.lang,buffer);
+                if (focus.format==Format.LANGUAGE) {
+                    EditSession.addLanguage(data,value);
+                    codes=EditSession.languages(data); language=value;
+                } else if (!focus.lang.isEmpty()) translate(m,k,focus.lang,buffer);
                 else if (focus.format==Format.TABLE_ID) {
                     if (!value.matches("[a-z0-9_]{1,64}") || list(data,"tables").stream().anyMatch(t->t!=m && value.equals(t.get("id"))))
                         throw new IllegalArgumentException();
@@ -150,7 +163,7 @@ final class EditorInspector {
                     default -> m.put(k,value);
                 }
             }
-        } catch (IllegalArgumentException ex) { notice=ui("Invalid"); return false; }
+        } catch (IllegalArgumentException ex) { notice=ui(focus.format==Format.LANGUAGE?"InvalidLanguage":"Invalid"); return false; }
         focus=null; notice="";
         return true;
     }
@@ -159,13 +172,26 @@ final class EditorInspector {
         if (focus!=null && focus.matches(m,k,lang)) return buffer;
         String key=str(m,k);
         if (key.isEmpty()) return "";
-        if (map(data,lang).containsKey(key)) return str(map(data,lang),key);
-        if (lang.equals("RU") && map(data,"EN").containsKey(key)) return "";
-        return (lang.equals("EN")?a.book.en():a.book.ru()).getOrDefault(key,"");
+        if (hasTranslation(key)) return str(map(data,lang),key);
+        return a.book.strings().getOrDefault(lang,Map.of()).getOrDefault(key,"");
     }
     private String name(Map<String,Object> m,String k) {
-        String result=a.russian?localized(m,k,"RU"):"";
-        return result.isBlank()?localized(m,k,"EN"):result;
+        String result=localized(m,k,language);
+        if (!result.isBlank()) return result;
+        String primary=str(map(data,"pack"),"defaultLanguage");
+        if (codes.contains(primary)) result=localized(m,k,primary);
+        if (result.isBlank()) result=localized(m,k,"EN");
+        for (String code:codes) if (result.isBlank()) result=localized(m,k,code);
+        return result;
+    }
+    private boolean hasTranslation(String key) {
+        for (String code:codes) if (map(data,code).containsKey(key)) return true;
+        return false;
+    }
+    private void countKeys() {
+        var keys=new HashSet<String>();
+        for (String code:codes) keys.addAll(map(data,code).keySet());
+        totalKeys=keys.size();
     }
     private static int uses(Object obj,String key) {
         int n=0;
@@ -177,17 +203,17 @@ final class EditorInspector {
     }
     private void translate(Map<String,Object> m,String k,String lang,String value) {
         String key=str(m,k);
-        String en=lang.equals("EN")?value:localized(m,k,"EN"),ru=lang.equals("RU")?value:localized(m,k,"RU");
+        var values=new HashMap<String,String>();
+        for (String code:codes) values.put(code,code.equals(lang)?value:localized(m,k,code));
         // Labels, table names and quest titles can share a key. Detach just this reference on edit.
-        if (key.isEmpty() || uses(data,key)>1) {
+        if (key.isEmpty() || !hasTranslation(key) || uses(data,key)>1) {
             String base="KQ_"+kind+"_"+(target==null || m==target?"":str(target,"id")+"_")+str(m,"id")+"_"+k;
             key=base;
-            for (int i=2;map(data,"EN").containsKey(key) || map(data,"RU").containsKey(key)
-                    || a.book.en().containsKey(key) || a.book.ru().containsKey(key) || uses(data,key)>0;i++) key=base+"_"+i;
+            for (int i=2;hasTranslation(key) || a.book.fallback().containsKey(key) || uses(data,key)>0;i++) key=base+"_"+i;
         }
-        if (en.isBlank() && ru.isBlank()) { m.remove(k); return; }
-        m.put(k,key);
-        set(map(data,"EN"),key,en); set(map(data,"RU"),key,ru);
+        for (String code:codes) set(map(data,code),key,values.get(code));
+        if (hasTranslation(key)) m.put(k,key); else m.remove(k);
+        countKeys();
     }
 
     int draw(String error) {
@@ -233,6 +259,9 @@ final class EditorInspector {
                 }
                 top+=46;
             } else a.rule(left,top-6,right);
+            if (!tab.equals("node") && !tab.equals("rules")) {
+                languageRow(); top+=43;
+            }
             if (nested!=null) {
                 if (a.button(left,top,122,32,a.ui("Back"),false,true)) { back(); return 0; }
                 a.write(a.bold,left+138,top+6,a.ink,a.shorten(a.bold,ui(tab.equals("tables")?"entries":"bonusRewards")+"   /   "+str(nested,"id"),right-left-140));
@@ -250,6 +279,21 @@ final class EditorInspector {
         } finally { a.click=false; a.blocked=wasBlocked; }
     }
 
+    private void languageRow() {
+        String caption=ui("EditLanguage");
+        a.text(left,top+6,a.sub,caption);
+        float px=left+a.width(caption)+16;
+        language=languages.draw(px,top,118,language,codes);
+        int translated=map(data,language).size(),percent=100*translated/max(1,totalKeys);
+        a.small(px+134,top+8,a.muted,translated>0 && percent==0?"<1%":percent+"%");
+        if (focus!=null && focus.format==Format.LANGUAGE) {
+            input(newLanguage,"code","",Format.LANGUAGE,right-190,top,118,32,"PTBR");
+            a.small(right-58,top+8,a.sub,"Enter");
+        } else if (a.button(right-190,top,190,32,ui("AddLanguage"),false,true)) {
+            focus=new Input(newLanguage,"code","",Format.LANGUAGE,"");
+            buffer=""; caret=0; selectAll=false;
+        }
+    }
     private void slot(String item,float px,float py,float size) {
         a.box(px,py,size,size,a.well,a.rim);
         if (!item.isEmpty()) a.icon(item,px+size/2,py+size/2,size-6,255);
@@ -378,7 +422,7 @@ final class EditorInspector {
             perkSource=a.perks; filtered=null; choices=new LinkedHashMap<>();
             for (String id:perkSource) {
                 String key="IGUI_KnoxQuest_Perk_"+id;
-                choices.put(id,a.book.en().containsKey(key)?a.tr(key):id);
+                choices.put(id,a.book.fallback().containsKey(key)?a.tr(key):id);
             }
         }
         if (query.equals(filtered)) return;
@@ -575,41 +619,35 @@ final class EditorInspector {
         }
     }
 
-    private void bilingual(Map<String,Object> m,String key) {
-        bilingual(m,key,key,"");
+    private void translation(Map<String,Object> m,String key) {
+        translation(m,key,key,"");
     }
-    private void bilingual(Map<String,Object> m,String key,String title,String hint) {
-        float col=(end-x-16)/2, height=key.equals("descKey") || key.equals("hintKey")?96:32;
-        for (int i=0;i<2;i++) {
-            float px=x+i*(col+16);
-            String lang=LANGS.get(i);
-            a.small(px,y,a.sub,ui(title)+"   /   "+lang);
-            input(m,key,lang,Format.TEXT,px,y+21,col,height,hint);
+    private void translation(Map<String,Object> m,String key,String title,String hint) {
+        float height=key.equals("descKey") || key.equals("hintKey")?96:32;
+        a.small(x,y,a.sub,ui(title));
+        input(m,key,language,Format.TEXT,x,y+21,end-x,height,hint);
+        y+=height+26;
+        if (!language.equals("EN")) {
+            String en=localized(m,key,"EN");
+            if (!en.isBlank()) {
+                a.small(x,y,a.muted,a.shorten(a.label,"EN: "+en.replace('\n',' '),end-x));
+                y+=20;
+            }
         }
-        y+=height+31;
+        y+=6;
     }
     private void questText() {
-        bilingual(target,"titleKey"); bilingual(target,"subtitleKey"); bilingual(target,"descKey");
+        translation(target,"titleKey"); translation(target,"subtitleKey"); translation(target,"descKey");
         a.write(a.bold,x,y+3,a.ink,ui("Preview"));
         String syntax=ui("Markup");
         a.small(end-a.width(a.label,syntax),y+5,a.sub,syntax); y+=32;
-        float col=(end-x-16)/2, next=y;
-        for (int i=0;i<2;i++) {
-            float px=x+i*(col+16);
-            String lang=LANGS.get(i);
-            String title=preview("titleKey",lang),sub=preview("subtitleKey",lang);
-            a.rule(px,y,px+col);
-            a.write(a.display,px,y+10,a.ink,a.shorten(a.display,title,col));
-            if (!sub.isBlank()) a.small(px,y+40,a.sub,a.shorten(a.label,sub,col));
-            next=max(next,markup(preview("descKey",lang),px,y+(sub.isBlank()?44:64),col));
-        }
-        y=next+14;
+        String title=name(target,"titleKey"),sub=name(target,"subtitleKey");
+        a.rule(x,y,end);
+        a.write(a.display,x,y+10,a.ink,a.shorten(a.display,title,end-x));
+        if (!sub.isBlank()) a.small(x,y+40,a.sub,a.shorten(a.label,sub,end-x));
+        y=markup(name(target,"descKey"),x,y+(sub.isBlank()?44:64),end-x)+14;
         section("Keys");
         field(target,"titleKey"); field(target,"subtitleKey"); field(target,"descKey");
-    }
-    private String preview(String key,String lang) {
-        String value=localized(target,key,lang);
-        return value.isBlank() && lang.equals("RU")?localized(target,key,"EN"):value;
     }
     private float markup(String text,float start,float py,float width) {
         float px=start;
@@ -662,7 +700,7 @@ final class EditorInspector {
     }
     private void structure() {
         String title=switch (kind) { case "zone" -> "labelKey"; case "label" -> "textKey"; default -> "titleKey"; };
-        bilingual(target,title);
+        translation(target,title);
         switch (kind) {
             case "chapter","group" -> {
                 browse(target,"icon"); color(target,"titleColor");
@@ -752,7 +790,11 @@ final class EditorInspector {
                 a.box(left,py,width,52,hover || selected?a.card:a.panel,selected?a.brass:hover?a.ink:a.line);
                 String item=row.containsKey("icon")?str(row,"icon"):str(row,"item");
                 if (item.isEmpty()) a.small(left+24-a.width(a.label,""+(i+1))/2,py+18,a.sub,""+(i+1));
-                else slot(item,left+5,py+6,40);
+                else {
+                    slot(item,left+5,py+6,40);
+                    if (hover && !languages.open && a.hit(left+5,py+6,40,40) && row.get("item") instanceof String id)
+                        a.inspector.slot(id,1,"",name(row,"hintKey"),"",true);
+                }
                 a.write(a.bold,left+54,py+5,selected?a.brass:a.ink,a.shorten(a.bold,title,width-62));
                 a.small(left+54,py+28,a.sub,a.shorten(a.label,detail,width-62));
                 if (a.pressed(hover)) select(i);
@@ -824,8 +866,8 @@ final class EditorInspector {
 
     private void task(Map<String,Object> m) {
         String type=typeField(m,"tasks");
-        bilingual(m,"labelKey","titleKey",ui("AutoTitle"));
-        bilingual(m,"hintKey","TaskHint","");
+        translation(m,"labelKey","titleKey",ui("AutoTitle"));
+        translation(m,"hintKey","TaskHint","");
         if (!type.equals("CHECKMARK")) {
             // Both loaders resolve legacy targets in count, level, amount order.
             String key=m.containsKey("count")?"count":m.containsKey("level")?"level":m.containsKey("amount")?"amount":
@@ -874,8 +916,8 @@ final class EditorInspector {
     }
     private void reward(Map<String,Object> m,boolean entry) {
         String type=typeField(m,entry?"entries":"rewards");
-        bilingual(m,"labelKey","titleKey",ui("AutoTitle"));
-        bilingual(m,"hintKey");
+        translation(m,"labelKey","titleKey",ui("AutoTitle"));
+        translation(m,"hintKey");
         if (entry) number(m,"weight",""); else toggle(m,"teamReward");
         if (TABLE_TYPES.contains(type)) browse(m,"tableId");
         switch (type) {
@@ -890,7 +932,7 @@ final class EditorInspector {
         browse(m,"icon"); section("Keys"); field(m,"labelKey"); field(m,"hintKey");
     }
     private void table(Map<String,Object> m) {
-        field(m,"id","ID",Format.TABLE_ID,""); bilingual(m,"titleKey"); number(m,"rolls","1");
+        field(m,"id","ID",Format.TABLE_ID,""); translation(m,"titleKey"); number(m,"rolls","1");
         children(m,"entries");
         double sum=0;
         var entries=list(m,"entries");
@@ -914,7 +956,7 @@ final class EditorInspector {
         section("Keys"); field(m,"titleKey");
     }
     private void emergency(Map<String,Object> m) {
-        field(m,"id"); bilingual(m,"labelKey"); browse(m,"item"); number(m,"count","1"); number(m,"cooldownSeconds","");
+        field(m,"id"); translation(m,"labelKey"); browse(m,"item"); number(m,"count","1"); number(m,"cooldownSeconds","");
         section("Keys"); field(m,"labelKey");
     }
 }

@@ -19,8 +19,7 @@ local function lookup(id)
     if not spots then return nil end
     local lines={}
     for _,spot in ipairs(spots) do
-        local key=string.gsub(string.sub(spot.key,1,256),'%c',' ')
-        lines[#lines+1]=key..'\t'..tostring(spot.weight)
+        lines[#lines+1]=spot.key..'\t'..tostring(spot.weight)
     end
     return table.concat(lines,'\n')
 end

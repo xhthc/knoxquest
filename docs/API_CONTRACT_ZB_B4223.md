@@ -106,7 +106,7 @@ PC #1 reported that Viewpoint Settings used KnoxQuest's condensed heading face [
   - `ScriptManager.instance.FindItem(String)` -> `Item.getNormalTexture()`, `Item.getIcon()`
 - `zombie.core.textures.Texture` & `imgui.ImDrawList`:
   - `public static Texture getSharedTexture(String)`
-  - `public int getID()`, `getWidth()`, `getHeight()`, `getXStart()`, `getYStart()`, `getXEnd()`, `getYEnd()`
+  - `public int getID()`, `getWidth()`, `getHeight()`; `public float getXStart()`, `getYStart()`, `getXEnd()`, `getYEnd()`
   - `ImDrawList.addImage(int texId, float pMinX, float pMinY, float pMaxX, float pMaxY, float uv0x, float uv0y, float uv1x, float uv1y, int col)` (takes `int` texture ID directly matching `Texture.getID()`, plus atlas UVs)
 - `zombie.ZomboidFileSystem` & `zombie.core.Translator`:
   - `ZomboidFileSystem.instance.getModDir(String modId)` (with `CodeSource` parent walk fallback in `ModPathResolver`)
@@ -282,3 +282,11 @@ JDK 25.0.5.1 `jar tf` and `javap -p -s -c` on `<PZ_INSTALL_DIR>/projectzomboid.j
 - [OFFLINE-VERIFIED] The installed Kahlua VM loaded the three vanilla files plus their bag and clutter definitions. `TinOpener` matched `KitchenCannedFood` at weight 8, `Nails` matched `GarageCarpentry` at 12 and `Generator` matched `CrateGenerator` at 10 and several vehicles. A first synchronous lookup took 340 ms in one cold run. The client now processes at most 64 root entries per callback and checks a 4 ms budget between entries. Table discovery, individual entries and JVM pauses can exceed that target. A cold offline run used 89 calls with a 37 ms peak. Further lookups each took a single call.
 
 [UNVERIFIED] Check availability and parity of distribution globals after real mod loading in SP and MP, first lookup cost and third-party recipe compatibility. Container weights are relative script weights, not world spawn probabilities.
+
+## 12. Pass A: language, menu and atlas bounds [OFFLINE-VERIFIED]
+
+- [OFFLINE-VERIFIED] JDK 25.0.5.1 `jar tf` and `javap -p -s -c` on `<PZ_INSTALL_DIR>/projectzomboid.jar` (42.23.0, SHA-256 `88987df1947615122ef2e565f16ea61ad8c090e32107efed7511416ca45e436f`). `zombie.core.Translator.getLanguage()Lzombie/core/Language;` reads the cached language at 0. When absent, it tries the Core option, the JVM locale and the default. Offsets 27, 51 and 63 write the static field. `zombie.core.Language.name()Ljava/lang/String;` reads `name` at 1 and returns at 4.
+- [OFFLINE-VERIFIED] `GameWindow` calls `Mouse.update()V` at 117. The existing exit advice samples the language and whether `GameClient.client` is set or `IsoPlayer.getInstance()Lzombie/characters/IsoPlayer;` returns a player (static field at 0). One volatile reference publishes the booleans and code. Rendering uses that snapshot and the loaded dictionaries. No game language object crosses threads.
+- [OFFLINE-VERIFIED] A standalone JVM probe supplied B42 `Language` objects for RU, EN, UA, DE, FR, ES, PTBR, PL, TR, CN, JP and KO. The packaged mouse handler and `AUTO` returned the requested code on all 24 calls with no player and the client flag alternately clear and set. The probe supplied the languages directly; the game did not load its settings.
+- [OFFLINE-VERIFIED] On a ready `Texture`, `getWidth()I` and `getHeight()I` describe the sprite. `getWidthOrig()I` and `getHeightOrig()I` fall back to those dimensions at 8 if the original field is zero. `getOffsetX()F` and `getOffsetY()F` read separate padding offsets at 1. The four `getXStart`, `getYStart`, `getXEnd`, `getYEnd` methods return atlas UVs (`()F`). Fit the visible rectangle using the sprite aspect ratio and those UVs. Reapplying the original canvas offsets would shift trimmed art.
+- [UNVERIFIED] Check startup and language changes in the live menu, SP and MP transitions, client texture readiness and an optional CJK font on both target GPUs.

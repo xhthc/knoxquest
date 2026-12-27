@@ -26,6 +26,7 @@ public final class CoreUnitTests {
             try (var files=Files.walk(tests.resolve("packs"))) {
                 for (var p:files.toList()) Files.copy(p,ROOT.resolve("media/data").resolve(tests.relativize(p)));
             }
+            polish();
             run();
             editor();
             inspect();
@@ -81,26 +82,26 @@ public final class CoreUnitTests {
         eq(json,MiniJsonWriter.write(MiniJson.parse(json))); eq(true,json.indexOf("\"hintKey\"")<json.indexOf("\"items\"",json.indexOf("\"hintKey\"")));
         var book=new PackLoader(Set.of()).load(ROOT,Map.of("example_pack",MiniJson.parseObject(json)));
         var q=book.quests().get("ex_welcome"); var spec=q.tasks().getFirst(); var reward=q.rewards().getFirst();
-        eq("**RU**\nhint",book.tr(spec.hintKey(),true)); eq("**Look**\nhere",book.tr(reward.hintKey(),false)); eq("Prize",book.tr(reward.labelKey(),true));
-        eq("Plank (+1)",ItemInspection.title(spec,book,k->book.optional(k,true),id->"Plank",""));
+        eq("**RU**\nhint",book.tr(spec.hintKey(),"RU")); eq("**Look**\nhere",book.tr(reward.hintKey(),"EN")); eq("Prize",book.tr(reward.labelKey(),"RU"));
+        eq("Plank (+1)",ItemInspection.title(spec,book,k->book.optional(k,"RU"),id->"Plank",""));
         task.put("labelKey","Tool");
         var custom=new PackLoader(Set.of()).load(ROOT,Map.of("example_pack",draft));
-        eq("Prize",ItemInspection.title(custom.quests().get("ex_welcome").tasks().getFirst(),custom,k->custom.optional(k,true),id->id,"")); passed++;
+        eq("Prize",ItemInspection.title(custom.quests().get("ex_welcome").tasks().getFirst(),custom,k->custom.optional(k,"RU"),id->id,"")); passed++;
         lang(draft,"EN").remove("Find"); lang(draft,"EN").remove("Tool"); lang(draft,"RU").put("Tool","RU title");
         quest.put("titleKey","Tool");
         var ruOnly=new PackLoader(Set.of()).load(ROOT,Map.of("example_pack",draft));
-        eq("Tool",ruOnly.tr(ruOnly.quests().get("ex_welcome").titleKey(),false));
+        eq("RU title",ruOnly.tr(ruOnly.quests().get("ex_welcome").titleKey(),"EN"));
         var ruTask=ruOnly.quests().get("ex_welcome").tasks().getFirst();
-        eq("Plank (+1)",ItemInspection.title(ruTask,ruOnly,k->ruOnly.optional(k,false),id->"Plank",""));
-        eq("",ruOnly.optional(ruTask.hintKey(),false));
-        eq("**RU**\nhint",ruOnly.optional(ruTask.hintKey(),true));
-        eq("RU title",ItemInspection.title(ruTask,ruOnly,k->ruOnly.optional(k,true),id->"Plank",""));
+        eq("RU title",ItemInspection.title(ruTask,ruOnly,k->ruOnly.optional(k,"EN"),id->"Plank",""));
+        eq("**RU**\nhint",ruOnly.optional(ruTask.hintKey(),"EN"));
+        eq("**RU**\nhint",ruOnly.optional(ruTask.hintKey(),"RU"));
+        eq("RU title",ItemInspection.title(ruTask,ruOnly,k->ruOnly.optional(k,"RU"),id->"Plank",""));
         task.put("labelKey","Firewood"); lang(draft,"EN").put("Firewood","Firewood");
         rows(quest,"rewards").add(Map.of("type","TITLE","id","rank","title","scout","labelKey","Tool"));
         var translated=new PackLoader(Set.of()).load(ROOT,Map.of("example_pack",draft));
         var firewood=translated.quests().get("ex_welcome").tasks().getFirst();
-        eq("Firewood",ItemInspection.title(firewood,translated,k->translated.optional(k,false),id->"Plank",""));
-        eq("scout",translated.title("scout",false)); eq("RU title",translated.title("scout",true));
+        eq("Firewood",ItemInspection.title(firewood,translated,k->translated.optional(k,"EN"),id->"Plank",""));
+        eq("RU title",translated.title("scout","EN")); eq("RU title",translated.title("scout","RU"));
         for (String kind:List.of("BUILD","CRAFT")) {
             task.put("type",kind); task.put("target",42);
             try { new PackLoader(Set.of()).load(ROOT,Map.of("example_pack",draft)); throw new AssertionError("Accepted numeric target"); }
@@ -109,8 +110,8 @@ public final class CoreUnitTests {
         passed++;
         for (var type:List.of(TaskType.SKILL,TaskType.FLUID,TaskType.BUILD,TaskType.CRAFT)) {
             var row=new TaskSpec("step",type,"","","",2,false,false,List.of(),Map.of());
-            String suffix=type==TaskType.SKILL?"  2":type==TaskType.FLUID?"  2 "+book.tr("IGUI_KnoxQuest_Litre",true):"";
-            eq("Name"+suffix,ItemInspection.title(row,book,k->book.optional(k,true),id->id,"Name"));
+            String suffix=type==TaskType.SKILL?"  2":type==TaskType.FLUID?"  2 "+book.tr("IGUI_KnoxQuest_Litre","RU"):"";
+            eq("Name"+suffix,ItemInspection.title(row,book,k->book.optional(k,"RU"),id->id,"Name"));
         }
         passed++;
     }
@@ -406,8 +407,8 @@ public final class CoreUnitTests {
         eq("A",profile.user()); eq("Camp;%",profile.name()); eq("A",profile.owner()); eq("#abcdef",profile.color());
         eq(List.of("A","B"),profile.members()); eq(Map.of("t2","Other"),profile.invites());
         eq("Title: Scout",profile.title()); eq(List.of(profile.title()),profile.titles());
-        eq("Title: Night watch",original.book().title("night_watch",false));
-        eq("Title: Scout",original.book().title(profile.title(),false));
+        eq("Title: Night watch",original.book().title("night_watch","EN"));
+        eq("Title: Scout",original.book().title(profile.title(),"EN"));
         long due=original.deadlines().get("r:signal");
         eq(1,original.remaining("r:signal",due-1)); eq(0,original.remaining("r:signal",due));
         eq(3,original.remaining("e:example_pack:pencil",due));
@@ -446,6 +447,74 @@ public final class CoreUnitTests {
         store.receive("snapshot","d:ex_tools=1;"); store.drain();
         eq(AVAILABLE,store.getSnapshot().state("roadkit")); passed++;
         store.disconnect(); store.drain(); eq("",store.getSnapshot().profile().user()); passed++;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void polish() throws Exception {
+        var prefs=new ClientPrefs();
+        eq("AUTO",prefs.lang); eq("FR",prefs.language("FR")); eq("EN",prefs.language("../DE"));
+        eq(true,prefs.canOpen(false)); eq("MainMenuPreview",ClientPrefs.notice(false,false,false,false));
+        eq("LocalSyncMissing",ClientPrefs.notice(true,false,false,false)); eq("ServerMissing",ClientPrefs.notice(true,true,false,false));
+        prefs.allowInMainMenu=false; prefs.lang="PTBR";
+        Path file=ROOT.resolve("prefs.json"); prefs.save(file); prefs=ClientPrefs.load(file);
+        eq(false,prefs.canOpen(false)); eq(true,prefs.canOpen(true)); eq("PTBR",prefs.language("RU")); passed++;
+        var live=new LiveProgressStore(); live.reloadFromDisk(ROOT,Set.of());
+        live.receive("snapshot","f:user=Test;"); live.receive("editor_access","true:0:0"); live.drain();
+        eq(true,live.canEdit()); live.mainMenu(true); eq(false,live.active()); eq(false,live.canEdit());
+        live.action("claim_all",""); eq(null,live.poll()); live.mainMenu(false); eq(true,live.canEdit()); passed++;
+        eq(new ItemInspection.Rect(10,31,44,22),ItemInspection.icon(6,16,52,44,2));
+        eq(new ItemInspection.Rect(21,20,22,44),ItemInspection.icon(6,16,52,44,.5f));
+        eq("",ItemInspection.stack(1)); eq("2",ItemInspection.stack(2)); eq("42",ItemInspection.stack(42));
+        eq(614f,ItemInspection.anchor(600,392,1920)); eq(1394f,ItemInspection.anchor(1800,392,1920)); passed++;
+        eq(false,ItemInspection.details(false,false,false)); eq(true,ItemInspection.details(true,false,false));
+        eq(true,ItemInspection.details(false,true,false)); eq(true,ItemInspection.details(false,false,true));
+        eq(.2f,ItemInspection.weight(4,100)); eq(1f,ItemInspection.weight(100,100));
+        for (String part:List.of("CannedFood","Dishes","Pots"))
+            eq("Kitchen · "+part,new LootSpotInfo("Kitchen"+part,1).location(k->k)); passed++;
+        var session=new EditSession(PackLoader.document(ROOT.resolve("media/data/packs/example_pack")));
+        var d=session.draft();
+        for (String bad:List.of("../FR","F","fr","PL.json","ABCDEFG","EN","A/B","AA\n","AUTO")) {
+            try { addLanguage(d,bad); throw new AssertionError(bad); } catch (IllegalArgumentException expected) { }
+        }
+        addLanguage(d,"FR"); addLanguage(d,"DE"); lang(d,"DE").put("local","Deutsch");
+        lang(d,"EN").put("local","English"); lang(d,"DE").put("only","Straße");
+        session.apply(d); var json=session.wireJson(); eq(true,session.undo()); eq(false,session.draft().containsKey("FR"));
+        eq(true,session.redo()); eq(json,session.wireJson());
+        var root=Files.createDirectories(ROOT.resolve("roundtrip"));
+        PackWriter.save(root,"example_pack",session.draft());
+        eq(json,new EditSession(PackLoader.document(root.resolve("example_pack"))).wireJson()); passed++;
+        var extra=root.resolve("example_pack/lang/PL.json"); Files.writeString(extra,"{}");
+        PackWriter.save(root,"example_pack",session.draft()); eq(true,Files.exists(extra));
+        PackWriter.export(root,"example_pack",session.draft());
+        var copy=root.resolve("KnoxQuest/exports/example_pack");
+        Files.writeString(copy.resolve("lang/PL.json"),"{}");
+        eq(true,session.undo()); PackWriter.export(root,"example_pack",new EditSession(session.draft()).draft());
+        eq(List.of("EN","PL","RU"),languages(PackLoader.document(copy)));
+        eq("{}",Files.readString(copy.resolve("lang/PL.json")));
+        eq(true,Files.isRegularFile(copy.resolve("lang/DE.json.bak")));
+        eq(true,session.redo()); passed++;
+        var bad=session.draft(); bad.put("../FR",Map.of());
+        try { PackWriter.save(root,"example_pack",bad); throw new AssertionError("Invalid filename accepted"); }
+        catch (IllegalArgumentException expected) { eq(false,Files.exists(root.resolve("example_pack/FR.json"))); }
+        passed++;
+        var fr=Files.createDirectories(ROOT.resolve("media/lua/shared/Translate/FR")).resolve("IG_UI.json");
+        Files.writeString(fr,"{\"hello\":\"Bonjour\"}");
+        var b=new PackLoader(Set.of()).load(ROOT,Map.of("example_pack",d));
+        eq("English",b.tr("example_pack:local","FR")); eq("Straße",b.tr("example_pack:only","FR"));
+        eq("hello2",b.tr("hello2","FR")); eq("Bonjour",b.tr("hello","FR"));
+        ((Map<String,Object>)d.get("pack")).put("defaultLanguage","DE");
+        b=new PackLoader(Set.of()).load(ROOT,Map.of("example_pack",d));
+        eq("Deutsch",b.tr("example_pack:local","FR")); eq("English",b.tr("example_pack:local","EN"));
+        Files.delete(fr); passed++;
+        var q=find(find(d,"chapters","getting_started"),"quests","ex_welcome");
+        q.put("rewards",List.of(Map.of("type","XP","id","xp","amount",30,"count",2,"perk","Doctor"),
+                Map.of("type","ITEM","id","pencil","amount",10,"item","Base.Pencil")));
+        var rewards=new PackLoader(Set.of()).load(ROOT,Map.of("example_pack",d)).quests().get("ex_welcome").rewards();
+        eq(30,rewards.getFirst().count()); eq(1,rewards.getLast().count()); passed++;
+        var ch=find(d,"chapters","getting_started");
+        generate(d,ch,Map.of("Base.Pencil","Pencil"),0,0);
+        String title=(String)rows(ch,"quests").getLast().get("titleKey");
+        eq("Pencil",lang(d,"DE").get(title)); eq(false,lang(d,"FR").containsKey(title)); passed++;
     }
 
     private static void prefs() throws Exception {
@@ -577,6 +646,8 @@ public final class CoreUnitTests {
                 }
             }
             for (int color:p.values()) eq(255,color>>>24);
+            double bar=luminance(p.get("text_secondary"))/luminance(p.get("border_subtle"));
+            eq(true,Math.max(bar,1/bar)>=3);
             for (String bg:List.of("canvas_bg","panel_bg","panel_elevated","slot_bg"))
                 for (String key:List.of("text_primary","text_secondary","text_muted","accent_primary","state_locked",
                         "state_completed","state_available","state_in_progress","border_strong")) {
@@ -636,7 +707,7 @@ public final class CoreUnitTests {
         eq(true,s.book().chapters().stream().flatMap(c -> c.nodes().stream()).anyMatch(Node::link));
         eq(true,s.book().depth()>=3); passed++;
         eq("example_pack", s.book().packs().getFirst().id());
-        eq(true, s.book().ru().containsKey("example_pack:IGUI_KnoxQuest_Example_Q_Welcome_Title"));
+        eq(true, s.book().strings().get("RU").containsKey("example_pack:IGUI_KnoxQuest_Example_Q_Welcome_Title"));
         eq(Set.of("ex_welcome","ex_water","ex_first_shelter"),s.book().chain("ex_water"));
         store.search(Filter.ALL,"ex_first_shelter"); eq("ex_first_shelter",store.getSnapshot().results().getFirst());
         store.search(Filter.ALL,"#combat"); eq(List.of("guard"),store.getSnapshot().results());
@@ -804,10 +875,10 @@ public final class CoreUnitTests {
             var combined=new PackLoader(Set.of("Alpha","Beta","Extra","Group"),roots).load(root);
             eq(List.of("b","a"),combined.packs().stream().map(Pack::id).toList());
             eq(8,combined.quests().size()); passed++;
-            eq("Alpha RU",combined.tr(combined.quests().get("a").titleKey(),true));
-            eq("Alpha EN",combined.tr(combined.quests().get("a").titleKey(),false));
-            eq("Beta EN",combined.tr(combined.quests().get("b").titleKey(),true));
-            eq("Claim reward",combined.tr("IGUI_KnoxQuest_Claim",false)); passed++;
+            eq("Alpha RU",combined.tr(combined.quests().get("a").titleKey(),"RU"));
+            eq("Alpha EN",combined.tr(combined.quests().get("a").titleKey(),"EN"));
+            eq("Beta EN",combined.tr(combined.quests().get("b").titleKey(),"RU"));
+            eq("Claim reward",combined.tr("IGUI_KnoxQuest_Claim","EN")); passed++;
         } finally {
             try (var paths = Files.walk(root)) {
                 for (Path file : paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(file);

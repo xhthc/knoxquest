@@ -131,10 +131,18 @@ function D.prepare(extra,published,strict)
                 chapters=documents(mod,path..'chapters'),tables=documents(mod,path..'reward_tables'),
                 emergency=rows(mod,path..'emergency_items.json','items',true,check)}
             if check then
-                for _,lang in ipairs({'EN','RU'}) do
-                    local translations=read(mod,path..'lang/'..lang..'.json',true)
-                    doc[lang]=translations==nil and {} or translations
+                local names=listFilesInModDirectory(mod,path..'lang')
+                local any=false
+                for i=0,names:size()-1 do
+                    local file=names:get(i)
+                    if string.match(file,'%.json$') then
+                        local code=string.match(file,'^([A-Z]+)%.json$')
+                        assert(K.language(code),'Invalid language file')
+                        if not doc[code] then doc[code]=read(mod,path..'lang/'..file) end
+                        any=true
+                    end
                 end
+                if not any then doc.EN={} end
                 K.validatePack(doc,pack.id)
             end
         end

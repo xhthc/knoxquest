@@ -4,6 +4,9 @@
 
 The Project Zomboid 42.23.0 client reads external JSON at sync, first open and Ctrl+R. An acknowledged SP or MP session enables server actions. A missing handshake leaves the UI read-only except for local display settings, pins and navigation. See [pack format](PACK_FORMAT.md) for examples and [schemas](../schemas/) for field types.
 
+- [OFFLINE-VERIFIED] With no player and no MP client, the book opens in preview by default. Turning off `allowInMainMenu` closes it there and blocks the toggle until a world is active. Preserve the separate SP and MP notices inside a world.
+- [OFFLINE-VERIFIED] `lang: "AUTO"` follows the game. A saved manual override survives upgrades. Use a pack's `defaultLanguage`, English and then the first available translation when the active code lacks a key. Search all loaded languages. Shift, Edit Mode or diagnostics reveals item and distribution IDs.
+
 - Groups contain ordered chapters. A chapter supplies `groupId`, `defaultShape`, `defaultSize`, `quests`, optional `zones` and `quest_links`. `hideUntilUnlocked` hides a chapter until a local quest unlocks. A zone can use `unlockQuestId` and `hideUntilUnlocked` to hide its region and enclosed nodes.
 - Quests have `id`, `titleKey`, `descKey`, `icon`, `tasks`, optional `subtitleKey`, `rewards`, `shape`, `size`, `tier` and a pair of coordinates `x`, `y`. Omit both for automatic placement. Shapes: `circle`, `square`, `rsquare`, `diamond`, `pentagon`, `hexagon`, `octagon`, `heart`, `gear`, `none`.
 - `dependencies` form a pack-local DAG. `dependencyMode` is `"all"` or `"one"`; a positive `minRequiredDependencies` takes precedence. `hideUntilDepsComplete`, `hideDependencyLines` and `hideLockIcon` affect presentation. `requiresMods` filters packs, groups, chapters and quests.
@@ -63,6 +66,8 @@ Dedicated servers use Lua. `request_sync`, `check_inventory`, `submit_task`, `cl
 [UNVERIFIED] Validate the Teams modal, long localized names, timer display, native deliveries and save/reconnect behavior in SP and MP. See [ADR-010](DECISIONS.md#adr-010-team-membership-claims-and-cooldowns-offline-verified).
 
 ## Authoring [OFFLINE-VERIFIED]
+
+Use a single editing language across the open properties window. Show completion as text and the English source under translated fields. Adding a language and editing several translations before Apply creates one undo step. Validate language codes before using them in paths or accepting published documents. Preserve all dictionaries through draft, export, undo and redo.
 
 The pencil requires `canEdit`. SP and authenticated admins can grant or revoke Questmaster by username. Editors can inspect progress, request activity history, validate and edit the active pack. The inspector stages a change until Apply. The canvas groups each drag, paste, deletion or inventory import into one history step. Keep 100 undo steps. Deletion removes incoming dependencies, links, focus and zone targets. A copy has a new quest ID. A link reuses the original quest and its progress in another chapter.
 

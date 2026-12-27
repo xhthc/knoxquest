@@ -25,7 +25,7 @@ public final class LiveProgressStore extends SnapshotStore {
         if (!canEdit() || !ready() || localSave!=null || !directory(pack).getParent().equals(root))
             throw new IOException("Local pack unavailable");
         validate(pack,data);
-        localSave=PackWriter.save(root,pack,data); localPack=pack; localVersion=revision+1;
+        localSave=PackWriter.save(root,pack,data,document(pack).keySet()); localPack=pack; localVersion=revision+1;
         action("editor_reload",pack);
     }
     private void rollback() {
@@ -46,7 +46,8 @@ public final class LiveProgressStore extends SnapshotStore {
     }
     private volatile Session current=new Session();
     private Session rendered=current;
-    private boolean connected, admin;
+    private boolean connected, admin, mainMenu;
+    public void mainMenu(boolean value) { mainMenu=value; }
 
     public LiveProgressStore() { serverDone=new HashSet<>(); }
     public String poll() { return current.intents.poll(); }
@@ -54,7 +55,7 @@ public final class LiveProgressStore extends SnapshotStore {
     public void receive(String type,String data) { current.replies.add(new Reply(type,data)); }
     public boolean pending() { return rendered!=current || !current.replies.isEmpty(); }
     public boolean needsBook() { return !active() && !current.replies.isEmpty(); }
-    @Override public boolean active() { return connected && rendered==current; }
+    @Override public boolean active() { return !mainMenu && connected && rendered==current; }
     @Override public boolean admin() { return active() && admin; }
 
     private void clearState() {

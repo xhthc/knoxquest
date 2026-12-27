@@ -1,6 +1,6 @@
 # KnoxQuest Project Status
 
-**Current Phase:** Phase 5.5 item inspection and author hints built locally [OFFLINE-VERIFIED].
+**Current Phase:** Pass A item layout, menu preview and multilingual editing built locally [OFFLINE-VERIFIED].
 **Next Milestone:** Coordinated rollout, SP acceptance and dedicated server testing with two clients [UNVERIFIED].
 
 > **Evidence Tags:** `[LIVE-VERIFIED]` (in-game PZ 42.23.0 + logs), `[TESTER-CLAIM]` (tester report awaiting log repro), `[OFFLINE-VERIFIED]` (`javap`/unit tests/offline `PatchEngine.applyPatches`), `[UNVERIFIED]` (untested runtime behavior).
@@ -8,6 +8,16 @@
 ---
 
 ## Active Baton
+
+- [OFFLINE-VERIFIED] Pass A starts at `8e33285` on `main`. No deployment, approval change or push. The game language and player state cross threads as an immutable snapshot. See [the API audit](API_CONTRACT_ZB_B4223.md#12-pass-a-language-menu-and-atlas-bounds-offline-verified) and [ADR-016](DECISIONS.md#adr-016-game-language-and-pack-dictionaries-offline-verified). Keep the SP and dedicated Lua in step with the client before using new language codes.
+- [OFFLINE-VERIFIED] `build/passA/` holds 1920×1080 native GL3 frames on Intel Arc B580. The fixture uses local Design Lab fonts, vanilla textures, names and distribution tables, sample recipes, simulated clicks and replies. The four reward stacks and numbered chapter title are in-memory examples. Coverage includes Shift, editor inspection, recipes, the menu notice, settings, per-language forms, adding DE, Apply, undo and redo.
+- [OFFLINE-VERIFIED] The 23 frames include all four non-quest property forms. Pixel checks placed all four reward sprites at (26, 26) within their 52 px slots. Both tooltip frames started at cursor + (14, 14). Weights 8, 6 and 2.05 filled 40, 35 and 20 px of 143. Across four presets, minimum contrast was 5.19:1 for text, 3.25:1 for borders and 4.27:1 between the filled and empty parts of the loot bar. Every face contained the tested Latin Extended-A and Cyrillic glyphs. Both native context orders passed with a substitute OFL font in the optional merge path. That check did not establish CJK coverage.
+- [OFFLINE-VERIFIED] 82 Java groups, Kahlua with two simulated clients, 12 Python tests, vanilla data, the real Exposer, four exact ASM targets and both native context orders passed. The guide still has 97 quests and 538 keys per language. Each UI dictionary has 461 keys. JDK 25 reports the existing `ExtendedOpenOption`, Byte Buddy `Unsafe` and legacy recipe deprecations.
+- [OFFLINE-VERIFIED] Review regressions cover a pinned HUD with preview disabled, reserving `AUTO` in all loaders, fallback after creating new entries, and item and XP quantities with both `count` and `amount` present. The repeated export test reopened the draft, removed obsolete DE and FR dictionaries, retained their backups and preserved an unrelated PL file. Python now warns even when a partial dictionary is the only one. All 23 GL frames matched the prior capture byte for byte after these fixes.
+- [OFFLINE-VERIFIED] The independent read-only reviewer approved the 39-file diff and confirmed both follow-up fixes. The main session ran the builds, tests and captures. The EN/RU pass revised 28/29 guide strings and 24/37 existing UI strings respectively. Both languages gained ten UI keys. Quest link destinations and substitution fields match the previous release.
+- [UNVERIFIED] Check game startup, menu transitions, the optional CJK merge, actual translated item names, editor publication and reconnect in a disposable world. No live game or remote host took part in these checks.
+
+## Phase 5.5 history
 
 - [OFFLINE-VERIFIED] Phase 5.5 starts at `67675e4` on `main`. No deployment, approval change or push. Keep the existing co-op installation together until a coordinated update. The new draft size requires matching client and server Lua. See [ADR-015](DECISIONS.md#adr-015-large-bilingual-drafts-and-client-item-inspection-offline-verified).
 - [OFFLINE-VERIFIED] The private staging pack omitted `labelKey` on all 948 tasks. The 425 ITEM rows include 136 lists repeating the primary ID. Both loaders read 721 quests with the guide. After an in-memory hint edit, Kahlua accepted a 628,263-unit compact draft in 105 chunks. The server handlers denied a viewer, accepted the author's publication and sent it to both simulated clients. The private source stayed unchanged. No separate `starter_pack` directory was available. The public example and guide remain the test fixtures.
@@ -182,3 +192,4 @@
 | 2026-12-27 | Phase 5.2 loot delivery and context isolation | `KnoxQuest_Client.jar` | `15c46464b77cde783ee7aae7deaa81404bc2ea8dd393d8c3d740b6a37f3123ae` | 226,302 bytes; 62 core groups, Kahlua, real Exposer, 4 ASM targets, two native init orders, zero JSON [OFFLINE-VERIFIED] |
 | 2026-12-27 | Phase 5.3 dedicated co-op and pack visibility | `KnoxQuest_Client.jar` | `f7b752bd513142306b291c3c2e501c78aa713bb60714da1266a8a5675745ff5b` | 231,356 bytes; 65 core groups, Kahlua, real Exposer, 4 ASM targets, two native init orders, zero JSON [OFFLINE-VERIFIED] |
 | 2026-12-27 | Phase 5.5 item inspection and hints | `KnoxQuest_Client.jar` | `a723439d1de71ca78dcc0643405458ccfde42aae92553d7f5c610db3293f647c` | 269,043 bytes; 81 classes, 72 core groups, Kahlua, real Exposer, 4 ASM targets, two native init orders, zero JSON; local only [OFFLINE-VERIFIED] |
+| 2026-12-27 | Pass A | `KnoxQuest_Client.jar` | `55070dd994956a96b82e05582d1000c23d2bb53472140179e7617ca9092ce3f8` | 278,603 bytes; 84 classes, 82 core groups, Kahlua, real Exposer, 4 ASM targets, two native init orders, zero JSON; local only [OFFLINE-VERIFIED] |

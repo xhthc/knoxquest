@@ -230,6 +230,46 @@ class ValidationTests(unittest.TestCase):
                 v.validate_pack(pack, errors)
                 self.assertTrue(errors, key)
 
+    def test_community_languages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pack = Path(tmp) / 'example_pack'
+            shutil.copytree(v.ROOT / 'tests/packs/example_pack', pack)
+            lang = pack / 'lang'
+            (lang / 'EN.json').rename(lang / 'PTBR.json')
+            (lang / 'RU.json').unlink()
+            errors = []
+            self.assertFalse(v.validate_pack(pack, errors))
+            self.assertFalse(errors)
+            full = (lang / 'PTBR.json').read_bytes()
+            (lang / 'PTBR.json').write_text('{}')
+            with self.assertWarnsRegex(UserWarning, 'PTBR'):
+                v.validate_pack(pack, errors)
+            (lang / 'PTBR.json').write_bytes(full)
+            (lang / 'DE.json').write_text('{}')
+            with self.assertWarnsRegex(UserWarning, 'DE'):
+                v.validate_pack(pack, errors)
+            self.assertFalse(errors)
+            (lang / 'DE.json').unlink()
+            (lang / 'AUTO.json').write_text('{}')
+            v.validate_pack(pack, errors)
+            self.assertTrue(errors)
+            (lang / 'AUTO.json').unlink()
+            errors.clear()
+            path = pack / 'pack.json'
+            original = path.read_bytes()
+            path.write_text(json.dumps(json.loads(original) | {'defaultLanguage': 'AUTO'}))
+            v.validate_pack(pack, errors)
+            self.assertTrue(errors)
+            path.write_bytes(original)
+            errors.clear()
+            (lang / 'PTBR.json').rename(lang / 'pt-br.json')
+            v.validate_pack(pack, errors)
+            self.assertTrue(errors)
+            (lang / 'pt-br.json').unlink()
+            errors.clear()
+            v.validate_pack(pack, errors)
+            self.assertTrue(errors)
+
     def test_description_links(self):
         with tempfile.TemporaryDirectory() as tmp:
             pack = Path(tmp) / 'example_pack'

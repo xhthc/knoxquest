@@ -141,3 +141,9 @@ An edited 624-quest companion needs 1,074,133 UTF-16 units with indentation and 
 The client owns item information. Read recipe scripts and Lua distribution tables on the default Lua thread after an item request. The renderer reads the resulting session data and retains the existing sprite cache. Reset on menu entry, game start and disconnect. The inspector does not send game commands or evaluate crafting scripts.
 
 [UNVERIFIED] Larger publications can increase server memory and transfer time. Test a coordinated client and server update before publishing large packs in a live world.
+
+## ADR-016: Game language and pack dictionaries [OFFLINE-VERIFIED]
+
+Supersede the language order in ADR-009 and the two-dictionary assumption in ADR-015. Keep the existing top-level document fields and allow an object per validated language code. Older EN/RU drafts keep their shape. The renderer resolves pack keys against the active code, pack default, English and the first translation in code order. Authors edit one language at a time. The editor never writes fallback text into an empty translation merely because the author opened a field.
+
+Use the existing mouse update hook for game state. `Translator.getLanguage()` can initialize global state. Keep that call off the RenderThread and keep the preview setting local. See [the bytecode audit](API_CONTRACT_ZB_B4223.md#12-pass-a-language-menu-and-atlas-bounds-offline-verified).

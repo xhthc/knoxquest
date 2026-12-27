@@ -94,6 +94,13 @@ public final class ImGuiIsolationTest {
         poll.invoke(null,true); check(!KnoxQuestOverlay.isOpen(),"Held toggle after focus loss");
         poll.invoke(null,false); poll.invoke(null,true); check(KnoxQuestOverlay.isOpen(),"Fresh toggle ignored");
         poll.invoke(null,false); KnoxQuestOverlay.setOpen(false);
+        var allowed=host.getDeclaredField("allowed"); allowed.setAccessible(true);
+        KnoxQuestOverlay.setOpen(true); allowed.setBoolean(null,false);
+        poll.invoke(null,false); check(!KnoxQuestOverlay.isOpen(),"Menu preference did not close the book");
+        poll.invoke(null,true); check(!KnoxQuestOverlay.isOpen(),"Opened with preview disabled");
+        allowed.setBoolean(null,true); poll.invoke(null,true);
+        check(!KnoxQuestOverlay.isOpen(),"Held toggle crossed the menu boundary");
+        poll.invoke(null,false);
         System.out.println("[PASS] Five GLFW keys, text focus and held-key release");
     }
 

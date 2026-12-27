@@ -219,12 +219,17 @@ do
     VehicleDistributions={Trunk=trunk,[1]={Car={Normal={TruckBed=trunk}}}}
     trunk.cycle=trunk
     for i=1,14 do ProceduralDistributions.list['Store'..i]={items={'Pen',i}} end
+    for _,name in ipairs({'KitchenCannedFood','KitchenDishes','KitchenPots','KitchenPots\t','KitchenPots\n'}) do
+        ProceduralDistributions.list[name]={items={'TinOpener',8}}
+    end
     local findLoot=KnoxQuestLootLookup.find
     local nails=findLoot('Base.Nails')
     assert(#nails==3 and nails[1].key=='GarageTools' and nails[1].weight==12)
     assert(nails[2].key=='Vehicle:Trunk' and nails[3].key=='warehouse:crate' and nails[3].weight==6)
     assert(#findLoot('Demo.Nails')==1 and findLoot('Demo.Paste')[1].weight==5)
     local pens=findLoot('Pen')
+    local cans=findLoot('TinOpener')
+    assert(#cans==3 and cans[1].key=='KitchenCannedFood' and cans[2].key=='KitchenDishes' and cans[3].key=='KitchenPots')
     assert(#pens==10 and pens[1].weight==14 and pens[10].weight==5)
     trunk.items={}
     assert(#findLoot('Nails')==3,'repeated lookup scanned the tables again')
@@ -1925,6 +1930,20 @@ local function vanilla()
     local doc='{"pack":'..files[folder..'pack.json']..',"groups":'..unwrap('chapter_groups.json')
         ..',"chapters":'..rows('chapters')..',"tables":'..rows('reward_tables')..',"emergency":'..unwrap('emergency_items.json')
         ..',"EN":'..files[folder..'lang/EN.json']..',"RU":'..files[folder..'lang/RU.json']..'}'
+    local community=K.json(doc)
+    community.PTBR,community.EN,community.RU,community.pack.defaultLanguage=community.EN,nil,nil,'PTBR'
+    K.validatePack(community,'vanilla_b42')
+    community.AUTO={}
+    assert(not pcall(K.validatePack,community,'vanilla_b42'))
+    community.AUTO=nil
+    community.pack.defaultLanguage='AUTO'
+    assert(not pcall(K.validatePack,community,'vanilla_b42'))
+    community.pack.defaultLanguage='PTBR'
+    community['../DE']=community.PTBR
+    assert(not pcall(K.validatePack,community,'vanilla_b42'))
+    community['../DE']=nil
+    community.PTBR[community.chapters[1].quests[1].descKey]='[[quest:missing|Broken]]'
+    assert(not pcall(K.validatePack,community,'vanilla_b42'))
     saved,private,mp={},{},true
     Events.OnInitGlobalModData.fire()
     local role=admin.getRole

@@ -23,6 +23,8 @@ local function add(key,items)
 end
 
 local function container(key,row)
+    -- Preserve exact table names; never merge truncated or escaped keys on the bridge.
+    if #key==0 or #key>256 or string.find(key,'%c') then return end
     pcall(add,key,row.items)
     if type(row.junk)=='table' then pcall(add,key,row.junk.items) end
 end

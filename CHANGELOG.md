@@ -2,7 +2,15 @@
 
 All notable changes to **KnoxQuest** are documented in this file.
 
-## [Unreleased] - Phase 5.5 / 2026-12-27
+## [Unreleased] - Pass A / 2026-12-27
+
+- [OFFLINE-VERIFIED] Item sprites sit in the center of their slots. Only stacks larger than one show a count. Item tips follow the cursor. Hold Shift to see item IDs and loot table keys. Edit Mode and diagnostics also show them.
+- [OFFLINE-VERIFIED] The loot list distinguishes kitchen supplies and makes smaller weights easier to compare. Chapter numbers use the font's natural spacing. English and Russian instructions now name the actions and supplies involved.
+- [OFFLINE-VERIFIED] New profiles follow the game language. Settings offers manual overrides and a checkbox for main menu preview. Both defaults preserve access to the book without a world.
+- [OFFLINE-VERIFIED] Add a language in Properties and edit one translation at a time with the English source below it. Community packs can ship a single dictionary. The guide and interface still require matching English and Russian keys.
+- [UNVERIFIED] Test in game before updating clients and servers together.
+
+## Phase 5.5 / 2026-12-27
 
 - [OFFLINE-VERIFIED] Task rows show item names and alternatives, targeted recipes, skills and fluid amounts. Authors can edit titles and multiline hints for tasks, bonuses, rewards and table entries in both languages.
 - [OFFLINE-VERIFIED] Hover an item to preview ingredients or loot locations. Click or press R to inspect it. Press U for uses. Right-click a choice to inspect it without selecting it. The guide includes hints for a can opener, tweezers and a jack.

@@ -19,6 +19,7 @@ import math
 import os
 import re
 import sys
+import warnings
 from pathlib import Path
 from functools import cache
 
@@ -274,20 +275,22 @@ def validate_pack(pack_dir, errors, registry=None, translations=None):
 
     try:
         locales = {}
-        for language in ('EN','RU'):
-            path = pack_dir / 'lang' / f'{language}.json'
-            values = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
-            if not isinstance(values, dict) or not all(isinstance(v, str) for v in values.values()):
-                raise ValueError(f'lang/{language}.json: expected a string dictionary')
-            locales[language] = values
-        translations = {lang: (translations or {}).get(lang, {}) | locales['EN'] | values
-                        for lang, values in locales.items()}
+        for path in sorted((pack_dir / 'lang').glob('*.json')):
+            if not re.fullmatch(r'(?!AUTO\.)[A-Z]{2,6}\.json', path.name) or path.is_symlink():
+                raise ValueError(f'Invalid language file: {path.name}')
+            values = json.loads(path.read_text(encoding='utf-8'))
+            if not isinstance(values, dict) or not all(k.strip() and isinstance(v, str) and v.strip() for k,v in values.items()):
+                raise ValueError(f'lang/{path.name}: expected a nonblank string dictionary')
+            locales[path.stem] = values
+        if not locales:
+            raise ValueError('Expected at least one lang/<CODE>.json')
+        translations = {lang: (translations or {}).get(lang, {}) | values for lang, values in locales.items()}
         manifest = document(pack_dir / 'pack.json', 'pack')
         if manifest['id'] != pack_dir.name:
             raise ValueError('manifest id must match directory')
         if manifest['id'] in manifest.get('replacesPacks', []):
             raise ValueError('a pack cannot replace itself')
-        if manifest['id'] == 'vanilla_b42' and locales['EN'].keys() != locales['RU'].keys():
+        if manifest['id'] == 'vanilla_b42' and (not {'EN','RU'} <= locales.keys() or locales['EN'].keys() != locales['RU'].keys()):
             raise ValueError('The vanilla guide requires EN/RU key parity')
         groups = unique(document(pack_dir / 'chapter_groups.json','chapter_group')['groups'], 'group')
         tables = unique([document(p,'reward_table') for p in sorted((pack_dir / 'reward_tables').glob('*.json'))], 'table')
@@ -347,7 +350,13 @@ def validate_pack(pack_dir, errors, registry=None, translations=None):
                 rewards(rows)
         graphlib.TopologicalSorter({k:q.get('dependencies', []) for k,q in quests.items()}).prepare()
         collect([manifest, *groups.values(), *tables.values(), *chapters.values()])
-        keys.difference_update(locales['EN'])
+        if manifest['id'] == 'vanilla_b42' and keys != locales['EN'].keys():
+            raise ValueError('The vanilla guide must translate every key')
+        for code, values in locales.items():
+            if missing := keys - values.keys():
+                warnings.warn(f'{pack_dir.name}: {code} lacks {len(missing)} translations')
+        for values in locales.values():
+            keys.difference_update(values)
     except (ValueError, KeyError, OSError) as exc:
         errors.append(f'[PACK] {pack_dir.name}: {exc}')
     return keys
@@ -390,7 +399,7 @@ def check_linux_paths(mod: Path, errors: list[str], companion=False) -> None:
                 if not path.startswith(prefix) or not path.lower().endswith('.json'):
                     continue
                 name = path[len(prefix):]
-                if name in ('pack.json','chapter_groups.json','emergency_items.json','lang/EN.json','lang/RU.json'):
+                if name in ('pack.json','chapter_groups.json','emergency_items.json') or re.fullmatch(r'lang/(?!AUTO\.)[A-Z]{2,6}\.json',name):
                     continue
                 if not re.fullmatch(r'(chapters|reward_tables)/[a-z0-9_]+\.json',name) or Path(name).stem != json.loads((mod / path).read_bytes())['id']:
                     errors.append(f'[CASE] Unexpected pack path or ID: {path}')
@@ -405,7 +414,7 @@ def check_linux_paths(mod: Path, errors: list[str], companion=False) -> None:
                 need(f'{translate}{lang}/{category}.json')
     for path in files:
         if path.lower().startswith(translate.lower()) and path.lower().endswith('.json'):
-            if not re.fullmatch(translate+r'(EN|RU)/(IG_UI|ItemName)\.json',path):
+            if not re.fullmatch(translate+r'(?!AUTO/)[A-Z]{2,6}/(IG_UI|ItemName)\.json',path):
                 errors.append(f'[CASE] Unexpected translation path: {path}')
         if not path.lower().endswith('.lua'):
             continue
@@ -430,7 +439,7 @@ def check_linux_paths(mod: Path, errors: list[str], companion=False) -> None:
         if loader:
             # The only dynamic reader builds paths from these literals and the index/file names above.
             for part in ('media/data/packs/','media/data/knoxquest_packs/','index.json','pack.json','/pack.json','chapter_groups.json',
-                         'chapters','reward_tables','emergency_items.json','lang/','EN','RU','.json'):
+                         'chapters','reward_tables','emergency_items.json','lang','lang/','^([A-Z]+)%.json$'):
                 if f"'{part}'" not in text or any(s!=part for s in re.findall("'("+re.escape(part)+")'",text,re.I)):
                     errors.append(f'[CASE] {path}: expected loader literal {part}')
 

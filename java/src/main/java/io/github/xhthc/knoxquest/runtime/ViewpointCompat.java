@@ -1,10 +1,7 @@
 package io.github.xhthc.knoxquest.runtime;
 
-import zombie.core.Language;
-import zombie.core.Translator;
-
 /**
- * Passive runtime environment detection (Project Viewpoint presence and active PZ language).
+ * Passive Project Viewpoint detection.
  * Never mutates Viewpoint classes or state.
  */
 public final class ViewpointCompat {
@@ -35,14 +32,4 @@ public final class ViewpointCompat {
         return found;
     }
 
-    public static boolean isRussianLanguageActive() {
-        try {
-            Language lang = Translator.getLanguage();
-            if (lang != null && lang.name() != null) {
-                return "RU".equalsIgnoreCase(lang.name());
-            }
-        } catch (Throwable ignored) {
-        }
-        return false;
-    }
 }

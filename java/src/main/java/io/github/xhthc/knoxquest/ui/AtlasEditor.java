@@ -15,7 +15,7 @@ final class AtlasEditor {
     private final FieldAtlas a;
     private final LiveProgressStore store;
     private final String pack;
-    private final boolean mp=zombie.network.GameClient.client;
+    private final boolean mp;
     private final Camera initial;
     private EditSession session;
     private Book preview;
@@ -37,6 +37,7 @@ final class AtlasEditor {
         a=atlas; this.store=store; initial=a.camera.position(); chapter=a.chapter.id();
         pack=a.book.groups().stream().filter(g->g.id().equals(a.chapter.groupId())).findFirst().orElseThrow().packId();
         preview=a.book; revision=store.packRevision(); generation=store.generation();
+        mp=a.multiplayer;
         var data=store.document(pack);
         session=new EditSession(data);
         try { preview=store.validate(pack,data); } catch (Exception problem) { fail(problem); }
@@ -236,8 +237,8 @@ final class AtlasEditor {
                 if (type.equals("quest")) { inspect(type,data,addQuest(data,ch,worldX,worldY)); return; }
                 var target=new LinkedHashMap<String,Object>(); String key=fresh(data,type);
                 target.put("id",key);
-                for (String locale:List.of("EN","RU"))
-                    lang(data,locale).put(key+"_title",preview.tr("IGUI_KnoxQuest_EditorDefault_"+type,locale.equals("RU")));
+                String locale=sourceLanguage(data);
+                lang(data,locale).put(key+"_title",preview.tr("IGUI_KnoxQuest_EditorDefault_"+type,locale));
                 if (type.equals("chapter") || type.equals("group")) {
                     target.put("icon",ch.get("icon")); target.put("titleKey",key+"_title");
                     var list=rows(data,type+"s");
@@ -299,10 +300,9 @@ final class AtlasEditor {
         var q=new LinkedHashMap<String,Object>();
         q.putAll(Map.of("id",key,"titleKey",key+"_title","descKey",key+"_desc","icon",ch.get("icon"),"x",x,"y",y));
         rows(q,"tasks").add(new LinkedHashMap<>(Map.of("id","step","type","CHECKMARK")));
-        for (String lang:List.of("EN","RU")) {
-            lang(data,lang).put(key+"_title",preview.tr("IGUI_KnoxQuest_EditorDefault_quest",lang.equals("RU")));
-            lang(data,lang).put(key+"_desc",preview.tr("IGUI_KnoxQuest_EditorConfirm",lang.equals("RU")));
-        }
+        String locale=sourceLanguage(data);
+        lang(data,locale).put(key+"_title",preview.tr("IGUI_KnoxQuest_EditorDefault_quest",locale));
+        lang(data,locale).put(key+"_desc",preview.tr("IGUI_KnoxQuest_EditorConfirm",locale));
         rows(ch,"quests").add(q); return q;
     }
 
@@ -339,7 +339,7 @@ final class AtlasEditor {
         float y=top-scroll;
         for (var group:preview.groups()) if (group.packId().equals(pack)) {
             a.d.addRectFilled(1,y,a.left-1,y+34,a.bg);
-            a.write(a.bold,12,y+7,readable(group.titleColor()==0?a.ink:group.titleColor(),a.bg),a.shorten(a.bold,a.tr(group.titleKey()),a.left-61));
+            a.write(a.bold,12,y+7,a.ink,a.shorten(a.bold,a.tr(group.titleKey()),a.left-61));
             if (inside && a.context && a.hit(0,y,a.left,34)) open("group",group.id(),"Properties","Up","Down","Delete");
             if (a.button(a.left-39,y+3,30,28,"+",false,inside)) { id=group.id(); run("NewChapter"); }
             y+=34;

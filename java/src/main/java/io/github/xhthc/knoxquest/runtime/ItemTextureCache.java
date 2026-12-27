@@ -36,18 +36,20 @@ public final class ItemTextureCache {
 
     public String name(String itemId) {
         String value=names.get(itemId);
-        return value==null?ItemLookup.current.name("ITEM",itemId):value;
+        if (value==null) value=ItemLookup.current.name("ITEM",itemId);
+        return value.equals(itemId)?RecipeIndex.LootSpotInfo.humanize(itemId.substring(itemId.lastIndexOf('.')+1)):value;
     }
 
     /** A chat receipt is sent once and cannot wait for the next UI poll. */
     public String receiptName(String itemId) {
         try {
-            String name=names.computeIfAbsent(itemId,id -> {
+            names.computeIfAbsent(itemId,id -> {
                 Item item=ScriptManager.instance.FindItem(id);
-                return item==null?null:item.getDisplayName();
+                String value=item==null?null:item.getDisplayName();
+                return value==null || value.isBlank()?null:value;
             });
-            return name==null?itemId:name;
-        } catch (Throwable unavailable) { return itemId; }
+        } catch (Throwable unavailable) { /* Fall back to the same short name as the inspector. */ }
+        return name(itemId);
     }
 
     public void clear() {
@@ -101,8 +103,10 @@ public final class ItemTextureCache {
                 String shortName = dot >= 0 ? itemId.substring(dot + 1) : itemId;
                 tex = Texture.getSharedTexture("Item_" + shortName);
             }
-            if (tex != null && tex.isReady() && tex.getID() > 0 && tex.getWidth() > 0 && tex.getHeight() > 0) {
-                return new IconTex(tex.getID(), tex.getXStart(), tex.getYStart(), tex.getXEnd(), tex.getYEnd(), (float)tex.getWidth()/tex.getHeight());
+            if (tex != null && tex.isReady() && tex.getID() > 0) {
+                // UVs cover the trimmed sprite. Original dimensions and offsets would restore transparent padding.
+                int width=tex.getWidth(),height=tex.getHeight();
+                if (width>0 && height>0) return new IconTex(tex.getID(),tex.getXStart(),tex.getYStart(),tex.getXEnd(),tex.getYEnd(),(float)width/height);
             }
         } catch (Throwable ignored) {
             // Fail closed: render '?' placeholder instead of crashing UI.

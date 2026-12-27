@@ -16,7 +16,7 @@ final class ItemInspector {
     final ItemInspection nav=new ItemInspection();
     private RewardSpec table;
     private float tableScroll;
-    record Hover(String id,int count,String rule,String hint,String extra,boolean choice,float left,float right) {
+    record Hover(String id,int count,String rule,String hint,String extra,boolean choice) {
         String identity() { return id+"\n"+count+"\n"+rule+"\n"+hint+"\n"+extra; }
     }
     Hover hover;
@@ -41,22 +41,23 @@ final class ItemInspector {
         table=null; return true;
     }
     void openTable(RewardSpec r) { table=r; tableScroll=0; hover=null; KnoxQuestOverlay.discardClicks(); }
-    void note(String title,String hint,float left,float right) { slot("",1,title,hint,"",false,left,right); }
-    void slot(String id,int count,String rule,String hint,String extra,boolean choice,float left,float right) {
-        hover=new Hover(id,count,rule,hint,extra,choice,left,right);
+    void note(String title,String hint) { slot("",1,title,hint,"",false); }
+    void slot(String id,int count,String rule,String hint,String extra,boolean choice) {
+        hover=new Hover(id,count,rule,hint,extra,choice);
     }
-    void reward(RewardSpec reward,RewardSpec parent,float left,float right) {
+    void reward(RewardSpec reward,RewardSpec parent) {
         String hint=a.optional(reward.hintKey());
         if (parent!=null && !parent.hintKey().isEmpty()) hint=a.optional(parent.hintKey())+(hint.isEmpty()?"":"\n"+hint);
         String team=(parent==null?reward:parent).teamReward()?ui("TeamReward"):"";
         if (reward.type()==RewardType.ITEM) {
-            slot((String)reward.params().get("item"),reward.count(),team,hint,a.optional(reward.labelKey()),parent!=null && parent.type()==RewardType.CHOICE,left,right);
-        } else if (!hint.isEmpty() || table!=null) note(a.itemName(reward)+(team.isEmpty()?"":"\n"+team),hint,left,right);
+            slot((String)reward.params().get("item"),reward.count(),team,hint,a.optional(reward.labelKey()),parent!=null && parent.type()==RewardType.CHOICE);
+        } else if (!hint.isEmpty() || table!=null) note(a.itemName(reward)+(team.isEmpty()?"":"\n"+team),hint);
     }
 
     private String location(LootSpotInfo spot) { return spot.location(key->ui("Place_"+key)); }
     private static String number(float n) { return n==(int)n?Integer.toString((int)n):Float.toString(n); }
     private String amount(float count,float max,boolean fluid) {
+        if (!fluid && count==1 && max<=1) return "";
         String value=number(count)+(max>count?"–"+number(max):"");
         return fluid?value+" "+ui("Litre"):"×"+value;
     }
@@ -92,7 +93,8 @@ final class ItemInspector {
         var lines=new ArrayList<Line>();
         if (item) {
             line(lines,a.bold,a.ink,a.textures.name(h.id)+(h.count>1?"  ×"+h.count:""));
-            line(lines,a.label,a.muted,h.id+(h.rule.isBlank()?"":"   ·   "+h.rule));
+            if (a.details()) line(lines,a.label,a.muted,h.id+(h.rule.isBlank()?"":"   ·   "+h.rule));
+            else if (!h.rule.isBlank()) line(lines,a.label,a.muted,h.rule);
         } else line(lines,a.font,a.ink,h.rule);
         if (!h.extra.isBlank()) line(lines,a.label,a.sub,h.extra);
         if (!h.hint.isBlank()) {
@@ -108,7 +110,8 @@ final class ItemInspector {
                 int n=0;
                 for (var in:recipe.inputs()) {
                     if (++n>5) break;
-                    line(lines,a.label,a.sub,resource(in.items(),in.label())+"  "+amount(in.count(),in.max(),in.fluid())+(in.keep()?"  ("+ui("Tool")+")":""));
+                    String quantity=amount(in.count(),in.max(),in.fluid());
+                    line(lines,a.label,a.sub,resource(in.items(),in.label())+(quantity.isEmpty()?"":"  "+quantity)+(in.keep()?" ("+ui("Tool")+")":""));
                 }
                 String needs=requirements(recipe);
                 if (!needs.isEmpty()) line(lines,a.label,a.muted,needs);
@@ -118,13 +121,10 @@ final class ItemInspector {
                 if (!places.isEmpty()) line(lines,a.font,a.ink,ui("FindItem")+": "+String.join(", ",places));
                 else line(lines,a.label,a.muted,ui(lookup.loaded(h.id)?"WorldItem":"LoadingItems"));
             }
-            divider(lines); line(lines,a.label,a.brass,ui(h.choice?"InspectChoice":"InspectItem"));
+            divider(lines); line(lines,a.label,a.brass,ui(a.editor!=null && !modal()?"InspectEditor":h.choice?"InspectChoice":"InspectItem"));
         }
         float width=min(392,a.w-16),full=layout(lines,0,0,width,false)+22,height=min(full,a.h-16);
-        float x=h.right+12;
-        if (a.mx<a.w/2 && h.left>=width+20 || x+width>a.w-8) x=h.left-width-12;
-        if (x<8) x=max(8,min(a.w-width-8,a.mx+42));
-        float y=max(8,min(a.h-height-8,a.my-height*.4f));
+        float x=ItemInspection.anchor(a.mx,width,a.w),y=ItemInspection.anchor(a.my,height,a.h);
         a.tipLimit=full-height; a.tipScroll=min(a.tipScroll,a.tipLimit);
         a.box(x,y,width,height,a.card,a.rim);
         a.d.pushClipRect(x,y+9,x+width,y+height-9,true);
@@ -163,9 +163,9 @@ final class ItemInspector {
         }
         a.box(x,y+15,44,44,a.well,a.rim); a.icon(p.item,x+22,y+37,32,255);
         float titleWidth=width-(nav.canBack()?221:110);
-        a.write(a.display,x+58,y+13,a.ink,a.shorten(a.display,a.textures.name(p.item),titleWidth));
-        a.small(x+58,y+42,a.muted,a.shorten(a.label,p.item,titleWidth));
-        if (a.hit(x,y+15,44,44)) slot(p.item,1,"",p.hint,"",false,x,end);
+        a.write(a.display,x+58,y+(a.details()?13:24),a.ink,a.shorten(a.display,a.textures.name(p.item),titleWidth));
+        if (a.details()) a.small(x+58,y+42,a.muted,a.shorten(a.label,p.item,titleWidth));
+        if (a.hit(x,y+15,44,44)) slot(p.item,1,"",p.hint,"",false);
         var lookup=ItemLookup.current;
         var index=lookup.index(); var spots=lookup.spots(p.item);
         List<RecipeInfo> recipes=index==null?List.of():index.recipes(p.item),uses=index==null?List.of():index.uses(p.item);
@@ -189,12 +189,16 @@ final class ItemInspector {
             else {
                 a.small(x,row,a.muted,ui("Locations"));
                 String label=ui("RelativeWeight"); a.small(end-a.width(a.label,label),row,a.muted,label); row+=27;
+                var names=new HashMap<String,Integer>();
+                for (var spot:spots) names.merge(location(spot),1,Integer::sum);
                 for (var spot:spots) {
-                    a.write(a.bold,x,row,a.ink,a.shorten(a.bold,location(spot),width-173));
-                    a.small(x,row+21,a.muted,a.shorten(a.label,spot.key(),width-173));
+                    String place=location(spot);
+                    if (names.get(place)>1) place+=" · "+LootSpotInfo.humanize(spot.key());
+                    a.write(a.bold,x,row,a.ink,a.shorten(a.bold,place,width-173));
+                    if (a.details()) a.small(x,row+21,a.muted,a.shorten(a.label,spot.key(),width-173));
                     String weight=number((float)spot.weight());
                     a.small(end-a.width(a.label,weight),row+3,a.sub,weight);
-                    a.bar(end-143,row+27,143,(float)(spot.weight()/spots.getFirst().weight()),a.sub);
+                    a.bar(end-143,row+24,143,ItemInspection.weight(spot.weight(),spots.getFirst().weight()),a.sub);
                     row+=44;
                 }
             }
@@ -225,7 +229,7 @@ final class ItemInspector {
                 String product=output==null?"":output.items().getFirst();
                 if (output!=null) {
                     a.icon(product,x+21,row+23,24,255);
-                    if (a.hit(x,row,42,46)) slot(product,(int)output.count(),"","","",false,x,end);
+                    if (a.hit(x,row,42,46)) slot(product,(int)output.count(),"","","",false);
                 }
                 a.text(x+46,row+5,hot?a.brass:a.ink,a.shorten(recipe.name(),width-82));
                 a.small(x+46,row+26,a.muted,a.shorten(a.label,product.isEmpty()?recipe.category():a.textures.name(product),width-84));
@@ -282,10 +286,10 @@ final class ItemInspector {
             if (!items.isEmpty()) {
                 String id=items.get(i); name=a.textures.name(id);
                 boolean hot=a.hit(x,y,right-x,40);
-                if (hot) { a.d.addRectFilled(x,y,right,y+40,a.card); slot(id,(int)count,"","","",false,x,end); }
+                if (hot) { a.d.addRectFilled(x,y,right,y+40,a.card); slot(id,(int)count,"","","",false); }
                 a.box(x,y+4,32,32,a.well,hot?a.ink:a.rim); a.icon(id,x+16,y+20,24,255);
             }
-            String tool=keep?"  ("+ui("Tool")+")":"";
+            String tool=keep?" ("+ui("Tool")+")":"";
             a.text(x+44,y+10,a.ink,a.shorten(name,right-x-52-a.width(tool))+tool);
             a.write(a.bold,end-a.width(a.bold,amount),y+10,a.ink,amount);
         }
@@ -313,7 +317,7 @@ final class ItemInspector {
         for (var r:list.entries()) {
             if (row>=bottom) break;
             if (row+48>=top) {
-                if (a.hit(x,row,end-x,47)) { a.d.addRectFilled(x,row,end,row+47,a.card); reward(r,table,x,end); }
+                if (a.hit(x,row,end-x,47)) { a.d.addRectFilled(x,row,end,row+47,a.card); reward(r,table); }
                 if (!r.icon().isBlank()) a.icon(r.icon(),x+22,row+23,32,255);
                 a.text(x+48,row+13,a.ink,a.shorten(a.itemName(r),end-x-140));
                 if (table.type()!=RewardType.ALL_TABLE) {
