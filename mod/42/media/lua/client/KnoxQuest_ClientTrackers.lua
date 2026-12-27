@@ -3,9 +3,10 @@ local function witness(a)
     local group=a.queueList[1]
     if not group then return end
     local outbound=a.srcContainer:isInCharacterInventory(a.character)
+    if not outbound and not KnoxQuestLootActive then return end
     if outbound==a.destContainer:isInCharacterInventory(a.character) then return end
     local parent=outbound and a.destContainer:getParent()
-    local deposit=parent and instanceof(parent,'IsoCompost') or false
+    local deposit=KnoxQuestLootActive and parent and instanceof(parent,'IsoCompost') or false
     local ids,batches={},{}
     for _,item in ipairs(group.items) do
         if #ids>=20 then break end
@@ -38,7 +39,7 @@ Events.OnGameStart.Add(function()
     class.knoxQuestHook=true
     class.checkQueueList=function(a)
         local result=check(a)
-        if KnoxQuestLootActive then pcall(witness,a) end
+        pcall(witness,a)
         return result
     end
     class.perform=function(a)

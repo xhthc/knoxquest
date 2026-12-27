@@ -146,6 +146,11 @@ end
 
 function K.target(t) return t.count or t.level or t.amount or 1 end
 
+function K.canRemove(p,item)
+    return not p:isEquipped(item) and not p:isAttachedItem(item)
+        and (not instanceof(item,'InventoryContainer') or item:getItemContainer():getItems():size()==0)
+end
+
 function K.weighted(entries, fraction)
     local total = 0
     for _,entry in ipairs(entries) do total=total+entry.weight end

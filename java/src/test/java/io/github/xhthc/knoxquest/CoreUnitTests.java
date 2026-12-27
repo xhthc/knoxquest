@@ -237,8 +237,10 @@ public final class CoreUnitTests {
         reject(()->store.readDraft("added",packet));
         store.receive("admin_snapshot","f:user=Alex;"); store.receive("editor_access","true:0:0"); store.drain(); passed++;
         var priorBook=store.getSnapshot().book();
+        eq(0L,store.installedRevision());
         Files.delete(index);
-        store.receive("admin_snapshot","f:user=Alex;p:offline=1;"); store.receive("editor_access","true:0:0"); store.drain();
+        store.receive("admin_snapshot","f:user=Alex;p:offline=1;"); eq(-1L,store.installedRevision());
+        store.receive("editor_access","true:0:0"); store.drain(); eq(-1L,store.installedRevision());
         eq(false,store.ready()); eq(true,priorBook==store.getSnapshot().book());
         eq(true,store.getSnapshot().errors().getFirst().contains("offline")); store.claimAll(); eq(null,store.poll());
         Files.writeString(index,old); passed++;
@@ -247,7 +249,7 @@ public final class CoreUnitTests {
         eq(false,store.ready()); eq(false,store.reload().errors().isEmpty()); eq(false,store.ready());
         Files.writeString(dir.resolve("lang/EN.json"),before);
         eq(1,store.reloadFromDisk(MOD,Set.of(),Map.of()).book().quests().size());
-        eq(true,store.ready()); eq(0L,store.packRevision()); passed++;
+        eq(true,store.ready()); eq(0L,store.packRevision()); eq(0L,store.installedRevision()); passed++;
         store.claimAll(); eq("claim_all:vanilla_b42",store.poll()); passed++;
         store.installUser(revised,true); store.reload();
         eq("Local",lang(store.document("offline"),"EN").get("name"));
@@ -765,6 +767,12 @@ public final class CoreUnitTests {
             choices.add(task); labels.add(ItemInspection.title(task,book,k->book.optional(k,"EN"),id->id,""));
         }
         eq(6,labels.size()); eq(true,ItemInspection.anyOne(choices));
+        for (var type:List.of(TaskType.CRAFT,TaskType.BUILD,TaskType.LOOT,TaskType.READ,TaskType.EAT)) {
+            boolean recipe=type==TaskType.CRAFT || type==TaskType.BUILD;
+            var task=new TaskSpec("timed",type,"","","",1,false,false,List.of(),Map.of("item","Base.Apple","window","20-4"));
+            String caption=ItemInspection.title(task,book,k->book.optional(k,"EN"),id->"Apple",recipe?"Recipe":"");
+            eq(true,caption.contains("20:00–4:00") && caption.contains(recipe?"Recipe":"Apple"));
+        } passed++;
         choices.add(new TaskSpec("required",TaskType.CHECKMARK,"","","",1,false,false,List.of(),Map.of()));
         eq(false,ItemInspection.anyOne(choices)); passed++;
         var arrows=new Book(MOD,book.theme(),List.of(),List.of(),List.of(),Map.of(),Map.of(),Map.of(),

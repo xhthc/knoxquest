@@ -190,14 +190,12 @@ public final class ItemLookup {
             var type=out.getResourceType();
             var map=type==ResourceType.Item?mapper(r,out,inputs):null;
             var results=new LinkedHashSet<String>();
-            if (map!=null) {
-                for (var rule:map.rules()) results.add(rule.result());
-                if (map.fallback()!=null) results.add(map.fallback());
-            } else if (type==ResourceType.Item && out.getOutputMapper()!=null) {
+            // Mapped results exist only on reachable input assignments in RecipeIndex.
+            if (map==null && type==ResourceType.Item && out.getOutputMapper()!=null) {
                 for (var item:out.getPossibleResultItems()) if (item!=null) results.add(item.getFullName());
             }
             var ids=List.copyOf(results);
-            String label=type==ResourceType.Fluid?created(out).label():ids.isEmpty()?out.getOriginalLine():"";
+            String label=type==ResourceType.Fluid?created(out).label():map==null && ids.isEmpty()?out.getOriginalLine():"";
             outputs.add(new OutputInfo(ids,label,out.getAmount(),out.getMaxAmount(),type==ResourceType.Fluid,
                     created(out.getCreateToItemScript()),map==null?Mapping.FIXED:Mapping.UNKNOWN,map));
         }

@@ -9,6 +9,11 @@ local function open(p,args)
 end
 
 local function add(context,player,item,square)
+    if not KnoxQuestShared.canRemove(player,item) then
+        local option=context:addOptionOnTop(getText('IGUI_KnoxQuest_EmptyCrate'),player,nil)
+        option.notAvailable=true
+        return
+    end
     local args={itemId=item:getID()}
     if square then args.x,args.y,args.z=square:getX(),square:getY(),square:getZ() end
     context:addOptionOnTop(getText('IGUI_KnoxQuest_OpenCrate'),player,open,args)

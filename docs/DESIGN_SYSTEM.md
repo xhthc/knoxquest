@@ -35,7 +35,7 @@ Right-click a node or blank space for actions. Drag nodes by their centers, zone
 
 ## Quest window [OFFLINE-VERIFIED]
 
-An all-optional task list shows **Complete 1 of N** in the heading and drops the optional note from each row. Unlabeled animal tasks use action verbs. Preserve specific instructions supplied by the author.
+An all-optional task list shows **Complete 1 of N** in the heading and drops the optional note from each row. Automatic captions include action verbs, item filters and time windows even when a recipe name is available. Preserve specific instructions supplied by the author. A disabled crate menu entry tells the player to empty and unequip the crate first.
 
 The centered window measures up to 804 px across. Prerequisites and follow-up quests sit flush against the sides and scroll independently. Empty lists occupy no hit area. The header shows the emblem, title, state, subtitle or chapter, repeat interval or countdown, Pin and Close. `VISIT` and `DRIVE` show Map only with coordinates. Descriptions scroll independently and support [inline formatting and links](PACK_FORMAT.md#phase-26-extensions-offline-verified).
 

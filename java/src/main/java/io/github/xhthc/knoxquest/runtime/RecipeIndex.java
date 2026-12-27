@@ -170,7 +170,6 @@ public final class RecipeIndex {
                 else out.set(i,o.select(null,Mapping.UNKNOWN));
                 results.addAll(out.get(i).items);
             }
-            outputs.removeAll(results);
             boolean ambiguous=false;
             for (var entry:row.getValue().entrySet()) if (entry.getValue().size()>1) {
                 ambiguous=true;
@@ -179,7 +178,7 @@ public final class RecipeIndex {
                     var variant=new ArrayList<>(out);
                     variant.set(i,out.get(i).select(id,Mapping.MATCHED));
                     var products=new HashSet<>(results);
-                    products.add(id); outputs.remove(id);
+                    products.add(id);
                     views.add(new View(recipe.view(in,variant),uses,products));
                 }
             }
@@ -191,8 +190,7 @@ public final class RecipeIndex {
             for (int i=0;i<out.size();i++) {
                 var o=out.get(i);
                 if (o.mapper==null) continue;
-                String fallback=o.mapper.fallback;
-                out.set(i,fallback!=null && outputs.contains(fallback)?o.select(fallback,Mapping.DEFAULT):o.select(null,Mapping.UNKNOWN));
+                out.set(i,o.select(null,Mapping.UNKNOWN));
             }
             views.add(new View(recipe.view(recipe.inputs,out),inputs,outputs));
         }

@@ -168,7 +168,7 @@ In Properties choose **+ Add language**, enter a new code and press Enter. Compl
 | `SKILL`, `KILL`, `SURVIVE`, `STAGE` | `perk` and `level`; player-attributed zombie deaths; `count` elapsed hours (`unit:"days"` for days); `stage` flag. |
 | `CRAFT`, `BUILD`, `REPAIR` | Optional `target`: recipe name, entity script name or `BARRICADE`, `GENERATOR`. Examples: `SawLogs`, `Wood_Crate_Lvl1`. Repair requires a condition increase. |
 | `ANIMAL` | `action`: `KILL`, `BUTCHER`, `PET`, `MILK`, `SHEAR`, `FEED`. Optional `animalType`. |
-| `EAT`, `READ`, `HEAL`, `FISH`, `LOOT` | Optional full `item`. A generic meal excludes smoking. Healing accepts `action` `BANDAGE`, `DISINFECT` or `STITCH`. Fishing counts fish picked up with a rod. Loot checks a nearby source and subsequent ownership, once per item ID. Moving items between carried bags or retrieving a recorded personal deposit gives no credit. |
+| `EAT`, `READ`, `HEAL`, `FISH`, `LOOT` | Optional full `item`. A generic meal excludes smoking. Healing accepts `action` `BANDAGE`, `DISINFECT` or `STITCH`. Fishing counts fish picked up with a rod. Loot checks a nearby source and subsequent ownership, once per item ID. Moving items between carried bags or retrieving a recorded personal deposit gives no credit, even when the deposit predates the task. Very large transfers can exceed the [server limits](API_CONTRACT_ZB_B4223.md#14-version-101-offline-verified). |
 | `FARM`, `HARVEST` | Optional crop `target`. Farming accepts `action` `SEED` or `WATER`. |
 | `DRIVE`, `VISIT` | Driver distance in world squares (`count`); visit a radius around `x`,`y` with optional `z`. A coordinate pair enables the map button for either type. |
 

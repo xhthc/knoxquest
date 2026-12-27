@@ -520,6 +520,7 @@
   "IGUI_KnoxQuest_MapTip": "Show the destination on the world map.",
   "IGUI_KnoxQuest_TrackerTip": "Progress updates as you play.",
   "IGUI_KnoxQuest_OpenCrate": "Open Reward Crate",
+  "IGUI_KnoxQuest_EmptyCrate": "Empty and unequip the crate first",
   "IGUI_KnoxQuest_DevComplete": "[DEV] Complete quest",
   "IGUI_KnoxQuest_Reset": "Reset progress",
   "IGUI_KnoxQuest_ConfirmReset": "Confirm reset",

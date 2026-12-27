@@ -209,6 +209,14 @@ public final class RecipeRegressionTests {
         check(a.outputs().getFirst().mapping()==Mapping.MATCHED,"matched branch");
     }
     private static void defaults() throws Exception {
+        var exhaustive=recipe("All mapped");
+        input(exhaustive,1,"Base.A");
+        var choices=output(exhaustive,1,"Base.Default");
+        rule(choices,"Base.B","Base.A"); rule(choices,"Base.Invalid","Base.Absent");
+        output(exhaustive,1,"Base.Fixed");
+        var full=index(exhaustive);
+        check(full.recipes("Base.B").size()==1 && full.recipes("Base.Fixed").size()==1,"lost valid outputs");
+        check(full.recipes("Base.Default").isEmpty() && full.recipes("Base.Invalid").isEmpty(),"unreachable output indexed");
         var recipe=recipe("Bags");
         input(recipe,1,"Base.Tarp","Base.Leather");
         var mapper=output(recipe,1,"Base.Pack");

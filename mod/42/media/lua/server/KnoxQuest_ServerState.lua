@@ -386,11 +386,6 @@ function S.emergency(p,c,packId,id)
     else S.delta(p,'progress_delta','e:'..key,math.ceil((due-now)/1000)) end
 end
 
-local function canRemove(p,item)
-    return not p:isEquipped(item) and not p:isAttachedItem(item)
-        and (not instanceof(item,'InventoryContainer') or item:getItemContainer():getItems():size()==0)
-end
-
 local function remove(p,item)
     local container=item:getContainer()
     container:Remove(item)
@@ -437,7 +432,7 @@ function S.openCrate(p,c,a)
     local item=p:getInventory():getItemById(id)
     local world,square
     if not item and a.x~=nil then item,world,square=crateAt(p,id,a) end
-    if not item or item:getFullType()~=record.item or item:getModData().KnoxQuestTable~=record.id or not canRemove(p,item)
+    if not item or item:getFullType()~=record.item or item:getModData().KnoxQuestTable~=record.id or not K.canRemove(p,item)
         or (not world and (not item:getContainer() or not item:getContainer():contains(item))) then return end
     local batch={}
     if not plan(p,batch,{type='RANDOM',tableId=record.id}) then return end
@@ -597,7 +592,7 @@ local function check(p,c,entry,items,submit,steps)
                 amount=math.min(target-found,fluid:getAmount())
             end
         end
-        if amount>0 and (not t.consume or canRemove(p,item)) then
+        if amount>0 and (not t.consume or K.canRemove(p,item)) then
             parts[#parts+1]={item=item,amount=amount,fluid=fluid}
             found=found+amount
             if fluid and target-found<=0.00001 then found=target end

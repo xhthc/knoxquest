@@ -240,9 +240,12 @@ function S.transfer(p,c,cmd,a)
     if count==0 or last~=count then return end
     local now=getTimestampMs()
     if isServer() then
-        if not c.transferAt or now<c.transferAt or now-c.transferAt>=1000 then c.transferAt,c.transferIds=now,0 end
-        c.transferIds=c.transferIds+count
-        if c.transferIds>128 then return end
+        -- Source bursts must not exhaust the allowance for their own confirmations.
+        if not c.transferAt or now<c.transferAt or now-c.transferAt>=1000 then
+            c.transferAt,c.transferIds=now,{loot_source=0,loot=0}
+        end
+        c.transferIds[cmd]=c.transferIds[cmd]+count
+        if c.transferIds[cmd]>128 then return end
     end
     c.sources=c.sources or {}
     local pending=0
@@ -257,7 +260,7 @@ function S.transfer(p,c,cmd,a)
     local index=S.index(c)
     local deposit=a.deposit==true
     local outbound=deposit or a.outbound==true
-    if not index.LOOT and not (deposit and index.compost) then return end
+    if not outbound and not index.LOOT then return end
     if type(a.x)~='number' or type(a.y)~='number' or a.x~=math.floor(a.x) or a.y~=math.floor(a.y)
         or a.z~=math.floor(p:getZ()) or not ((a.x-p:getX())^2+(a.y-p:getY())^2<=16) then return end
     local sq=getCell():getGridSquare(a.x,a.y,a.z)

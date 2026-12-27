@@ -243,6 +243,7 @@ task.consume=nil
 local incoming={'submit_task:ex_welcome:t_read_intro','claim_reward:ex_welcome:r0'}
 local replies={}
 KnoxQuestBridge={isOverlayOpen=function() return false end, disconnect=function() end,
+    installedRevision=function() return '0' end,
     suppressAllAutoclaim=function() return true end,
     pollIntent=function() return table.remove(incoming,1) end,
     receive=function(cmd,data) replies[cmd]=data end}
@@ -1785,7 +1786,11 @@ local function editor()
     assert(wire.submit_task==0 and wire.claim_reward==1 and wire.claim_all==2 and wire.editor_complete==1 and wire.editor_reset==2
         and wire.claim_emergency_item==1 and wire.check_inventory==0 and wire.team_accept==2,'queued intent acquired a different revision')
     client=true; KnoxQuestIntent(p,'open_crate',{itemId=1}); assert(wire.open_crate==2)
-    local bridge=KnoxQuestBridge; KnoxQuestBridge=nil; KnoxQuestIntent(p,'loot',{itemId=1}); assert(wire.loot==0)
+    function KnoxQuestBridge.installedRevision() return '-1' end
+    wire={}
+    KnoxQuestIntent(p,'check_inventory',{}); KnoxQuestIntent(p,'open_crate',{itemId=1}); KnoxQuestIntent(p,'request_sync',{})
+    assert(wire.check_inventory==nil and wire.open_crate==nil and wire.request_sync~=nil,'009 direct commands before catalog acceptance')
+    local bridge=KnoxQuestBridge; KnoxQuestBridge=nil; KnoxQuestIntent(p,'loot',{itemId=1}); assert(wire.loot==nil)
     KnoxQuestBridge=bridge; KnoxQuestBridge.installedRevision=nil; client=false; sendClientCommand=relay
     sendServerCommand=original
     D.include('Story:extra;')
@@ -2012,6 +2017,10 @@ local function phase52()
             request=nil
             if event.fire then event.fire(0,context,selection,false) end
             local first=context.options[1]
+            if not id then
+                verify(first.notAvailable and not first.onSelect and first.name=='IGUI_KnoxQuest_EmptyCrate',label)
+                return
+            end
             if first.onSelect then first.onSelect(first.target,unpack(first.args)) end
             verify(#context.options==2 and first.name=='IGUI_KnoxQuest_OpenCrate' and request and request[1]==owner
                 and request[2]=='KnoxQuest' and request[3]=='open_crate' and request[4].itemId==id
@@ -2019,6 +2028,9 @@ local function phase52()
         end
         local pane,world=Events.OnFillInventoryObjectContextMenu,Events.OnFillWorldObjectContextMenu
         menu('inventory menu top',pane,{bags,nested},nested.id)
+        nested.held=true; menu('001 equipped crate menu',pane,{nested}); nested.held=nil
+        nested.class,nested.child='InventoryContainer',container(); nested.child:AddItem(instanceItem('Base.Nails'))
+        menu('001 nonempty crate menu',pane,{nested}); nested.class,nested.child=nil,nil
         local floorPane=container()
         floorPane:AddItem(floor)
         menu('loot floor menu top',pane,{floor},floor.id,100,200,1)
@@ -2348,6 +2360,13 @@ local function transferEvidence()
     D.order,D.quests={q},{bulk=q}
     local c,bag=S.context(who),who:getInventory()
     local shelf,bin=container(),container()
+    do
+        c.trackLoot=true
+        D.order={}; S.snapshot(who,c)
+        assert(not packets.snapshot.trackLoot,'008 snapshot should disable loot')
+        D.order={q}; packets.track_loot=nil; S.refresh(who,c)
+        assert(packets.track_loot and packets.track_loot.enabled and packets.track_loot.deltaSeq==1,'008 unlock after disabled snapshot')
+    end
     local square={getX=who.getX,getY=who.getY,getZ=who.getZ}
     function square:getWorldObjects() return list({}) end
     function square:getStaticMovingObjects() return list({}) end
@@ -2396,8 +2415,10 @@ local function transferEvidence()
         sent=sent+1
         Events.OnClientCommand.fire(module,cmd,actor,args)
     end
+    KnoxQuestLootActive=false; D.order={}
     ISInventoryTransferAction.checkQueueList(action)
-    check(c.group.seen[tostring(own.id)] and not c.sources[own.id],'031 missing outbound ownership')
+    KnoxQuestLootActive=true; D.order={q}
+    check(c.group.seen[tostring(own.id)] and not c.sources[own.id],'031 missing outbound ownership before unlock')
     move(own,shelf); source(own); move(own,bag); take(own)
     check(not c.sources[own.id] and c.group.seen[tostring(own.id)] and found()==1,'031 returned shelf item')
     local drop=bag:AddItem(instanceItem('Base.Nails'))
@@ -2424,7 +2445,7 @@ local function transferEvidence()
     end
     local function bulk(src,dest)
         action.srcContainer,action.destContainer,action.queueList=src,dest,{}
-        for j=1,2 do
+        for j=1,4 do
             local items={}
             for i=1,20 do items[i]=src:AddItem(instanceItem('Base.Apple')) end
             action.queueList[j]={items=items}
@@ -2432,12 +2453,12 @@ local function transferEvidence()
         time=time+1100; sent=0
         for i=1,16 do intent('unrelated',{}) end
         ISInventoryTransferAction.checkQueueList(action)
-        ISInventoryTransferAction.perform(action); ISInventoryTransferAction.perform(action)
-        check(sent==4,'007 two groups used '..sent..' commands')
+        for i=1,4 do ISInventoryTransferAction.perform(action) end
+        check(sent==8,'007 four groups used '..sent..' commands')
     end
     local start=found()
-    bulk(shelf,bag); check(found()==start+40,'007 incomplete bulk pickup')
-    bulk(bag,bin); check(c.progress['bulk:put']==40,'007 incomplete bulk compost')
+    bulk(shelf,bag); check(found()==start+80,'007 incomplete bulk pickup')
+    bulk(bag,bin); check(c.progress['bulk:put']==80,'007 incomplete bulk compost')
     time=time+1100
     start=found()
     local ids={}

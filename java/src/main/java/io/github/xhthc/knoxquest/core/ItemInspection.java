@@ -97,27 +97,24 @@ public final class ItemInspection {
     public static String title(TaskSpec task,Book book,Function<String,String> tr,Function<String,String> name,String resource) {
         String key="IGUI_KnoxQuest_"+task.type(),label=tr.apply(task.labelKey()).strip();
         if (!label.isBlank() && book.strings().values().stream().noneMatch(dict->label.equalsIgnoreCase(dict.get(key)))) return label;
-        if (task.type()==TaskType.ITEM) {
-            var ids=accepted(task);
-            return name.apply(ids.getFirst())+(ids.size()>1?" (+"+(ids.size()-1)+")":"");
-        }
-        if (resource.isBlank()) {
-            String caption=tr.apply(key);
-            var params=task.params();
-            if (params.get("action") instanceof String action) {
-                String text=tr.apply(task.type()==TaskType.ANIMAL && action.equals("KILL")?"IGUI_KnoxQuest_Slaughter":"IGUI_KnoxQuest_Inspector_"+action);
-                if (!text.isBlank()) caption=text;
-            }
-            if (params.get("animalType") instanceof String type) caption+=" · "+type;
-            if ("CRAWLER".equals(params.get("target"))) caption+=" · "+tr.apply("IGUI_KnoxQuest_Inspector_CRAWLER");
-            if (params.get("window") instanceof String window) caption+=" · "+window.replace("-",":00–")+":00";
-            if (task.type()==TaskType.SURVIVE) caption+=" · "+tr.apply("IGUI_KnoxQuest_Inspector_"+params.getOrDefault("unit","hours"));
-            return caption;
-        }
-        return switch(task.type()) {
+        var params=task.params();
+        String caption=resource.isBlank()?tr.apply(key):switch(task.type()) {
             case FLUID -> resource+"  "+task.target()+" "+tr.apply("IGUI_KnoxQuest_Litre");
             case SKILL -> resource+"  "+task.target();
             default -> resource;
         };
+        if (params.get("action") instanceof String action) {
+            String text=tr.apply(task.type()==TaskType.ANIMAL && action.equals("KILL")?"IGUI_KnoxQuest_Slaughter":"IGUI_KnoxQuest_Inspector_"+action);
+            if (!text.isBlank() && !text.equals(resource)) caption=resource.isBlank()?text:text+" · "+caption;
+        }
+        if (params.containsKey("item") || params.containsKey("items")) {
+            var ids=accepted(task);
+            if (!ids.isEmpty()) caption=(task.type()==TaskType.ITEM?"":caption+" · ")+name.apply(ids.getFirst())+(ids.size()>1?" (+"+(ids.size()-1)+")":"");
+        }
+        if (params.get("animalType") instanceof String type) caption+=" · "+type;
+        if ("CRAWLER".equals(params.get("target"))) caption+=" · "+tr.apply("IGUI_KnoxQuest_Inspector_CRAWLER");
+        if (params.get("window") instanceof String window) caption+=" · "+window.replace("-",":00–")+":00";
+        if (task.type()==TaskType.SURVIVE) caption+=" · "+tr.apply("IGUI_KnoxQuest_Inspector_"+params.getOrDefault("unit","hours"));
+        return caption;
     }
 }

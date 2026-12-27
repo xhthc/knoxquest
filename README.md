@@ -12,7 +12,7 @@ The project was inspired by **Minecraft's FTB Quests**. It is an independent, cl
 
 ## Screenshots
 
-These 1920 × 1080 screenshots show the English interface in `v1.0.1`. The offline renderer uses the public `vanilla_b42` guide and `starter_pack` template, simulated progress and a sample of vanilla recipes.
+These 1920 × 1080 screenshots show the English interface in `v1.0.1`. The offline renderer uses the public `vanilla_b42` guide and `starter_pack` template, simulated progress and a sample based on the vanilla `MakeJar` recipe.
 
 | Quest graph | Quest details and rewards |
 | :---: | :---: |
@@ -43,7 +43,7 @@ Default keybind is **F9** (configurable to `F9`, `K`, `J`, `F8`, or `Home` in Se
 
 KnoxQuest splits rendering from authoritative game logic:
 
-- **Client (`KnoxQuest_Client.jar`):** Java 21 bytecode loaded through ZombieBuddy `2.3.4+`. Renders with Dear ImGui inside an isolated `ImGuiContext` and `ImFontAtlas` on the RenderThread (`ImGuiImplGl3("#version 130")`, FBO save/restore, no `ImGuiImplGlfw`, chained GLFW char/scroll callbacks). Coexists cleanly with **Project Viewpoint `0.1.7.2`** via a lightweight Lua popup anchor.
+- **Client (`KnoxQuest_Client.jar`):** Java 21 bytecode loaded through ZombieBuddy `2.3.4+`. Renders with Dear ImGui inside an isolated `ImGuiContext` and `ImFontAtlas` on the RenderThread (`ImGuiImplGl3("#version 130")`, FBO save/restore, no `ImGuiImplGlfw`, chained GLFW char/scroll callbacks). A Lua popup tells **Project Viewpoint `0.1.7.2`** when the book is open. Input handling with Viewpoint still needs an in-game test.
 - **Dedicated Server (pure Lua):** ZombieBuddy skips `media/java/client/` on servers. All progress tracking, hand-in validation, team state, draft storage, and reward grants live in `mod/42/media/lua/{shared,server}/`.
 - **External JSON packs:** quest graphs, chapter groups, reward tables, translations, settings, and `theme.json` live outside `KnoxQuest_Client.jar`. Editing quests leaves the JAR SHA-256 unchanged, so players do not get repeated `mod_approvals.json` prompts.
 
@@ -104,6 +104,8 @@ Still open for v1.1:
 
 - Craft tasks can miss secondary products. Use explicit `COMPOST` tasks. Driver arrival checks can ignore time and vehicle filters.
 - Large clipboard codes can exceed the native buffer. Use ZIP for large transfers. Check the destination chapter, placement and task order after pasting. The main menu item picker can be empty.
+- Importing a pack whose ID belongs to an installed mod can fail without offering **Rename**. Give the copy a unique ID before importing it.
+- If the game recreates its GLFW window, text input, scrolling and clicks can stop working. The first menu frame can show the default theme before your settings load.
 - Long prerequisite names can be cut short at high UI scale. Game item names may stay in the previous language until reconnect. Pins and camera positions can carry over between worlds with matching IDs. A reward preview can omit a bottle's contents.
 
 ## Repository Layout

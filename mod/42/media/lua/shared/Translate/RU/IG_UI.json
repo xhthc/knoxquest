@@ -519,6 +519,7 @@
   "IGUI_KnoxQuest_MapTip": "Показать место на карте.",
   "IGUI_KnoxQuest_TrackerTip": "Прогресс обновляется во время игры.",
   "IGUI_KnoxQuest_OpenCrate": "Открыть ящик с наградой",
+  "IGUI_KnoxQuest_EmptyCrate": "Сначала опустошите и снимите ящик",
   "IGUI_KnoxQuest_RewardReceived": "Получено",
   "IGUI_KnoxQuest_DevComplete": "[DEV] Завершить",
   "IGUI_KnoxQuest_Reset": "Сбросить прогресс",

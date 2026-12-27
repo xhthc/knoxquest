@@ -7,7 +7,7 @@ KnoxQuestBridgeLua.anchor = nil
 KnoxQuestBridgeLua.wasOpen = false
 
 local player, synced, parts, retry, folders = nil, false, {}, 0, nil
-local resumeSpeed,drain,upload
+local resumeSpeed,drain,upload,checkInventory
 local downloads={}
 local receipts={}
 local K=KnoxQuestShared
@@ -74,11 +74,12 @@ end
 
 -- Direct tracker and context-menu actions originate now. Queued Java intents carry their own revision.
 function KnoxQuestIntent(p,cmd,args)
-    if args.revision==nil then
-        local bridge=KnoxQuestBridge
-        args.revision=bridge and bridge.installedRevision and tonumber(bridge.installedRevision()) or 0
-    end
+    local bridge=KnoxQuestBridge
+    local revision=bridge and bridge.installedRevision and tonumber(bridge.installedRevision()) or -1
+    if revision<0 and cmd~='request_sync' then return false end
+    args.revision=math.max(0,revision)
     send(p,cmd,args)
+    return true
 end
 
 local function deliver(part)
@@ -163,7 +164,7 @@ function KnoxQuestReceive(module,cmd,args,recipient)
             if first then
                 for _,part in pairs(downloads) do if part.received==part.total then deliver(part) end end
             end
-            if first and KnoxQuestBridge.isOverlayOpen() and isClient() then KnoxQuestIntent(player,'check_inventory',{}) end
+            if first and isClient() then checkInventory=true end
         elseif args.deltaSeq and args.data then
             KnoxQuestBridge.receive('delta',tostring(args.deltaSeq)..':'..cmd..':'..args.data)
         elseif cmd=='reward_delivered' then
@@ -194,6 +195,7 @@ local function disconnect()
     player, synced, parts, retry, folders = nil, false, {}, 0, nil
     sequence,wanted,attempts,checkAt=0,0,0,nil
     lootSeq=0
+    checkInventory=nil
     upload,downloads=nil,{}
     receipts={}
     pauseBook()
@@ -329,7 +331,9 @@ local function onTick()
                     KnoxQuestIntent(player,'request_sync',{})
                 else checkAt=nil end
             end
-            if isOpen and not KnoxQuestBridgeLua.wasOpen then KnoxQuestIntent(player,'check_inventory',{}) end
+            if isOpen and (checkInventory or not KnoxQuestBridgeLua.wasOpen) then
+                checkInventory=not KnoxQuestIntent(player,'check_inventory',{})
+            end
             drain(bridge)
         end
     end

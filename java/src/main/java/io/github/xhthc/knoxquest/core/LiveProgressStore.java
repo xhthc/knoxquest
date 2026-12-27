@@ -44,7 +44,7 @@ public final class LiveProgressStore extends SnapshotStore {
         // A disk-only announcement at the installed revision has no network retry timer.
         if (incomingUsers!=null && announced==revision && receiving==revision) {
             var retry=reloadFromDisk(root,mods,roots,publishedPacks,incomingUsers,true);
-            if (retry.errors().isEmpty()) incomingUsers=null;
+            if (retry.errors().isEmpty()) { incomingUsers=null; rendered.accepted=rendered.processed; }
             return retry;
         }
         return super.reloadFromDisk(root,mods,roots);
@@ -61,6 +61,7 @@ public final class LiveProgressStore extends SnapshotStore {
         else requestReload(change,PackWriter.id(((Map<?,?>)data.get("pack")).get("id")));
     }
     private void requestReload(PackWriter.Revision change,String pack) {
+        rendered.accepted=-1;
         localSave=change; localPack=pack; localVersion=revision+1; action("editor_reload",pack);
     }
     public boolean saveMenu(String pack,Map<String,Object> data) throws IOException {
@@ -86,9 +87,16 @@ public final class LiveProgressStore extends SnapshotStore {
     }
     public boolean canEdit() { return active() && editAccess; }
     public long packRevision() { return revision; }
+    public long installedRevision() {
+        var session=current;
+        return session.accepted==session.requested?revision:-1;
+    }
     public long generation() { return generation; }
     public Reply editorReply() { return editor.poll(); }
     private static final class Session {
+        // A disk pack list can change without a revision bump. Acknowledge the exact snapshot.
+        volatile long requested,accepted=-1;
+        long processed;
         final ConcurrentLinkedQueue<String> intents=new ConcurrentLinkedQueue<>();
         final ConcurrentLinkedQueue<Reply> replies=new ConcurrentLinkedQueue<>();
     }
@@ -109,7 +117,11 @@ public final class LiveProgressStore extends SnapshotStore {
     public LiveProgressStore() { serverDone=new HashSet<>(); }
     public String poll() { return current.intents.poll(); }
     public void disconnect() { current=new Session(); }
-    public void receive(String type,String data) { current.replies.add(new Reply(type,data)); }
+    public void receive(String type,String data) {
+        var session=current;
+        if (type.equals("snapshot") || type.equals("admin_snapshot")) session.requested++;
+        session.replies.add(new Reply(type,data));
+    }
     public boolean pending() { return rendered!=current || !current.replies.isEmpty() || resyncAt!=0 && System.nanoTime()>=resyncAt; }
     public boolean needsBook() { return !active() && !current.replies.isEmpty(); }
     @Override public boolean active() { return !mainMenu && connected && rendered==current; }
@@ -194,6 +206,7 @@ public final class LiveProgressStore extends SnapshotStore {
             String[] tokens=reply.data().split(";");
             switch (reply.type()) {
                 case "snapshot", "admin_snapshot" -> {
+                    rendered.processed++;
                     if (serverUsers!=null) {
                         var ids=new HashSet<String>();
                         for (String token:tokens) if (token.matches("p:[a-z0-9_]{1,64}=1")) ids.add(token.substring(2,token.length()-2));
@@ -277,6 +290,7 @@ public final class LiveProgressStore extends SnapshotStore {
             rendered.intents.add("request_sync"); resyncAt=System.nanoTime()+5_000_000_000L;
         }
         if (dirty || !delivered.isEmpty()) publish(notify,delivered);
+        rendered.accepted=active() && ready()?rendered.processed:-1;
     }
 
     private void notice(Reply message) {
