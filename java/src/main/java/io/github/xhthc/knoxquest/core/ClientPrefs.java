@@ -26,6 +26,7 @@ public final class ClientPrefs {
         return ready?null:"EditorSync";
     }
     public String canvasPattern="none", notificationStyle="toast", pinnedHudMode="full";
+    public String notifications(boolean multiplayer) { return !multiplayer && notificationStyle.equals("chat")?"toast":notificationStyle; }
     public float canvasOpacity=1, pinnedHudScale=1;
     public boolean pauseInSingleplayer, suppressAllAutoclaim;
     public float uiScale=1, x=.98f, y=.23f;

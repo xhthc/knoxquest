@@ -14,7 +14,7 @@ public final class Patch_KeyboardState {
 
     @Patch.OnExit
     public static void onExit(@Patch.Argument(0) int key, @Patch.Return(readOnly = false) boolean result) {
-        if (result && KnoxQuestOverlay.shouldSwallowInput()) {
+        if (KnoxQuestOverlay.shouldSwallowKey(key,result)) {
             result = false;
         }
     }

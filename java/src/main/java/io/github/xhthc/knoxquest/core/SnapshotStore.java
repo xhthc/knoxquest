@@ -157,6 +157,11 @@ public class SnapshotStore implements ProgressStore {
                 }
                 ids=accepted;
             }
+            if (allowed!=null && !allowed.isEmpty()) {
+                var missing=new TreeSet<>(allowed);
+                for (String id:ids) if (path.resolve(id).equals(loader.directories.get(id))) missing.remove(id);
+                if (!missing.isEmpty()) throw new IOException("Missing server packs: "+String.join(", ",missing));
+            }
             if (catalog!=null && !problems.isEmpty() && !ids.containsAll(indexed)) throw new IOException(problems.getFirst());
             users=path; indexed=Set.copyOf(ids); serverUsers=allowed;
             if (book != null && previewOnly()) {

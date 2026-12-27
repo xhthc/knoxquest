@@ -1,6 +1,7 @@
 package io.github.xhthc.knoxquest.core;
 
 import io.github.xhthc.knoxquest.core.QuestModel.*;
+import io.github.xhthc.knoxquest.runtime.RecipeIndex.LootSpotInfo;
 import java.util.*;
 import java.util.function.Function;
 
@@ -13,6 +14,44 @@ public final class ItemInspection {
     public static String stack(int count) { return count>1?Integer.toString(count):""; }
     public static boolean details(boolean shift,boolean editing,boolean diagnostics) { return shift || editing || diagnostics; }
     public static float weight(double value,double max) { return (float)Math.sqrt(value/max); }
+    private static final List<String> BINS=List.of("TruckBed","GloveBox","SeatFront","SeatRear","Seat","TrunkHeavy","TrunkSports","TrunkStandard","Trunk");
+    public static String location(LootSpotInfo spot,Function<String,String> tr) {
+        String[] parts=spot.key().split("\\|");
+        String source=parts.length==0?"":parts[0];
+        if (source.equals("Floor:Generator")) return tr.apply("FloorGeneratorHint");
+        String exact=tr.apply(source);
+        if (!exact.isBlank()) return exact;
+        if (source.startsWith("Vehicle:")) {
+            String id=source.substring(8);
+            for (String bin:BINS) if (id.endsWith(bin)) {
+                String vehicle=tr.apply("Vehicle_"+id.substring(0,id.length()-bin.length()));
+                return (vehicle.isEmpty()?tr.apply("Vehicle"):vehicle)+" · "+tr.apply(bin);
+            }
+            return tr.apply("Vehicle");
+        }
+        String bin="";
+        for (String part:parts) {
+            int colon=part.indexOf(':');
+            if (colon<1) continue;
+            String room=tr.apply("Room_"+part.substring(0,colon));
+            String container=tr.apply("Bin_"+part.substring(colon+1));
+            if (!room.isEmpty()) return container.isEmpty() || room.equalsIgnoreCase(container)?room:room+" · "+container;
+            if (bin.isEmpty()) bin=container;
+        }
+        String words=LootSpotInfo.humanize(source);
+        String category=new LootSpotInfo(source,spot.weight()).location(tr);
+        if (category.equals(words)) category=tr.apply(words.split(" ",2)[0]);
+        if (category.isBlank()) return bin.isEmpty()?tr.apply("Unknown"):bin;
+        return bin.isEmpty() || category.equalsIgnoreCase(bin)?category:category+" · "+bin;
+    }
+    public static <T> String previewPlaces(boolean craftable,List<T> spots,Function<T,String> location) {
+        var places=new LinkedHashSet<String>();
+        for (var spot:spots) {
+            places.add(location.apply(spot));
+            if (places.size()==(craftable?2:4)) break;
+        }
+        return String.join(", ",places);
+    }
     public static float anchor(float cursor,float size,float screen) {
         float pos=cursor+14;
         if (pos+size>screen-8) pos=cursor-14-size;
@@ -50,6 +89,11 @@ public final class ItemInspection {
         return List.copyOf(items);
     }
 
+    public static boolean anyOne(List<TaskSpec> tasks) {
+        for (var task:tasks) if (!task.optional()) return false;
+        return !tasks.isEmpty();
+    }
+
     public static String title(TaskSpec task,Book book,Function<String,String> tr,Function<String,String> name,String resource) {
         String key="IGUI_KnoxQuest_"+task.type(),label=tr.apply(task.labelKey()).strip();
         if (!label.isBlank() && book.strings().values().stream().noneMatch(dict->label.equalsIgnoreCase(dict.get(key)))) return label;
@@ -57,7 +101,19 @@ public final class ItemInspection {
             var ids=accepted(task);
             return name.apply(ids.getFirst())+(ids.size()>1?" (+"+(ids.size()-1)+")":"");
         }
-        if (resource.isBlank()) return tr.apply(key);
+        if (resource.isBlank()) {
+            String caption=tr.apply(key);
+            var params=task.params();
+            if (params.get("action") instanceof String action) {
+                String text=tr.apply(task.type()==TaskType.ANIMAL && action.equals("KILL")?"IGUI_KnoxQuest_Slaughter":"IGUI_KnoxQuest_Inspector_"+action);
+                if (!text.isBlank()) caption=text;
+            }
+            if (params.get("animalType") instanceof String type) caption+=" · "+type;
+            if ("CRAWLER".equals(params.get("target"))) caption+=" · "+tr.apply("IGUI_KnoxQuest_Inspector_CRAWLER");
+            if (params.get("window") instanceof String window) caption+=" · "+window.replace("-",":00–")+":00";
+            if (task.type()==TaskType.SURVIVE) caption+=" · "+tr.apply("IGUI_KnoxQuest_Inspector_"+params.getOrDefault("unit","hours"));
+            return caption;
+        }
         return switch(task.type()) {
             case FLUID -> resource+"  "+task.target()+" "+tr.apply("IGUI_KnoxQuest_Litre");
             case SKILL -> resource+"  "+task.target();

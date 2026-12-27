@@ -37,20 +37,30 @@ final class AtlasEditor {
         this(atlas,store,atlas.currentPack(),null);
     }
     AtlasEditor(FieldAtlas atlas,LiveProgressStore store,String id,Map<String,Object> imported) {
+        this(atlas,store,id,imported,null);
+    }
+    AtlasEditor(FieldAtlas atlas,LiveProgressStore store,String id,Map<String,Object> imported,LiveProgressStore.Draft draft) {
         a=atlas; this.store=store; initial=a.camera.position(); pack=id;
         chapter=imported==null?a.chapter.id():(String)rows(imported,"chapters").getFirst().get("id");
         preview=a.book; revision=store.packRevision(); generation=store.generation();
         mp=a.multiplayer; offline=a.menuEdit();
         var data=imported==null?store.document(pack):imported;
-        session=new EditSession(data);
-        try { preview=store.validate(pack,data); } catch (Exception problem) { fail(problem); }
-        if (imported!=null && !offline) {
+        if (draft!=null) loaded(draft);
+        else {
+            session=new EditSession(data);
+            try { preview=store.validate(pack,data); } catch (Exception problem) { fail(problem); }
+        }
+        if (imported!=null && draft==null && !offline) {
             session.unsaved();
             if (mp) status=ui("SaveFirst");
             else { pending=session.beginSave(); status=ui("Pending"); }
         }
         if (!offline && a.items.isEmpty()) store.action("local_editor_catalog","");
         a.fit=true;
+    }
+    private void loaded(LiveProgressStore.Draft draft) {
+        preview=draft.preview(); session=new EditSession(draft.data());
+        revision=draft.revision(); token=draft.token(); status=ui("Loaded"); resetSelection();
     }
     private void fail(Exception ex) { status=error=Objects.toString(ex.getMessage(),ex.getClass().getSimpleName()); }
     private String ui(String name) { return a.ui("Editor"+name); }
@@ -144,16 +154,13 @@ final class AtlasEditor {
                     status=ui(session.dirty()?"SaveFirst":"Saved");
                 }
                 case "editor_draft" -> {
-                    String[] info=text.split(":",4);
-                    if (!loading || !pack.equals(info[0])) return;
+                    if (!loading || !text.startsWith(pack+":")) return;
                     loading=false;
-                    var data=MiniJson.parseObject(info[3]);
-                    preview=store.validate(pack,data); session=new EditSession(data);
-                    revision=Long.parseLong(info[1]); token=info[2]; status=ui("Loaded"); resetSelection();
+                    loaded(store.readDraft(pack,text));
                 }
                 case "pack_published" -> {
                     pending=null; token="";
-                    if (!session.dirty() && inspector==null) {
+                    if (!session.dirty() && inspector==null && store.hasPack(pack)) {
                         var data=store.document(pack); preview=store.validate(pack,data);
                         revision=store.packRevision(); session=new EditSession(data); resetSelection(); status=ui("Published");
                     } else status=ui("Conflict");
@@ -196,8 +203,7 @@ final class AtlasEditor {
                 status=ui("ReadOnly"); open("","","SaveCopy","ExportZip","Cancel"); return;
             }
             if (offline) {
-                var change=PackWriter.save(packs,pack,data,store.document(pack).keySet());
-                if (!store.reload().errors().isEmpty()) { change.rollback(); store.reload(); throw new IOException(ui("ReloadFailed")); }
+                if (!store.saveMenu(pack,data)) throw new IOException(ui("RolledBack"));
                 session.beginSave().run(); status=ui("Saved"); return;
             }
             store.saveLocal(packs,pack,data);
@@ -213,7 +219,7 @@ final class AtlasEditor {
         form=data; error=""; inspector=new EditorInspector(a,data,type,target);
     }
     private void run(String action) {
-        if (!allowed() || inventoryChapter!=null || loading
+        if (!allowed() || (inventoryChapter!=null || loading) && !action.equals("ExportZip")
                 || pending!=null && (action.equals("Load") || action.equals("Exit"))) return;
         menu=List.of(); error="";
         if (disabled(action)) { status=ui("WorldOnly"); return; }
@@ -352,6 +358,22 @@ final class AtlasEditor {
     void draw() {
         if (mp && (pending!=null || loading) && System.nanoTime()-sentAt>35_000_000_000L) {
             pending=null; loading=false; status=ui("Timeout");
+        }
+        if (!offline && !store.ready()) {
+            a.box(0,0,a.w,a.h,a.panel,a.rim);
+            float x=(a.w-640)/2,y=a.h/2;
+            a.text(x,y-70,a.ink,a.shorten(ui("Recovery"),640));
+            var errors=store.getSnapshot().errors();
+            if (!errors.isEmpty()) a.small(x,y-38,a.sub,a.shorten(a.label,errors.getFirst(),640));
+            if (!menu.contains("Discard")) menu=List.of();
+            a.blocked=!menu.isEmpty();
+            if (a.button(x,y,214,36,ui("ExportZip"),false,true)) run("ExportZip");
+            if (a.button(x+224,y,195,36,a.ui("Reload")+"  Ctrl+R",false,true)) store.retryCatalog();
+            if (a.button(x+429,y,211,36,ui("Exit"),false,!busy())) run("Exit");
+            if (!status.isEmpty()) a.small(x,y+52,a.sub,a.shorten(a.label,status,640));
+            a.blocked=false;
+            if (!menu.isEmpty()) popup();
+            return;
         }
         a.book=preview;
         a.chapter=preview.chapters().stream().filter(c->c.id().equals(chapter)).findFirst().orElseGet(()->{

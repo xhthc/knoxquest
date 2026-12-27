@@ -12,6 +12,7 @@ import io.github.xhthc.knoxquest.core.QuestModel.FontFiles;
 import io.github.xhthc.knoxquest.core.QuestModel.ThemeData;
 import io.github.xhthc.knoxquest.core.ClientPrefs;
 import io.github.xhthc.knoxquest.core.LiveProgressStore;
+import io.github.xhthc.knoxquest.core.Navigation;
 import io.github.xhthc.knoxquest.runtime.ItemTextureCache;
 import io.github.xhthc.knoxquest.runtime.ModPathResolver;
 import io.github.xhthc.knoxquest.runtime.ViewpointCompat;
@@ -96,6 +97,7 @@ public final class KnoxQuestOverlay {
     private static boolean prevToggle;
     private static ClientPrefs startupPrefs;
     private static boolean prevEsc;
+    private static final Navigation.Escape escape=new Navigation.Escape();
     private static boolean prevReloadChord;
     private static boolean prevDiagChord;
     private static boolean prevSearch, prevBack, prevEnter, prevHome;
@@ -138,6 +140,19 @@ public final class KnoxQuestOverlay {
 
     public static boolean shouldSwallowInput() {
         return isOpen() && !gameTyping();
+    }
+
+    public static boolean shouldSwallowKey(int key,boolean down) {
+        return key==org.lwjglx.input.Keyboard.KEY_ESCAPE && escape.swallow(down) || down && shouldSwallowInput();
+    }
+
+    private static void pollEscape(boolean pressed) {
+        if (!pressed && prevEsc) escape.released();
+        if (pressed && !prevEsc && shouldSwallowInput() && !ATLAS.escape()) {
+            escape.consume();
+            open=false;
+        }
+        prevEsc=pressed;
     }
 
     private static boolean gameTyping() {
@@ -285,20 +300,14 @@ public final class KnoxQuestOverlay {
         allowed=langInitialized?ATLAS.canOpen():startupPrefs.canOpen(ATLAS.inGame);
         int key=toggleCode(langInitialized?ATLAS.toggleKey():startupPrefs.toggleKey);
         pollToggle(down(window,key));
+        pollEscape(down(window,GLFW.GLFW_KEY_ESCAPE));
 
         if (!shouldSwallowInput()) {
             editChord=0;
-            prevEsc = false;
             prevReloadChord = false;
             prevDiagChord = false;
             return;
         }
-
-        boolean esc = GLFW.glfwGetKey(window, GLFW.GLFW_KEY_ESCAPE) == GLFW.GLFW_PRESS;
-        if (esc && !prevEsc) {
-            if (!ATLAS.escape()) open = false;
-        }
-        prevEsc = esc;
 
         boolean ctrl = GLFW.glfwGetKey(window, GLFW.GLFW_KEY_LEFT_CONTROL) == GLFW.GLFW_PRESS
                 || GLFW.glfwGetKey(window, GLFW.GLFW_KEY_RIGHT_CONTROL) == GLFW.GLFW_PRESS;
@@ -306,8 +315,9 @@ public final class KnoxQuestOverlay {
                 || GLFW.glfwGetKey(window, GLFW.GLFW_KEY_RIGHT_SHIFT) == GLFW.GLFW_PRESS;
 
         boolean reloadChord = ctrl && !shift && GLFW.glfwGetKey(window, GLFW.GLFW_KEY_R) == GLFW.GLFW_PRESS;
-        if (reloadChord && !prevReloadChord && ATLAS.editor==null && ATLAS.packs==null) {
-            reloadData();
+        if (reloadChord && !prevReloadChord && ATLAS.packs==null) {
+            if (!STORE.ready()) STORE.retryCatalog();
+            else if (ATLAS.editor==null) reloadData();
         }
         prevReloadChord = reloadChord;
 

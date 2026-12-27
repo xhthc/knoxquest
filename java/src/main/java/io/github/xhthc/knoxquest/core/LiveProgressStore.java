@@ -12,6 +12,8 @@ public final class LiveProgressStore extends SnapshotStore {
     public static final int MAX_PACK_UNITS=1_048_576;
     public record Reply(String type,String data) {}
     private final Deque<Reply> editor=new ArrayDeque<>();
+    private final Map<Long,Reply> delayed=new HashMap<>();
+    private long deltaSeq, highestDelta, resyncAt;
     private boolean editAccess;
     private long announced, receiving, generation;
     private volatile long revision;
@@ -22,6 +24,21 @@ public final class LiveProgressStore extends SnapshotStore {
     private String localPack;
     private long localVersion;
     public boolean ready() { return localSave==null && snapshotUsers==null && incomingUsers==null && revision==announced && receiving<=revision; }
+    public void retryCatalog() {
+        if (!active() || ready() || localSave!=null) return;
+        if (incomingUsers!=null && announced==revision && receiving==revision) reload();
+        else rendered.intents.add("request_sync");
+    }
+    public record Draft(long revision,String token,Map<String,Object> data,Book preview) {}
+    public Draft readDraft(String pack,String payload) throws IOException {
+        String[] parts=payload.split(":",4);
+        if (!canEdit() || !ready() || !hasPack(pack) && !admin() || parts.length!=4 || !pack.equals(parts[0])
+                || !parts[1].matches("[0-9]+") || !parts[2].matches("[a-zA-Z0-9_-]{1,64}") || parts[3].length()>MAX_PACK_UNITS)
+            throw new IOException("Invalid draft reply");
+        var data=MiniJson.parseObject(parts[3]);
+        io.github.xhthc.knoxquest.editor.PackSchema.validate(data);
+        return new Draft(Long.parseLong(parts[1]),parts[2],data,validate(pack,data));
+    }
     @Override public RenderSnapshot reloadFromDisk(Path root,Set<String> mods,Map<String,Path> roots) {
         if (localSave!=null || snapshotUsers!=null) return getSnapshot();
         // A disk-only announcement at the installed revision has no network retry timer.
@@ -45,6 +62,12 @@ public final class LiveProgressStore extends SnapshotStore {
     }
     private void requestReload(PackWriter.Revision change,String pack) {
         localSave=change; localPack=pack; localVersion=revision+1; action("editor_reload",pack);
+    }
+    public boolean saveMenu(String pack,Map<String,Object> data) throws IOException {
+        if (!mainMenu || !PackWriter.writable(cache(),directory(pack))) throw new IOException("Local pack unavailable");
+        var change=PackWriter.save(directory(pack).getParent(),pack,data,document(pack).keySet());
+        if (reload().errors().isEmpty()) { change.commit(); return true; }
+        change.rollback(); reload(); return false;
     }
     public void saveLocal(Path root,String pack,Map<String,Object> data) throws IOException {
         if (serverUsers!=null || !canEdit() || !ready() || localSave!=null || !directory(pack).getParent().equals(root)
@@ -87,13 +110,14 @@ public final class LiveProgressStore extends SnapshotStore {
     public String poll() { return current.intents.poll(); }
     public void disconnect() { current=new Session(); }
     public void receive(String type,String data) { current.replies.add(new Reply(type,data)); }
-    public boolean pending() { return rendered!=current || !current.replies.isEmpty(); }
+    public boolean pending() { return rendered!=current || !current.replies.isEmpty() || resyncAt!=0 && System.nanoTime()>=resyncAt; }
     public boolean needsBook() { return !active() && !current.replies.isEmpty(); }
     @Override public boolean active() { return !mainMenu && connected && rendered==current; }
     @Override public boolean admin() { return active() && admin; }
 
     private void clearState() {
         connected=admin=false;
+        delayed.clear(); deltaSeq=highestDelta=resyncAt=0;
         serverDone.clear(); progress.clear(); choices.clear(); claimedRewards.clear();
         profile=Profile.EMPTY; deadlines.clear();
     }
@@ -123,6 +147,27 @@ public final class LiveProgressStore extends SnapshotStore {
                 fields.getOrDefault("title",""),List.copyOf(titles),List.copyOf(online));
     }
 
+    // The Lua bridge has already rejected packets from older snapshots. Preserve decreases and resets.
+    private Reply nextReply() {
+        while (true) {
+            var next=delayed.remove(deltaSeq+1);
+            if (next!=null) { deltaSeq++; return next; }
+            var reply=rendered.replies.poll();
+            if (reply==null || !reply.type().equals("delta")) return reply;
+            String[] fields=reply.data().split(":",3);
+            if (!connected || fields.length!=3) continue;
+            long seq;
+            try { seq=Long.parseLong(fields[0]); } catch (NumberFormatException invalid) { continue; }
+            if (seq<=deltaSeq) continue;
+            highestDelta=Math.max(highestDelta,seq);
+            if (seq-deltaSeq>1024) {
+                if (resyncAt==0) resyncAt=System.nanoTime();
+                continue;
+            }
+            delayed.putIfAbsent(seq,new Reply(fields[1],fields[2]));
+        }
+    }
+
     public void drain() {
         boolean dirty=false, notify=false;
         var delivered=new LinkedHashMap<String,Integer>();
@@ -140,7 +185,7 @@ public final class LiveProgressStore extends SnapshotStore {
             if (refresh && localSave==null) resetCatalog();
         }
         if (getSnapshot()==null) return;
-        for (Reply reply;(reply=rendered.replies.poll())!=null;) {
+        for (Reply reply;(reply=nextReply())!=null;) {
             if (reply.type().startsWith("editor_") || reply.type().equals("pack_published")) {
                 try { editorMessage(reply); }
                 catch (RuntimeException invalid) { notice(new Reply("editor_result",invalid.toString())); }
@@ -226,6 +271,11 @@ public final class LiveProgressStore extends SnapshotStore {
             }
             dirty=true;
         }
+        if (highestDelta==deltaSeq) resyncAt=0;
+        else if (resyncAt==0) resyncAt=System.nanoTime()+2_000_000_000L;
+        else if (System.nanoTime()>=resyncAt) {
+            rendered.intents.add("request_sync"); resyncAt=System.nanoTime()+5_000_000_000L;
+        }
         if (dirty || !delivered.isEmpty()) publish(notify,delivered);
     }
 
@@ -293,7 +343,7 @@ public final class LiveProgressStore extends SnapshotStore {
         if (!active()) return;
         boolean gameplay=!intent.startsWith("local_") && (!intent.startsWith("editor_")
                 || intent.startsWith("editor_complete:") || intent.startsWith("editor_reset:"));
-        if (gameplay && !ready()) return;
+        if (!ready() && !intent.startsWith("local_") && !intent.startsWith("editor_reload:")) return;
         rendered.intents.add(gameplay && revision!=0?"rev:"+revision+":"+intent:intent);
     }
     @Override public void action(String command,String value) { send(command+":"+value); }

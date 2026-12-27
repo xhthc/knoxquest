@@ -38,7 +38,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *       <li>{@code org.lwjglx.opengl.Display.update(Z)V} invokes {@code KnoxQuestOverlay.onDisplayUpdate()V}
  *           (and dead 0-arg {@code Display.update()V} is NOT woven).</li>
  *       <li>{@code zombie.input.Mouse.update()V} invokes {@code KnoxQuestOverlay.swallowGameMouse()V}.</li>
- *       <li>{@code zombie.input.KeyboardState.isKeyDown(I)Z} invokes {@code KnoxQuestOverlay.shouldSwallowInput()Z}.</li>
+ *       <li>{@code zombie.input.KeyboardState.isKeyDown(I)Z} invokes {@code KnoxQuestOverlay.shouldSwallowKey(IZ)Z}.</li>
  *     </ul>
  *   </li>
  * </ul>
@@ -160,17 +160,39 @@ public final class OfflineWeaveSmokeTest {
         verifyWovenMethod(wovenBytes, "zombie/input/Mouse", "update()V",
                 OVERLAY_INTERNAL + ".swallowGameMouse()V", true);
         verifyWovenMethod(wovenBytes, "zombie/input/KeyboardState", "isKeyDown(I)Z",
-                OVERLAY_INTERNAL + ".shouldSwallowInput()Z", true);
+                OVERLAY_INTERNAL + ".shouldSwallowKey(IZ)Z", true);
         verifyWovenMethod(wovenBytes, "zombie/ui/UIManager", "isModalVisible()Z",
                 OVERLAY_INTERNAL + ".needsModalCursor()Z", true);
 
         System.out.println("[PASS] Exact woven bytecode signatures verified:");
         System.out.println("  - org.lwjglx.opengl.Display.update(Z)V -> KnoxQuestOverlay.onDisplayUpdate()V (and update()V untouched)");
         System.out.println("  - zombie.input.Mouse.update()V -> KnoxQuestOverlay.swallowGameMouse()V");
-        System.out.println("  - zombie.input.KeyboardState.isKeyDown(I)Z -> KnoxQuestOverlay.shouldSwallowInput()Z");
+        System.out.println("  - zombie.input.KeyboardState.isKeyDown(I)Z -> KnoxQuestOverlay.shouldSwallowKey(IZ)Z");
         System.out.println("  - zombie.ui.UIManager.isModalVisible()Z -> KnoxQuestOverlay.needsModalCursor()Z");
         System.out.println("[PASS] Offline ZombieBuddy 2.3.4 weaving verified cleanly for all 4 targets (0 errors).");
+        verifyEscape();
         verifyBridge();
+    }
+
+    private static void verifyEscape() throws Exception {
+        var host=io.github.xhthc.knoxquest.ui.KnoxQuestOverlay.class;
+        var poll=host.getDeclaredMethod("pollEscape",boolean.class); poll.setAccessible(true);
+        var state=Class.forName("zombie.input.KeyboardState");
+        var keyboard=state.getConstructor().newInstance();
+        var keys=new boolean[256]; var field=state.getDeclaredField("keyDownStates");
+        field.setAccessible(true); field.set(keyboard,keys);
+        var down=state.getMethod("isKeyDown",int.class);
+        int esc=org.lwjglx.input.Keyboard.KEY_ESCAPE;
+        host.getMethod("setOpen",boolean.class).invoke(null,true); poll.invoke(null,true);
+        if ((boolean)host.getMethod("isOpen").invoke(null)) throw new AssertionError("Escape did not close the book");
+        down.invoke(keyboard,esc); // Game thread can still be reading the previous poll.
+        keys[esc]=keys[28]=true;
+        if ((boolean)down.invoke(keyboard,esc) || (boolean)down.invoke(keyboard,esc) || !(boolean)down.invoke(keyboard,28))
+            throw new AssertionError("Held Escape leaked or blocked Return");
+        poll.invoke(null,false);
+        keys[esc]=false; down.invoke(keyboard,esc); keys[esc]=true;
+        if (!(boolean)down.invoke(keyboard,esc)) throw new AssertionError("New Escape press lost");
+        System.out.println("[PASS] Woven KeyboardState: held Escape, independent Return, release and new press");
     }
 
     private static void verifyBridge() {

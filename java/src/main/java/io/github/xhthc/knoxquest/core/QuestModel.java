@@ -116,7 +116,7 @@ public final class QuestModel {
             return text.isEmpty()?key:text;
         }
         public String optional(String key,String language) {
-            return strings.getOrDefault(language,Map.of()).getOrDefault(key,fallback.getOrDefault(key,""));
+            return strings.getOrDefault(language,Map.of()).getOrDefault(key,fallback.getOrDefault(key,"")).replace('\u2192','>');
         }
         public String title(String id,String language) {
             String text=optional("$title:"+id,language);

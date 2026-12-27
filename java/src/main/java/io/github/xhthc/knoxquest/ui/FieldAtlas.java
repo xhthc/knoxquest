@@ -52,6 +52,7 @@ final class FieldAtlas {
     List<String> perks=List.of();
     boolean rightAlt,context;
     private long session;
+    private boolean catalogReady;
     private Navigation navigation=new Navigation();
     private RenderSnapshot s;
     private RenderSnapshot collectFrame;
@@ -286,10 +287,11 @@ final class FieldAtlas {
     }
     void draw(RenderSnapshot snap, float wheel, boolean dev, float ms, int before, int after) {
         if (store instanceof LiveProgressStore live) {
-            if ((book!=null && book!=snap.book()) || !live.ready() || questMoved(snap,dev)
+            if ((book!=null && book!=snap.book()) || catalogReady!=live.ready() || questMoved(snap,dev)
                     || sheet==Panel.TEAMS && (wheel!=0 || s==null || !s.profile().equals(snap.profile()))) {
                 queued=context=false; inspectKey=0; KnoxQuestOverlay.discardClicks();
             }
+            catalogReady=live.ready();
             if (session!=live.generation()) {
                 inspector.reset();
                 session=live.generation(); items=Map.of(); perks=List.of(); editor=null; packs=null;
@@ -298,7 +300,11 @@ final class FieldAtlas {
             if (editor!=null && !editor.allowed()) {
                 editor=null; packs=null; fit=true; queued=context=false; inspector.reset(); KnoxQuestOverlay.discardClicks();
             }
-            for (var reply=live.editorReply();reply!=null;reply=live.editorReply()) if (inGame && editor!=null) editor.reply(reply);
+            for (var reply=live.editorReply();reply!=null;reply=live.editorReply()) {
+                if (inGame && packs!=null && packs.reply(reply)) {
+                    queued=context=false; KnoxQuestOverlay.discardClicks();
+                } else if (inGame && editor!=null) editor.reply(reply);
+            }
         }
         var io = ImGui.getIO();
         w = io.getDisplaySizeX(); h = io.getDisplaySizeY(); dt = clampDt(io.getDeltaTime());
@@ -712,7 +718,11 @@ final class FieldAtlas {
             case TEAMS -> teams(x,y,width,height-70);
             case EMERGENCY -> {
                 boolean live=store.active() && !s.profile().user().isEmpty();
-                var items=book.emergency(); emergencyOffset=(int)clamp(emergencyOffset-wheel,0,max(0,items.size()-rows));
+                var items=book.emergency(); int previousOffset=emergencyOffset;
+                emergencyOffset=(int)clamp(emergencyOffset-wheel,0,max(0,items.size()-rows));
+                if (!Navigation.canTake(live,wheel,previousOffset,emergencyOffset)) {
+                    click=context=false; KnoxQuestOverlay.discardClicks();
+                }
                 scrollbar(x+width+6,y,rows*64,emergencyOffset*64,(items.size()-rows)*64);
                 for (int i=emergencyOffset;i<min(items.size(),emergencyOffset+rows);i++) {
                     var item=items.get(i);
@@ -973,7 +983,8 @@ final class FieldAtlas {
         float col=x+407;
         if (setting(col,y+38,"PinnedHud",ui(prefs.pinnedHudMode))) prefs.pinnedHudMode=next(ClientPrefs.HUD_MODES,prefs.pinnedHudMode);
         if (setting(col,y+76,"HudScale",round(100*prefs.pinnedHudScale)+"%")) prefs.pinnedHudScale=next(List.of(.75f,1f,1.15f,1.25f,1.4f),prefs.pinnedHudScale);
-        if (setting(col,y+114,"Notifications",ui(prefs.notificationStyle))) prefs.notificationStyle=next(ClientPrefs.NOTIFICATIONS,prefs.notificationStyle);
+        String style=!multiplayer && prefs.notificationStyle.equals("chat")?"ChatSolo":prefs.notificationStyle;
+        if (setting(col,y+114,"Notifications",ui(style))) prefs.notificationStyle=next(ClientPrefs.NOTIFICATIONS,prefs.notificationStyle);
         if (setting(col,y+152,"Pause",ui(prefs.pauseInSingleplayer?"On":"Off"))) prefs.pauseInSingleplayer=!prefs.pauseInSingleplayer;
         if (setting(col,y+190,"SuppressAuto",ui(prefs.suppressAllAutoclaim?"On":"Off"))) {
             prefs.suppressAllAutoclaim=!prefs.suppressAllAutoclaim;
@@ -993,7 +1004,10 @@ final class FieldAtlas {
         if (button(col,y+228,375,31,ui("MoveHUD"),false,prefs.hudVisible() && !s.pinnedQuestIds().isEmpty())) {
             sheet=Panel.NONE; editHud=true;
         }
-        if (button(col,y+266,375,31,ui("Reload")+"  Ctrl+R",false,true)) KnoxQuestOverlay.reloadData();
+        if (button(col,y+266,375,31,ui("Reload")+"  Ctrl+R",false,true)) {
+            if (store instanceof LiveProgressStore live && !live.ready()) live.retryCatalog();
+            else KnoxQuestOverlay.reloadData();
+        }
         rule(x,y+348,x+width);
         if (store instanceof LiveProgressStore live) {
             if (button(col,y+352,182,32,ui("EditorPacks"),false,mayEdit(live))) {
@@ -1060,11 +1074,12 @@ final class FieldAtlas {
         if (prefs.hudVisible() && !s.pinnedQuestIds().isEmpty() && (!interactive || editHud)) pinnedHud(interactive);
         boolean covered=interactive && (editor!=null || searching || sheet!=Panel.NONE || editHud || selected!=null);
         long now=System.nanoTime(); float y=interactive ? 10 : 24;
+        String notifications=prefs.notifications(multiplayer);
         for (var t:s.toasts()) {
             float age=(now-t.started())/1e9f;
             if (age>=3.6f) continue;
             if (!t.delivered().isEmpty() || !t.inviter().isEmpty()) {
-                if (!prefs.notificationStyle.equals("off")) y+=receipt(t,y,age);
+                if (!notifications.equals("off")) y+=receipt(t,y,age,notifications.equals("chat"));
                 continue;
             }
             var q=t.chapter()?null:book.quests().get(t.questId());
@@ -1073,9 +1088,9 @@ final class FieldAtlas {
             String status=ui(t.chapter()?"ChapterDone":ready?"COMPLETE_UNCLAIMED":"Completed");
             if (t.optional()) status=ui(ready?"TeamBonusReady":"TeamOptional");
             else if (t.team() && !t.chapter()) status=ui(ready?"TeamReady":"TeamCompleted");
-            if (t.started()>lastNotification && prefs.notificationStyle.equals("chat")) store.action("local_chat",status+": "+title);
+            if (t.started()>lastNotification && notifications.equals("chat")) store.action("local_chat",status+": "+title);
             lastNotification=max(lastNotification,t.started());
-            if (covered && !t.team() || !prefs.notificationStyle.equals("toast")) continue;
+            if (covered && !t.team() || !notifications.equals("toast")) continue;
             float fade=QuestFxLayer.toastAlpha(age,3.6f,reduced);
             int a=round(255*fade); float x=w/2-172, top=y+QuestFxLayer.toastOffsetY(age,3.6f,reduced);
             int tint=withAlpha(ready ? brass:green,a);
@@ -1088,8 +1103,7 @@ final class FieldAtlas {
             write(bold,x+55,top+28,withAlpha(ink,a),shorten(bold,title,275)); y+=63;
         }
     }
-    private float receipt(Toast toast,float y,float age) {
-        boolean chat=prefs.notificationStyle.equals("chat");
+    private float receipt(Toast toast,float y,float age,boolean chat) {
         if (chat && toast.started()<=lastNotification) return 0;
         var items=new StringJoiner(", ");
         toast.delivered().forEach((item,count)->items.add(textures.receiptName(item)+(count>1?" ×"+count:"")));
@@ -1514,9 +1528,11 @@ final class FieldAtlas {
             if (current>=t.target()) done++;
             progress.append('\n').append(taskTitle(t)).append("  ").append(current).append('/').append(t.target());
         }
-        hint=tr(q.titleKey())+"\n"+ui(s.state(q.id()).name())+"   /   "+ui(q.tier())+"\n"+ui("Tasks")+"  "+done+"/"+q.tasks().size()
+        String tasks=ItemInspection.anyOne(q.tasks())?oneOf(q):ui("Tasks")+"  "+done+"/"+q.tasks().size();
+        hint=tr(q.titleKey())+"\n"+ui(s.state(q.id()).name())+"   /   "+ui(q.tier())+"\n"+tasks
                 +"     "+ui("Rewards")+"  "+s.rewards(q).size()+(q.optional()?"   /   "+ui("OPTIONAL"):"")+(n.link()?"   /   "+ui("Link"):"")+progress;
     }
+    private String oneOf(Quest q) { return ui("AnyOne").replace("{count}",Integer.toString(q.tasks().size())); }
     private void modal(Quest q) {
         modalAge+=dt;
         boolean snap=reduced || modalAge>=MODAL_ALPHA_SEC;
@@ -1570,7 +1586,8 @@ final class FieldAtlas {
         float a=x+20, taskWidth=round((width-66)*.545f), b=a+taskWidth+26, rewardWidth=x+width-20-b;
         float top=y+192, bottom=y+height-16;
         String steps=q.sequentialTasks()?ui("Sequence")+"  "+s.tasks(q).size()+"/"+q.tasks().size():ui(q.tasks().stream().allMatch(t->t.type()==TaskType.ITEM || t.type()==TaskType.FLUID)?"Collect":"Tasks");
-        section(a,top-31,steps,taskWidth);
+        boolean anyOne=ItemInspection.anyOne(q.tasks());
+        section(a,top-31,anyOne?oneOf(q):steps,taskWidth);
         section(b,top-31,ui("Rewards"),rewardWidth);
         d.addLine(b-13,top-27,b-13,bottom,line);
         boolean inside=hit(x,top,width,bottom-top),prior=blocked;
@@ -1581,7 +1598,7 @@ final class FieldAtlas {
         blocked=!inside;
         d.pushClipRect(x,top,x+width,bottom,true);
         float row=top-bodyScroll;
-        for (var t:s.tasks(q)) { task(q,t,a,row,taskWidth); row+=82; }
+        for (var t:s.tasks(q)) { task(q,t,a,row,taskWidth,anyOne); row+=82; }
         if (q.maxCompletableDependents()>0) {
             small(a,row+2,sub,ui("BranchLimit")+"  "+q.maxCompletableDependents()); row+=27;
         }
@@ -1717,7 +1734,7 @@ final class FieldAtlas {
         if (id.isEmpty() && "BARRICADE".equals(t.params().get("action"))) resource=ui("Inspector_BARRICADE");
         return ItemInspection.title(t,book,this::optional,textures::name,resource);
     }
-    private void task(Quest q,TaskSpec t,float x,float y,float width) {
+    private void task(Quest q,TaskSpec t,float x,float y,float width,boolean anyOne) {
         var state=s.state(q.id()); int cur=s.value(q,t); boolean done=cur>=t.target();
         boolean check=t.type()==TaskType.CHECKMARK;
         box(x,y+7,48,48,well,rim);
@@ -1739,7 +1756,7 @@ final class FieldAtlas {
         float tx=end-9-width(bold,number);
         write(bold,tx,y+22,done?green:ink,number);
         String title=taskTitle(t);
-        String note=t.optional()?ui("OPTIONAL"):t.consume()?ui("Consume"):t.type()==TaskType.ITEM || t.type()==TaskType.FLUID?ui("Detect"):"";
+        String note=t.optional() && !anyOne?ui("OPTIONAL"):t.consume()?ui("Consume"):t.type()==TaskType.ITEM || t.type()==TaskType.FLUID?ui("Detect"):"";
         if (!t.bonusRewards().isEmpty()) {
             var bonus=t.bonusRewards().getFirst();
             note+="   +"+(bonus.type()==RewardType.XP?bonus.count()+" XP":t.bonusRewards().size()+" "+ui("Bonus"));

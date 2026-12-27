@@ -29,6 +29,7 @@ public final class CoreUnitTests {
             try (var files=Files.walk(tests.resolve("packs"))) {
                 for (var p:files.toList()) Files.copy(p,ROOT.resolve("media/data").resolve(tests.relativize(p)));
             }
+            orderedDeltas();
             polish();
             run();
             editor();
@@ -43,6 +44,24 @@ public final class CoreUnitTests {
                 for (var p:paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(p);
             }
         }
+    }
+
+    private static void orderedDeltas() {
+        var client=new LiveProgressStore(); client.reloadFromDisk(ROOT,Set.of());
+        client.receive("snapshot","");
+        client.receive("delta","3:progress_delta:h:triage:t0=2");
+        client.receive("delta","2:online_players:Pat;Lee;");
+        client.receive("delta","1:progress_delta:h:triage:t0=5"); client.drain();
+        eq(2,client.getSnapshot().progress().get("h:triage:t0"));
+        eq(List.of("Lee","Pat"),client.getSnapshot().profile().onlinePlayers());
+        client.receive("delta","1:progress_delta:h:triage:t0=5"); client.drain();
+        eq(2,client.getSnapshot().progress().get("h:triage:t0")); passed++;
+        client.receive("delta","5:quest_reset:triage"); client.drain();
+        client.receive("delta","4:progress_delta:t:triage:t0=7"); client.drain();
+        eq(Map.of(),client.getSnapshot().progress()); eq(null,client.poll());
+        client.receive("delta","5000:online_players:Old"); client.drain(); eq("request_sync",client.poll());
+        client.receive("snapshot",""); client.receive("delta","1:progress_delta:t:triage:t0=1"); client.drain();
+        eq(Map.of("triage:t0",1),client.getSnapshot().progress()); passed++;
     }
 
     private static void userPacks() throws Exception {
@@ -169,9 +188,12 @@ public final class CoreUnitTests {
         var doc=create("offline","Local","A","EN",true,"Read","Tick"); store.installUser(doc,false);
         var dir=store.directory("offline"); Path index=dir.resolveSibling("index.json");
         String old=Files.readString(index),before=Files.readString(dir.resolve("lang/EN.json"));
-        store.mainMenu(false); store.receive("admin_snapshot","f:user=Alex;"); store.receive("editor_access","true:0:0"); store.drain();
-        var original=store.getSnapshot().book();
         var revised=copy(doc); lang(revised,"EN").put("name","Changed");
+        Files.writeString(index,"{\"packs\":[\"offline\",\"missing\"]}");
+        eq(false,store.saveMenu("offline",revised)); eq(before,Files.readString(dir.resolve("lang/EN.json")));
+        Files.writeString(index,old); store.reload(); store.mainMenu(false);
+        store.receive("admin_snapshot","f:user=Alex;"); store.receive("editor_access","true:0:0"); store.drain();
+        var original=store.getSnapshot().book(); passed++;
         store.installUser(revised,true); eq("editor_reload:offline",store.poll());
         eq(true,original==store.getSnapshot().book()); eq(true,original==store.reload().book());
         store.receive("editor_reload_failed","offline:rejected"); store.drain();
@@ -206,6 +228,20 @@ public final class CoreUnitTests {
         eq(97,store.getSnapshot().book().quests().size()); store.claimAll(); eq("claim_all",store.poll());
         store.installUser(extra,false); eq(97,store.reload().book().quests().size());
         eq(true,store.validate("added",extra).quests().containsKey("added"));
+        String packet="added:0:token-1:"+MiniJsonWriter.write(extra);
+        var saved=store.readDraft("added",packet);
+        eq("token-1",saved.token()); eq(0L,saved.revision()); eq(true,saved.preview().quests().containsKey("added"));
+        eq(false,store.hasPack("added")); eq(false,store.user("added"));
+        reject(()->store.readDraft("other",packet)); reject(()->store.readDraft("added","added:0:t:{}"));
+        store.receive("snapshot","f:user=Alex;"); store.receive("editor_access","true:0:0"); store.drain();
+        reject(()->store.readDraft("added",packet));
+        store.receive("admin_snapshot","f:user=Alex;"); store.receive("editor_access","true:0:0"); store.drain(); passed++;
+        var priorBook=store.getSnapshot().book();
+        Files.delete(index);
+        store.receive("admin_snapshot","f:user=Alex;p:offline=1;"); store.receive("editor_access","true:0:0"); store.drain();
+        eq(false,store.ready()); eq(true,priorBook==store.getSnapshot().book());
+        eq(true,store.getSnapshot().errors().getFirst().contains("offline")); store.claimAll(); eq(null,store.poll());
+        Files.writeString(index,old); passed++;
         Files.delete(dir.resolve("lang/EN.json"));
         store.receive("admin_snapshot","f:user=Alex;p:offline=1;"); store.receive("editor_access","true:0:0"); store.drain();
         eq(false,store.ready()); eq(false,store.reload().errors().isEmpty()); eq(false,store.ready());
@@ -232,6 +268,8 @@ public final class CoreUnitTests {
         store.receive("pack_published","offline:1:{}"); store.drain();
         eq(true,active==store.getSnapshot().book()); eq(0L,store.packRevision()); eq(false,store.ready());
         eq(true,store.user("offline")); eq(List.of("offline"),store.getSnapshot().pinnedQuestIds()); passed++;
+        store.action("editor_publish","offline:0:t"); store.action("editor_reset","offline"); eq(null,store.poll());
+        store.retryCatalog(); eq("request_sync",store.poll()); eq(true,active==store.getSnapshot().book()); passed++;
         store.receive("pack_published","offline:1:"+MiniJsonWriter.write(revised)); store.drain();
         eq(2,store.getSnapshot().book().quests().size()); eq(1L,store.packRevision());
         eq("Changed",lang(store.document("offline"),"EN").get("name")); eq(false,store.user("offline"));
@@ -289,6 +327,9 @@ public final class CoreUnitTests {
         index.add(()->recipe);
         eq(1,index.indexedRecipes()); eq(1,index.skippedRecipes());
         eq(List.of(recipe),index.recipes("Base.Plank")); eq(List.of(recipe),index.recipes("Base.ScrapWood"));
+        var spots=List.of("Garage","Garage","Storage","Workshop");
+        eq("Garage, Storage",ItemInspection.previewPlaces(!index.recipes("Base.Plank").isEmpty(),spots,s->s));
+        eq("Garage, Storage, Workshop",ItemInspection.previewPlaces(false,spots,s->s)); passed++;
         eq(List.of(recipe),index.uses("Base.GardenSaw")); eq(List.of(recipe),index.uses("Base.Saw"));
         eq(true,index.uses("Base.Saw").getFirst().inputs().getFirst().keep());
         eq(true,water.fluid()); eq(.5f,water.count()); eq(List.of(),index.uses("Water"));
@@ -300,6 +341,21 @@ public final class CoreUnitTests {
         eq("Mechanic",new LootSpotInfo("CrateMechanics",2).location(k->k));
         eq("Vehicle",new LootSpotInfo("Vehicle:Trunk",1).location(k->k));
         eq("Custom Gear Box",new LootSpotInfo("CustomGearBox",1).location(k->k)); passed++;
+        var sourceBook=new PackLoader(Set.of()).load(MOD);
+        for (String lang:List.of("EN","RU")) {
+            java.util.function.Function<String,String> place=k->sourceBook.optional("IGUI_KnoxQuest_Place_"+k,lang);
+            var soap=new HashSet<String>();
+            for (String key:List.of("GasStoreToiletries","GigamartBathing","GigamartToiletries","BathroomCounterMotel",
+                    "SpaCounter","Bag_SurvivorBag","ChangeroomCounters","ClassroomMisc","ClassroomSecondaryMisc","DaycareCounter")) {
+                String caption=ItemInspection.location(new LootSpotInfo(key+"|gigamart:shelves",3),place);
+                eq(place.apply(key),caption); soap.add(caption);
+            }
+            eq(10,soap.size());
+            eq(place.apply("Room_garage")+" · "+place.apply("Bin_shelves"),ItemInspection.location(new LootSpotInfo("Other|garage:shelves",2),place));
+            eq(place.apply("Vehicle_Fire")+" · "+place.apply("TruckBed"),ItemInspection.location(new LootSpotInfo("Vehicle:FireTruckBed",3),place));
+            eq(place.apply("Bag"),ItemInspection.location(new LootSpotInfo("Bag_ExtraBag",2),place));
+            eq(place.apply("FloorGeneratorHint"),ItemInspection.location(new LootSpotInfo("Floor:Generator",0),place)); passed++;
+        }
         eq("Water / Petrol",RecipeIndex.alternatives(List.of("Water","Petrol"),s->s));
         String liquids=RecipeIndex.alternatives(Collections.nCopies(512,"Water"),s->s);
         eq(true,liquids.endsWith("(+508)"));
@@ -693,6 +749,27 @@ public final class CoreUnitTests {
 
     @SuppressWarnings("unchecked")
     private static void polish() throws Exception {
+        var settings=new ClientPrefs(); settings.notificationStyle="chat";
+        eq("toast",settings.notifications(false)); eq("chat",settings.notifications(true));
+        settings.notificationStyle="off"; eq("off",settings.notifications(false)); passed++;
+        var input=new Navigation.Escape(); input.consume();
+        eq(false,input.swallow(false)); eq(true,input.swallow(true)); input.released();
+        eq(true,input.swallow(true)); eq(false,input.swallow(false));
+        eq(false,input.swallow(true)); passed++;
+        eq(true,Navigation.canTake(true,0,0,0)); eq(false,Navigation.canTake(true,-1,0,1));
+        eq(false,Navigation.canTake(true,0,6,5)); eq(false,Navigation.canTake(false,0,0,0)); passed++;
+        var book=new PackLoader(Set.of()).load(MOD);
+        var labels=new HashSet<String>(); var choices=new ArrayList<TaskSpec>();
+        for (String action:List.of("PET","SHEAR","KILL","MILK","FEED","BUTCHER")) {
+            var task=new TaskSpec(action,TaskType.ANIMAL,"","","",1,false,true,List.of(),Map.of("action",action));
+            choices.add(task); labels.add(ItemInspection.title(task,book,k->book.optional(k,"EN"),id->id,""));
+        }
+        eq(6,labels.size()); eq(true,ItemInspection.anyOne(choices));
+        choices.add(new TaskSpec("required",TaskType.CHECKMARK,"","","",1,false,false,List.of(),Map.of()));
+        eq(false,ItemInspection.anyOne(choices)); passed++;
+        var arrows=new Book(MOD,book.theme(),List.of(),List.of(),List.of(),Map.of(),Map.of(),Map.of(),
+                Map.of("EN",Map.of("route","Menu \u2192 Options")),Map.of(),0,List.of());
+        eq("Menu > Options",arrows.tr("route","EN")); passed++;
         var prefs=new ClientPrefs();
         eq("AUTO",prefs.lang); eq("FR",prefs.language("FR")); eq("EN",prefs.language("../DE"));
         eq(true,prefs.canOpen(false)); eq("MainMenuPreview",ClientPrefs.notice(false,false,false,false));
