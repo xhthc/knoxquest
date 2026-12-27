@@ -152,8 +152,8 @@ final class AtlasEditor {
             status=ui("Export")+": KnoxQuest/exports/"+pack; return;
         }
         if (!store.ready() || mp && revision!=store.packRevision()) { status=ui("Conflict"); return; }
-        String json=mp?session.json():"";
-        if (mp && json.length()>524288) throw new IOException(ui("Limit"));
+        String json=mp?session.wireJson():"";
+        if (mp && json.length()>LiveProgressStore.MAX_PACK_UNITS) throw new IOException(ui("Limit"));
         if (action.equals("Validate")) {
             status=ui("Valid");
             if (mp) store.action("editor_validate",pack+":"+revision+":"+json);

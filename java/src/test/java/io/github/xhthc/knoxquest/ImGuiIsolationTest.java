@@ -167,6 +167,11 @@ public final class ImGuiIsolationTest {
             ImGui.setCurrentContext(new ImGuiContext(0));
             draw.invoke(null, window, false);
             check(current() == 0, "KnoxQuest draw did not restore a null native context");
+            if (!viewpointFirst) {
+                ImGui.setCurrentContext(knox);
+                try { io.github.xhthc.knoxquest.ui.ItemInspectorTest.run(Path.of(args[0])); }
+                finally { ImGui.setCurrentContext(new ImGuiContext(0)); }
+            }
             System.out.printf("[PASS] Native ImGui isolation (%s): distinct contexts, atlases, default fonts and textures %d/%d; context restored%n",
                     args[1], knoxFont.texture, mockFont.texture);
         } finally {

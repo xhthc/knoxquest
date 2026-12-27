@@ -10,6 +10,7 @@ public final class EditSession {
     public EditSession(Map<String,Object> original) { current=saved=copy(original); }
     public Map<String,Object> draft() { return copy(current); }
     public String json() { return MiniJsonWriter.write(current); }
+    public String wireJson() { return MiniJsonWriter.compact(current); }
     public boolean dirty() { return current!=saved; }
     /** A reply belongs to the submitted history state even after undo or subsequent edits. */
     public Runnable beginSave() {

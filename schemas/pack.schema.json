@@ -3,6 +3,7 @@
   "$defs": {
     "id": {"type":"string", "pattern":"^[a-z0-9_]{1,64}$"},
     "text": {"type":"string", "pattern":"\\S"},
+    "optionalKey": {"type":"string", "pattern":"^[^\\x00-\\x1f\\x7f]{0,1024}$"},
     "color": {"type":"string", "pattern":"^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$"},
     "rgb": {"type":"string", "pattern":"^#[0-9A-Fa-f]{6}$"},
     "nodePresets": {"type":"object", "propertyNames":{"$ref":"#/$defs/id"}, "additionalProperties":{"type":"object", "additionalProperties":false, "properties":{

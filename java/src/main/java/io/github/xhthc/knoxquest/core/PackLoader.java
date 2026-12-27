@@ -116,7 +116,7 @@ public final class PackLoader {
                     require(!key.isBlank() && !value.isBlank(),"Blank translation: "+key);
                     localKeys.put(key,scoped);
                     if (lang.equals("EN")) en.put(scoped,value);
-                    else en.putIfAbsent(scoped,en.getOrDefault(key,key));
+                    else if (en.containsKey(key)) en.putIfAbsent(scoped,en.get(key));
                     ru.put(scoped,value);
                 }
             }
@@ -146,6 +146,11 @@ public final class PackLoader {
     }
 
     private String key(String raw) { return localKeys.getOrDefault(raw,raw); }
+    private String optionalKey(Map<String,Object> row,String name) {
+        Object raw=row.getOrDefault(name,"");
+        require(raw instanceof String s && s.length()<=1024 && s.chars().noneMatch(c->c<32 || c==127),"Invalid "+name);
+        return raw.toString().isBlank()?"":key(raw.toString());
+    }
 
     private void loadPack(Map<String,Object> doc, Pack pack, ThemeData theme,List<Map<String,String>> locales) {
         boolean edit=pack.id().equals(editing);
@@ -281,6 +286,7 @@ public final class PackLoader {
         var tasks = new ArrayList<TaskSpec>();
         for (var t : objects(m,"tasks")) {
             TaskType type = TaskType.valueOf(text(t,"type"));
+            for (String field:List.of("target","location","orGroup")) if (t.containsKey(field)) text(t,field);
             require(!flag(t,"consume") || type==TaskType.ITEM || type==TaskType.FLUID,"Only ITEM and FLUID can be consumed");
             if (t.containsKey("window")) {
                 String window=text(t,"window");
@@ -313,7 +319,7 @@ public final class PackLoader {
                 require(flag(t,"optional"),"Bonus requires optional task: "+id);
                 unique(rewardIds,r); bonuses.add(reward(r,false,tables));
             }
-            tasks.add(new TaskSpec(unique(taskIds,t), type, key(str(t,"labelKey","")), str(t,"icon",str(t,"item","")),
+            tasks.add(new TaskSpec(unique(taskIds,t), type, optionalKey(t,"labelKey"), optionalKey(t,"hintKey"), str(t,"icon",str(t,"item","")),
                     count, flag(t,"consume"), flag(t,"optional"), List.copyOf(bonuses), t));
         }
         require(!tasks.isEmpty(), "Missing tasks: " + id);
@@ -348,16 +354,17 @@ public final class PackLoader {
             case ITEM -> text(m,"item");
             case XP -> { text(m,"perk"); positive(m,"amount",0); }
             case MAP_REVEAL -> {
-                text(m,"labelKey"); int w=positive(m,"w",0),h=positive(m,"h",0);
+                int w=positive(m,"w",0),h=positive(m,"h",0);
                 require(w<=4096 && h<=4096 && Math.abs((double)coord(m,"x"))+w<=Integer.MAX_VALUE
                         && Math.abs((double)coord(m,"y"))+h<=Integer.MAX_VALUE,"Invalid map bounds");
             }
-            default -> { text(m,"labelKey"); text(m,type.name().toLowerCase(Locale.ROOT)); }
+            default -> text(m,type.name().toLowerCase(Locale.ROOT));
         }
         float weight = number(m,"weight",entry ? 0 : 1);
         require(weight > 0, "Invalid weight");
-        if (type==RewardType.TITLE && m.get("title") instanceof String title) titles.putIfAbsent(title,key(text(m,"labelKey")));
-        return new RewardSpec(entry ? "" : id(m), type, key(str(m,"labelKey","")), str(m,"icon",str(m,"item","")),
+        String label=optionalKey(m,"labelKey");
+        if (type==RewardType.TITLE && !label.isEmpty()) titles.putIfAbsent(text(m,"title"),label);
+        return new RewardSpec(entry ? "" : id(m), type, label, optionalKey(m,"hintKey"), str(m,"icon",str(m,"item","")),
                 positive(m,"count",positive(m,"amount",1)), table, flag(m,"teamReward"), weight, m);
     }
 

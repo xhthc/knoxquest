@@ -79,6 +79,7 @@
           ],
           "consume": false,
           "id": "step_2",
+          "hintKey": "q_medicine_hint",
           "item": "Base.Tweezers",
           "labelKey": "q_medicine_step_2",
           "optional": true,

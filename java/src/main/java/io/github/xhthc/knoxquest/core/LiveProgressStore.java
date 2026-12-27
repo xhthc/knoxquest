@@ -9,6 +9,7 @@ import static io.github.xhthc.knoxquest.core.QuestModel.*;
 
 /** MainThread owns session changes, poll and receive. Only the RenderThread mutates the book. */
 public final class LiveProgressStore extends SnapshotStore {
+    public static final int MAX_PACK_UNITS=1_048_576;
     public record Reply(String type,String data) {}
     private final Deque<Reply> editor=new ArrayDeque<>();
     private boolean editAccess;
@@ -203,7 +204,7 @@ public final class LiveProgressStore extends SnapshotStore {
             case "pack_published" -> {
                 String[] fields=reply.data().split(":",3);
                 long version=Long.parseLong(fields[1]);
-                if (version<=revision || version<receiving || fields[2].length()>524288) return;
+                if (version<=revision || version<receiving || fields[2].length()>MAX_PACK_UNITS) return;
                 if (version>receiving) { incoming.clear(); receiving=version; }
                 incoming.put(fields[0],MiniJson.parseObject(fields[2]));
                 install();

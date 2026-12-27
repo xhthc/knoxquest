@@ -7,6 +7,7 @@ local function integer(v) return number(v) and v>=-2147483648 and v<=2147483647 
 local function positive(v) return number(v) and v>0 end
 local function count(v) return integer(v) and v>0 end
 local function text(v) return type(v)=='string' and #v<=1024 and string.find(v,'%S') and not string.find(v,'%c') end
+local function optionalKey(v) return type(v)=='string' and #v<=1024 and not string.find(v,'%c') end
 local id=K.packId
 local function flag(v) return type(v)=='boolean' end
 local function rgb(v) return type(v)=='string' and string.match(v,'^#%x%x%x%x%x%x$') end
@@ -62,11 +63,11 @@ local quest={id=id,chapterId=id,titleKey=text,subtitleKey=text,descKey=text,icon
     hideLockIcon=flag,autoClaim=flag,repeatable=flag,requiresMods=strings,cooldownSeconds=integer,
     schedule=enum('none daily weekly'),tasks=nonempty,rewards=array}
 local task={id=id,type=enum('CHECKMARK ITEM FLUID SKILL KILL CRAFT BUILD EAT SURVIVE ANIMAL LOOT VISIT READ FARM FISH HARVEST REPAIR DRIVE HEAL STAGE'),
-    labelKey=text,icon=text,item=text,count=count,items=alternatives,targets=alternatives,window=window,level=count,amount=count,
+    labelKey=optionalKey,hintKey=optionalKey,icon=text,item=text,count=count,items=alternatives,targets=alternatives,window=window,level=count,amount=count,
     perk=text,fluid=text,stage=text,action=text,x=number,y=number,z=integer,radius=number,consume=flag,optional=flag,
-    bonusRewards=array,target=text,animalType=text,unit=enum('hours days')}
+    bonusRewards=array,target=text,animalType=text,unit=enum('hours days'),orGroup=text,location=text}
 local rewards={id=id,type=enum('ITEM XP CHOICE RANDOM ALL_TABLE LOOT_CRATE TITLE RECIPE TRAIT MAP_REVEAL STAGE'),
-    teamReward=flag,weight=positive,tableId=id,count=count,amount=count,perk=text,labelKey=text,icon=text,item=text,
+    teamReward=flag,weight=positive,tableId=id,count=count,amount=count,perk=text,labelKey=optionalKey,hintKey=optionalKey,icon=text,item=text,
     recipe=text,fluid=text,fluidAmount=positive,title=text,stage=text,trait=text,x=number,y=number,w=count,h=count}
 local rewardTable={id=id,titleKey=text,rolls=count,entries=nonempty}
 local emergency={id=id,item=text,labelKey=text,count=count,cooldownSeconds=count}
@@ -85,9 +86,9 @@ local function checkReward(r,entry)
         if kind=='ITEM' then assert(r.item,'Missing reward item')
         elseif kind=='XP' then assert(r.amount and r.perk,'Missing XP fields')
         elseif kind=='MAP_REVEAL' then
-            assert(r.labelKey and r.x and r.y and r.w and r.h and math.abs(r.x)+r.w<=2147483647
+            assert(r.x and r.y and r.w and r.h and math.abs(r.x)+r.w<=2147483647
                 and math.abs(r.y)+r.h<=2147483647 and r.w<=4096 and r.h<=4096,'Invalid reveal')
-        else assert(r.labelKey and r[string.lower(kind)],'Missing reward fields') end
+        else assert(r[string.lower(kind)],'Missing reward fields') end
     end
 end
 

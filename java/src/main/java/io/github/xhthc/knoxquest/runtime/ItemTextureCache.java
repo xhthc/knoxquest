@@ -35,13 +35,19 @@ public final class ItemTextureCache {
     private final Map<String,String> names = new ConcurrentHashMap<>();
 
     public String name(String itemId) {
+        String value=names.get(itemId);
+        return value==null?ItemLookup.current.name("ITEM",itemId):value;
+    }
+
+    /** A chat receipt is sent once and cannot wait for the next UI poll. */
+    public String receiptName(String itemId) {
         try {
             String name=names.computeIfAbsent(itemId,id -> {
                 Item item=ScriptManager.instance.FindItem(id);
                 return item==null?null:item.getDisplayName();
             });
             return name==null?itemId:name;
-        } catch (RuntimeException | LinkageError unavailable) { return itemId; }
+        } catch (Throwable unavailable) { return itemId; }
     }
 
     public void clear() {
@@ -80,7 +86,7 @@ public final class ItemTextureCache {
                 Item item = ScriptManager.instance.FindItem(itemId);
                 if (item != null) {
                     String name = item.getDisplayName();
-                    if (name != null) names.put(itemId,name);
+                    if (name != null && !name.isBlank()) names.put(itemId,name);
                     tex = item.getNormalTexture();
                     if (tex == null) {
                         String icon = item.getIcon();

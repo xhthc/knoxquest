@@ -52,7 +52,7 @@ final class EditorInspector {
     private enum Format { TEXT, INTEGER, DECIMAL, LIST, TABLE_ID }
     private record Input(Map<String,Object> row,String key,String lang,Format format,String initial) {
         boolean matches(Map<String,Object> m,String k,String l) { return row==m && key.equals(k) && lang.equals(l); }
-        boolean multiline() { return key.equals("descKey") && !lang.isEmpty(); }
+        boolean multiline() { return (key.equals("descKey") || key.equals("hintKey")) && !lang.isEmpty(); }
     }
     private Input focus;
     private float focusX,focusY,focusWidth,focusHeight;
@@ -576,12 +576,15 @@ final class EditorInspector {
     }
 
     private void bilingual(Map<String,Object> m,String key) {
-        float col=(end-x-16)/2, height=key.equals("descKey")?96:32;
+        bilingual(m,key,key,"");
+    }
+    private void bilingual(Map<String,Object> m,String key,String title,String hint) {
+        float col=(end-x-16)/2, height=key.equals("descKey") || key.equals("hintKey")?96:32;
         for (int i=0;i<2;i++) {
             float px=x+i*(col+16);
             String lang=LANGS.get(i);
-            a.small(px,y,a.sub,ui(key)+"   /   "+lang);
-            input(m,key,lang,Format.TEXT,px,y+21,col,height,"");
+            a.small(px,y,a.sub,ui(title)+"   /   "+lang);
+            input(m,key,lang,Format.TEXT,px,y+21,col,height,hint);
         }
         y+=height+31;
     }
@@ -804,7 +807,7 @@ final class EditorInspector {
     private void changeType(Map<String,Object> m,String type) {
         if (type.equals(m.get("type"))) return;
         location=null;
-        m.keySet().retainAll(Set.of("id","labelKey","icon","optional","bonusRewards","teamReward","weight"));
+        m.keySet().retainAll(Set.of("id","labelKey","hintKey","icon","optional","bonusRewards","teamReward","weight"));
         m.put("type",type);
         if (type.equals("XP")) m.put("amount",1);
         if (type.equals("MAP_REVEAL")) { m.put("w",1); m.put("h",1); }
@@ -821,6 +824,8 @@ final class EditorInspector {
 
     private void task(Map<String,Object> m) {
         String type=typeField(m,"tasks");
+        bilingual(m,"labelKey","titleKey",ui("AutoTitle"));
+        bilingual(m,"hintKey","TaskHint","");
         if (!type.equals("CHECKMARK")) {
             // Both loaders resolve legacy targets in count, level, amount order.
             String key=m.containsKey("count")?"count":m.containsKey("level")?"level":m.containsKey("amount")?"amount":
@@ -865,10 +870,12 @@ final class EditorInspector {
             default -> { if (!"ARRIVE".equals(m.get("action"))) field(m,"window"); }
         }
         toggle(m,"optional"); children(m,"bonusRewards");
-        browse(m,"icon"); bilingual(m,"labelKey"); section("Keys"); field(m,"labelKey");
+        browse(m,"icon"); section("Keys"); field(m,"labelKey"); field(m,"hintKey");
     }
     private void reward(Map<String,Object> m,boolean entry) {
         String type=typeField(m,entry?"entries":"rewards");
+        bilingual(m,"labelKey","titleKey",ui("AutoTitle"));
+        bilingual(m,"hintKey");
         if (entry) number(m,"weight",""); else toggle(m,"teamReward");
         if (TABLE_TYPES.contains(type)) browse(m,"tableId");
         switch (type) {
@@ -880,7 +887,7 @@ final class EditorInspector {
             case "TITLE","TRAIT","STAGE","RECIPE" -> field(m,type.toLowerCase(Locale.ROOT));
             case "MAP_REVEAL" -> coords(m,true);
         }
-        browse(m,"icon"); bilingual(m,"labelKey"); section("Keys"); field(m,"labelKey");
+        browse(m,"icon"); section("Keys"); field(m,"labelKey"); field(m,"hintKey");
     }
     private void table(Map<String,Object> m) {
         field(m,"id","ID",Format.TABLE_ID,""); bilingual(m,"titleKey"); number(m,"rolls","1");

@@ -1,0 +1,62 @@
+package io.github.xhthc.knoxquest.ui;
+
+import imgui.ImGui;
+import io.github.xhthc.knoxquest.core.LiveProgressStore;
+import io.github.xhthc.knoxquest.editor.MiniJsonWriter;
+import io.github.xhthc.knoxquest.runtime.ItemTextureCache;
+import java.nio.file.Path;
+import java.util.*;
+import static io.github.xhthc.knoxquest.editor.EditSession.*;
+
+/** Use the already bound native test context. All changes stay in the in-memory publication. */
+public final class ItemInspectorTest {
+    private final LiveProgressStore store=new LiveProgressStore();
+    private final FieldAtlas atlas=new FieldAtlas(store,new ItemTextureCache());
+
+    private void frame(float wheel) {
+        ImGui.newFrame();
+        atlas.draw(store.getSnapshot(),wheel,false,0,0,0);
+        ImGui.render(); ImGui.freeDrawData(ImGui.getDrawData());
+    }
+
+    public static void run(Path root) {
+        new ItemInspectorTest().exercise(root,false);
+        new ItemInspectorTest().exercise(root,true);
+        System.out.println("[PASS] Native item inspector: Esc, stale scroll and teammate presses dropped, fresh claims delivered");
+    }
+
+    private void exercise(Path root,boolean teammate) {
+        store.reloadFromDisk(root,Set.of());
+        var data=store.document("vanilla_b42");
+        var q=find(find(data,"chapters","v_day_one"),"quests","v_first_page");
+        var rewards=rows(q,"rewards"); rewards.clear();
+        for (int i=0;i<4;i++) rewards.add(Map.of("id","xp"+i,"type","XP","perk","Doctor","amount",10));
+        rewards.add(Map.of("id","nails","type","ITEM","item","Base.Nails"));
+        if (teammate) {
+            q.put("sequentialTasks",true);
+            for (int i=2;i<=3;i++) rows(q,"tasks").add(Map.of("id","step_"+i,"type","CHECKMARK","optional",true));
+        }
+        store.receive("snapshot",teammate?"f:user=Alex;":"f:user=Alex;d:v_first_page=1;");
+        store.receive("editor_access","true:1:1");
+        store.receive("pack_published","vanilla_b42:1:"+MiniJsonWriter.write(data)); store.drain();
+        var io=ImGui.getIO(); io.setDisplaySize(1366,768); io.setDisplayFramebufferScale(1,1);
+        int y=teammate?560:541;
+        io.setMousePos(755,y); frame(0);
+        atlas.find(); "v_first_page".codePoints().forEach(atlas::type); atlas.enter(); frame(0); frame(0);
+        while (store.poll()!=null) { }
+        if (atlas.inspector.hover==null || !atlas.inspector.hover.id().equals("Base.Nails")) throw new AssertionError("Missing slot");
+        atlas.inspectKey='R'; frame(0); frame(0);
+        if (!atlas.inspector.modal() || !atlas.escape()) throw new AssertionError("Inspector escape");
+        frame(0); atlas.press(755,y);
+        if (teammate) {
+            store.receive("progress_delta","t:v_first_page:step_1=1");
+            store.receive("quest_completed","d:v_first_page=1"); store.drain();
+        }
+        frame(teammate?0:-1);
+        String stale=store.poll();
+        if (stale!=null || atlas.inspector.modal()) throw new AssertionError("Stale press after "+(teammate?"team update":"scroll")+": "+stale);
+        atlas.press(755,y); frame(0);
+        if (!"rev:1:claim_reward:v_first_page:xp0".equals(store.poll())) throw new AssertionError("Fresh press lost");
+        if (!atlas.escape() || atlas.escape()) throw new AssertionError("Quest / book escape order");
+    }
+}

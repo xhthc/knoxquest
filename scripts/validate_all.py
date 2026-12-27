@@ -234,7 +234,7 @@ def validate_pack(pack_dir, errors, registry=None, translations=None):
     def collect(obj):
         if isinstance(obj, dict):
             for key, value in obj.items():
-                if key.endswith('Key') and isinstance(value, str):
+                if key.endswith('Key') and isinstance(value, str) and value.strip():
                     keys.add(value)
                 collect(value)
         elif isinstance(obj, list):
@@ -265,7 +265,7 @@ def validate_pack(pack_dir, errors, registry=None, translations=None):
             elif kind == 'XP':
                 if not {'amount','perk'} <= r.keys():
                     raise ValueError('XP requires perk and amount')
-            elif ('item' if kind == 'ITEM' else 'labelKey') not in r:
+            elif kind == 'ITEM' and 'item' not in r:
                 raise ValueError(f'incomplete reward: {kind}')
             if kind in ('TITLE','STAGE','TRAIT','RECIPE') and kind.lower() not in r:
                 raise ValueError(f'{kind} requires {kind.lower()}')

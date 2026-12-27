@@ -8,11 +8,17 @@ public final class MiniJsonWriter {
     private MiniJsonWriter() {}
     public static String write(Object value) {
         var out=new StringBuilder();
-        append(out,value,0);
+        append(out,value,0,true);
         return out.append('\n').toString();
     }
 
-    private static void append(StringBuilder out,Object value,int depth) {
+    static String compact(Object value) {
+        var out=new StringBuilder();
+        append(out,value,0,false);
+        return out.toString();
+    }
+
+    private static void append(StringBuilder out,Object value,int depth,boolean pretty) {
         if (value==null || value instanceof Boolean) out.append(value);
         else if (value instanceof Number n) out.append(new BigDecimal(n.toString()).stripTrailingZeros().toPlainString());
         else if (value instanceof String text) {
@@ -35,14 +41,14 @@ public final class MiniJsonWriter {
             int i=0;
             for (Object item:items) {
                 if (i++>0) out.append(',');
-                out.append('\n').append("  ".repeat(depth+1));
+                if (pretty) out.append('\n').append("  ".repeat(depth+1));
                 if (item instanceof Map.Entry<?,?> entry) {
-                    append(out,(String)entry.getKey(),depth+1);
-                    out.append(": "); item=entry.getValue();
+                    append(out,(String)entry.getKey(),depth+1,pretty);
+                    out.append(pretty?": ":":"); item=entry.getValue();
                 }
-                append(out,item,depth+1);
+                append(out,item,depth+1,pretty);
             }
-            if (i>0) out.append('\n').append("  ".repeat(depth));
+            if (pretty && i>0) out.append('\n').append("  ".repeat(depth));
             out.append(object?'}':']');
         }
     }

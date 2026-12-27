@@ -171,8 +171,8 @@
         {
           "consume": false,
           "id": "step_1",
+          "hintKey": "q_can_opener_hint",
           "item": "Base.TinOpener",
-          "labelKey": "q_can_opener_step_1",
           "type": "ITEM"
         }
       ],

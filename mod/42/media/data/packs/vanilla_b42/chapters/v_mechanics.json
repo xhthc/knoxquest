@@ -140,6 +140,7 @@
         {
           "consume": false,
           "id": "step_1",
+          "hintKey": "q_wheel_kit_hint",
           "item": "Base.Jack",
           "labelKey": "q_wheel_kit_step_1",
           "type": "ITEM"

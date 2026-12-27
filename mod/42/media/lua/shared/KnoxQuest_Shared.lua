@@ -86,7 +86,8 @@ function K.json(text)
 end
 
 -- Both ModData and command strings use a signed short byte count. Kahlua indexes UTF-16.
-local chunkSize,maxPack=6000,524288
+local chunkSize,maxPack=6000,1048576
+K.maxPack=maxPack
 function K.packChunks(text)
     if #text==0 or #text>maxPack then return end
     local chunks,at={},1

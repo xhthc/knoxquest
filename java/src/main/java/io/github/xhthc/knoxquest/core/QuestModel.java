@@ -71,9 +71,9 @@ public final class QuestModel {
         public boolean contains(Node n) { return n.x>=x && n.x<=x+w && n.y>=y && n.y<=y+h; }
     }
     public record EmergencyItem(String packId,String id,String item,String labelKey,int count,int cooldownSeconds) {}
-    public record TaskSpec(String id, TaskType type, String labelKey, String icon, int target, boolean consume,
+    public record TaskSpec(String id, TaskType type, String labelKey, String hintKey, String icon, int target, boolean consume,
                            boolean optional, List<RewardSpec> bonusRewards, Map<String,Object> params) {}
-    public record RewardSpec(String id, RewardType type, String labelKey, String icon, int count, String tableId,
+    public record RewardSpec(String id, RewardType type, String labelKey, String hintKey, String icon, int count, String tableId,
                              boolean teamReward, float weight, Map<String,Object> params) {}
     public record RewardTable(String id, String titleKey, int rolls, List<RewardSpec> entries) {}
     public record Quest(String id, String chapterId, String titleKey, String subtitleKey, String descKey,
@@ -112,7 +112,12 @@ public final class QuestModel {
                        Map<String,Quest> quests, Map<String,RewardTable> tables, Map<String,List<String>> unlocks,
                        Map<String,String> en, Map<String,String> ru, int depth, List<EmergencyItem> emergency) {
         public String tr(String key, boolean russian) {
-            return (russian ? ru : en).getOrDefault(key, en.getOrDefault(key, key));
+            String text=optional(key,russian);
+            if (!text.isEmpty()) return text;
+            return ru.containsKey(key)?key.substring(key.indexOf(':')+1):key;
+        }
+        public String optional(String key,boolean russian) {
+            return (russian?ru:en).getOrDefault(key,en.getOrDefault(key,""));
         }
         public String title(String id,boolean russian) {
             String key="$title:"+id;

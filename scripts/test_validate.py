@@ -169,6 +169,32 @@ class ValidationTests(unittest.TestCase):
                     v.check_lua_files(errors)
                     self.assertEqual(bool(errors), bad, code)
 
+    def test_item_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pack = Path(tmp) / 'example_pack'
+            shutil.copytree(v.ROOT / 'tests/packs/example_pack', pack)
+            chapter = pack / 'chapters/getting_started.json'
+            data = json.loads(chapter.read_text(encoding='utf-8'))
+            q = data['quests'][0]
+            q['tasks'][0].update(labelKey='', hintKey='tip')
+            q['rewards'] = [dict(id='new', type='TITLE', title='scout', hintKey='tip')]
+            for value, bad in [('tip', False), (42, True), ('bad\nkey', True)]:
+                q['rewards'][0]['hintKey'] = value
+                chapter.write_text(json.dumps(data), encoding='utf-8')
+                errors = []
+                keys = v.validate_pack(pack, errors)
+                self.assertEqual(bool(errors), bad, errors)
+                if not bad:
+                    self.assertIn('tip', keys)
+                    self.assertNotIn('', keys)
+            q['rewards'][0]['hintKey'] = 'tip'
+            for kind in ('BUILD', 'CRAFT'):
+                q['tasks'][0].update(type=kind, target=42)
+                chapter.write_text(json.dumps(data), encoding='utf-8')
+                errors = []
+                v.validate_pack(pack, errors)
+                self.assertTrue(errors, kind)
+
     def test_contract(self):
         with tempfile.TemporaryDirectory() as tmp:
             pack = Path(tmp) / 'example_pack'

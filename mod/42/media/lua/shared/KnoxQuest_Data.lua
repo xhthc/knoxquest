@@ -103,7 +103,7 @@ function D.prepare(extra,published,strict)
                     if record then
                         assert(record.mod==mod,'Pack owner changed')
                         local text=table.concat(record.chunks)
-                        assert(#text<=524288,'Pack too large')
+                        assert(#text<=K.maxPack,'Pack too large')
                         local doc=K.json(text)
                         K.validatePack(doc,id)
                         assert(K.enabled(doc.pack,mods),'Missing required mod')

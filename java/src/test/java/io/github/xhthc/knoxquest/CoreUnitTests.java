@@ -2,6 +2,8 @@ package io.github.xhthc.knoxquest;
 
 import io.github.xhthc.knoxquest.core.*;
 import io.github.xhthc.knoxquest.editor.*;
+import io.github.xhthc.knoxquest.runtime.RecipeIndex;
+import io.github.xhthc.knoxquest.runtime.RecipeIndex.*;
 import static io.github.xhthc.knoxquest.editor.EditSession.*;
 import io.github.xhthc.knoxquest.core.QuestModel.*;
 import static io.github.xhthc.knoxquest.core.QuestModel.QuestState.*;
@@ -26,6 +28,7 @@ public final class CoreUnitTests {
             }
             run();
             editor();
+            inspect();
             vanilla();
             System.out.println("[PASS] CoreUnitTests: " + passed + " assertion groups passed.");
         } finally {
@@ -33,6 +36,83 @@ public final class CoreUnitTests {
                 for (var p:paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(p);
             }
         }
+    }
+
+    private static void inspect() throws Exception {
+        var tool=new IngredientInfo(RecipeIndex.matches(List.of("Base.Saw"),List.of("Base.Saw","Base.GardenSaw")),"Saw",1,1,true,false,false);
+        var water=new IngredientInfo(List.of(),"Water",.5f,.5f,false,false,true);
+        var out=new OutputInfo(List.of("Base.Plank","Base.ScrapWood"),"",2,2,false);
+        var recipe=new RecipeInfo("Cut",List.of(tool,water,tool),List.of(out),List.of(new SkillReq("Woodwork",2)),true,true,"","");
+        var index=new RecipeIndex();
+        index.add(()->{throw new LinkageError("broken mod");});
+        index.add(()->recipe);
+        eq(1,index.indexedRecipes()); eq(1,index.skippedRecipes());
+        eq(List.of(recipe),index.recipes("Base.Plank")); eq(List.of(recipe),index.recipes("Base.ScrapWood"));
+        eq(List.of(recipe),index.uses("Base.GardenSaw")); eq(List.of(recipe),index.uses("Base.Saw"));
+        eq(true,index.uses("Base.Saw").getFirst().inputs().getFirst().keep());
+        eq(true,water.fluid()); eq(.5f,water.count()); eq(List.of(),index.uses("Water"));
+        index.add(()->new RecipeInfo(null,List.of(tool),List.of(out),List.of(),false,false,"",""));
+        index.add(()->new RecipeInfo("bad",List.of(tool),List.of(new OutputInfo(List.of("Base.Pen"),"",Float.NaN,1,false)),List.of(),false,false,"",""));
+        eq(3,index.skippedRecipes()); eq(List.of(),index.recipes("Base.Pen")); eq(List.of(recipe),index.uses("Base.Saw"));
+        eq(256,RecipeIndex.matches(List.of(),java.util.stream.IntStream.range(0,400).mapToObj(i->"Base.T"+i).toList()).size()); passed++;
+        eq("Garage",new LootSpotInfo("GarageTools",3).location(k->k));
+        eq("Mechanic",new LootSpotInfo("CrateMechanics",2).location(k->k));
+        eq("Vehicle",new LootSpotInfo("Vehicle:Trunk",1).location(k->k));
+        eq("Custom Gear Box",new LootSpotInfo("CustomGearBox",1).location(k->k)); passed++;
+        eq("Water / Petrol",RecipeIndex.alternatives(List.of("Water","Petrol"),s->s));
+        String liquids=RecipeIndex.alternatives(Collections.nCopies(512,"Water"),s->s);
+        eq(true,liquids.endsWith("(+508)"));
+        eq(true,RecipeIndex.alternatives(List.of("x".repeat(5000)),s->s).length()<=160); passed++;
+        var nav=new ItemInspection();
+        nav.open("Base.Plank","tip",0); nav.page().query="cut"; nav.open("Base.Saw","",1); nav.open("Base.Plank","",2);
+        nav.back(); eq("Base.Saw",nav.page().item); nav.back(); eq("cut",nav.page().query); eq("tip",nav.page().hint);
+        eq(true,nav.escape()); eq(false,nav.escape()); eq(false,nav.canBack());
+        eq(false,ItemInspection.activate(true,true,false,false,false)); eq(true,ItemInspection.activate(true,false,true,false,false));
+        eq(false,ItemInspection.activate(false,false,false,true,true)); eq(true,ItemInspection.activate(false,false,false,true,false)); passed++;
+        var data=PackLoader.document(ROOT.resolve("media/data/packs/example_pack"));
+        var session=new EditSession(data); String initial=session.json(); var draft=session.draft();
+        var quest=find(find(draft,"chapters","getting_started"),"quests","ex_welcome");
+        var task=rows(quest,"tasks").getFirst();
+        task.putAll(Map.of("type","ITEM","item","Base.Plank","items",List.of("Base.Plank","Base.Log"),"labelKey","IGUI_KnoxQuest_ITEM","hintKey","Find"));
+        rows(quest,"rewards").getFirst().putAll(Map.of("labelKey","Tool","hintKey","Find"));
+        lang(draft,"EN").put("Find","**Look**\nhere"); lang(draft,"RU").put("Find","**RU**\nhint"); lang(draft,"EN").put("Tool","Prize");
+        session.apply(draft); String json=session.json(); session.undo(); eq(initial,session.json()); session.redo(); eq(json,session.json());
+        String wire=session.wireJson(); eq(false,wire.contains("\n")); eq(json,MiniJsonWriter.write(MiniJson.parse(wire)));
+        eq(json,MiniJsonWriter.write(MiniJson.parse(json))); eq(true,json.indexOf("\"hintKey\"")<json.indexOf("\"items\"",json.indexOf("\"hintKey\"")));
+        var book=new PackLoader(Set.of()).load(ROOT,Map.of("example_pack",MiniJson.parseObject(json)));
+        var q=book.quests().get("ex_welcome"); var spec=q.tasks().getFirst(); var reward=q.rewards().getFirst();
+        eq("**RU**\nhint",book.tr(spec.hintKey(),true)); eq("**Look**\nhere",book.tr(reward.hintKey(),false)); eq("Prize",book.tr(reward.labelKey(),true));
+        eq("Plank (+1)",ItemInspection.title(spec,book,k->book.optional(k,true),id->"Plank",""));
+        task.put("labelKey","Tool");
+        var custom=new PackLoader(Set.of()).load(ROOT,Map.of("example_pack",draft));
+        eq("Prize",ItemInspection.title(custom.quests().get("ex_welcome").tasks().getFirst(),custom,k->custom.optional(k,true),id->id,"")); passed++;
+        lang(draft,"EN").remove("Find"); lang(draft,"EN").remove("Tool"); lang(draft,"RU").put("Tool","RU title");
+        quest.put("titleKey","Tool");
+        var ruOnly=new PackLoader(Set.of()).load(ROOT,Map.of("example_pack",draft));
+        eq("Tool",ruOnly.tr(ruOnly.quests().get("ex_welcome").titleKey(),false));
+        var ruTask=ruOnly.quests().get("ex_welcome").tasks().getFirst();
+        eq("Plank (+1)",ItemInspection.title(ruTask,ruOnly,k->ruOnly.optional(k,false),id->"Plank",""));
+        eq("",ruOnly.optional(ruTask.hintKey(),false));
+        eq("**RU**\nhint",ruOnly.optional(ruTask.hintKey(),true));
+        eq("RU title",ItemInspection.title(ruTask,ruOnly,k->ruOnly.optional(k,true),id->"Plank",""));
+        task.put("labelKey","Firewood"); lang(draft,"EN").put("Firewood","Firewood");
+        rows(quest,"rewards").add(Map.of("type","TITLE","id","rank","title","scout","labelKey","Tool"));
+        var translated=new PackLoader(Set.of()).load(ROOT,Map.of("example_pack",draft));
+        var firewood=translated.quests().get("ex_welcome").tasks().getFirst();
+        eq("Firewood",ItemInspection.title(firewood,translated,k->translated.optional(k,false),id->"Plank",""));
+        eq("scout",translated.title("scout",false)); eq("RU title",translated.title("scout",true));
+        for (String kind:List.of("BUILD","CRAFT")) {
+            task.put("type",kind); task.put("target",42);
+            try { new PackLoader(Set.of()).load(ROOT,Map.of("example_pack",draft)); throw new AssertionError("Accepted numeric target"); }
+            catch (IllegalArgumentException expected) { eq(true,expected.getMessage().contains("target")); }
+        }
+        passed++;
+        for (var type:List.of(TaskType.SKILL,TaskType.FLUID,TaskType.BUILD,TaskType.CRAFT)) {
+            var row=new TaskSpec("step",type,"","","",2,false,false,List.of(),Map.of());
+            String suffix=type==TaskType.SKILL?"  2":type==TaskType.FLUID?"  2 "+book.tr("IGUI_KnoxQuest_Litre",true):"";
+            eq("Name"+suffix,ItemInspection.title(row,book,k->book.optional(k,true),id->id,"Name"));
+        }
+        passed++;
     }
 
     private static void vanilla() throws Exception {
@@ -49,7 +129,7 @@ public final class CoreUnitTests {
         eq(RewardType.RANDOM,starter.type()); eq("starter_crate",starter.tableId());
         var data=PackLoader.document(MOD.resolve("media/data/packs/vanilla_b42"));
         eq(lang(data,"EN").keySet(),lang(data,"RU").keySet());
-        String json=MiniJsonWriter.write(data); eq(true,json.length()<=524288);
+        String json=new EditSession(data).wireJson(); eq(true,json.length()<=LiveProgressStore.MAX_PACK_UNITS);
         eq(book.quests().size(),new PackLoader(Set.of()).load(MOD,Map.of("vanilla_b42",MiniJson.parseObject(json))).quests().size());
         System.out.println("[PASS] PackLoader: 6 groups, 12 chapters, 97 quests, 20 task/10 reward types (no guide crates), "+json.length()+" draft characters");
         passed++;
@@ -169,7 +249,10 @@ public final class CoreUnitTests {
         }
         store.claimAll(); store.receive("editor_access","true:1:1"); store.drain();
         eq("claim_all",store.poll()); store.claimAll(); eq(null,store.poll()); eq(0L,store.packRevision());
-        store.receive("pack_published","example_pack:1:"+MiniJsonWriter.write(d)); store.drain();
+        String packet=MiniJsonWriter.write(d);
+        packet+=" ".repeat(1048576-packet.length());
+        store.receive("pack_published","example_pack:1:"+packet+" "); store.drain(); eq(0L,store.packRevision());
+        store.receive("pack_published","example_pack:1:"+packet); store.drain(); eq(1L,store.packRevision());
         store.claimAll(); eq("rev:1:claim_all",store.poll());
         eq(1.25f,store.getSnapshot().book().quests().get("ex_welcome").size());
         eq(1L,store.packRevision());

@@ -181,12 +181,12 @@ public final class OfflineWeaveSmokeTest {
         if (!(LuaManager.env.rawget("KnoxQuestBridge") instanceof KahluaTable bridge)) {
             throw new AssertionError("KnoxQuestBridge missing from Lua globals after ZombieBuddy registration");
         }
-        for (String method : List.of("pollIntent", "receive", "isOverlayOpen")) {
+        for (String method : List.of("pollIntent", "receive", "isOverlayOpen", "pollLoot", "receiveLoot")) {
             if (!(bridge.rawget(method) instanceof JavaFunction)) throw new AssertionError("Missing bridge method: " + method);
         }
         var luaMeta = KnoxQuestBridge.class.getAnnotation(Exposer.LuaClass.class);
         if (luaMeta == null || !luaMeta.name().isEmpty()) throw new AssertionError("Use @Exposer.LuaClass without an alias");
-        System.out.println("[PASS] ZombieBuddy registered global KnoxQuestBridge with pollIntent, receive and isOverlayOpen");
+        System.out.println("[PASS] ZombieBuddy registered global KnoxQuestBridge with pollIntent, receive, isOverlayOpen, pollLoot and receiveLoot");
     }
 
     private static boolean isTrackedTarget(String internalName) {

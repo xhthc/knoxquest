@@ -1,5 +1,6 @@
 require "ISUI/ISPanel"
 require "KnoxQuest_Shared"
+require "KnoxQuest_LootLookup"
 
 local KnoxQuestBridgeLua = {}
 KnoxQuestBridgeLua.anchor = nil
@@ -11,6 +12,31 @@ local downloads={}
 local receipts={}
 local K=KnoxQuestShared
 local sequence,wanted,attempts,checkAt=0,0,0,nil
+
+local lootRequest
+local function lookup(id)
+    local spots=KnoxQuestLootLookup.find(id)
+    if not spots then return nil end
+    local lines={}
+    for _,spot in ipairs(spots) do
+        local key=string.gsub(string.sub(spot.key,1,256),'%c',' ')
+        lines[#lines+1]=key..'\t'..tostring(spot.weight)
+    end
+    return table.concat(lines,'\n')
+end
+
+-- Also runs in the menu and during a book pause. No game command or player required.
+Events.OnPreUIDraw.Add(function()
+    local bridge=KnoxQuestBridge
+    if not bridge or not bridge.pollLoot then return end
+    local id=lootRequest or bridge.pollLoot()
+    if id then
+        local ok,raw=pcall(lookup,id)
+        if ok and not raw then lootRequest=id; return end
+        lootRequest=nil
+        bridge.receiveLoot(id,ok and raw or '')
+    end
+end)
 
 local function pauseBook()
     if isClient() or isServer() then resumeSpeed=nil; return end
@@ -143,6 +169,8 @@ end
 Events.OnServerCommand.Add(KnoxQuestReceive)
 
 local function disconnect()
+    lootRequest=nil
+    if KnoxQuestLootLookup then KnoxQuestLootLookup.reset() end
     if KnoxQuestBridge and KnoxQuestBridge.disconnect then KnoxQuestBridge.disconnect() end
     player, synced, parts, retry, folders = nil, false, {}, 0, nil
     sequence,wanted,attempts,checkAt=0,0,0,nil

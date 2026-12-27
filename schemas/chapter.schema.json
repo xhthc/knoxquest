@@ -10,7 +10,10 @@
       "properties":{
         "id":{"$ref":"pack.schema.json#/$defs/id"},
         "type":{"enum":["CHECKMARK","ITEM","FLUID","SKILL","KILL","CRAFT","BUILD","EAT","SURVIVE","ANIMAL","LOOT","VISIT","READ","FARM","FISH","HARVEST","REPAIR","DRIVE","HEAL","STAGE"]},
-        "labelKey":{"$ref":"pack.schema.json#/$defs/text"}, "icon":{"$ref":"pack.schema.json#/$defs/text"},
+        "labelKey":{"$ref":"pack.schema.json#/$defs/optionalKey"}, "hintKey":{"$ref":"pack.schema.json#/$defs/optionalKey"},
+        "orGroup":{"$ref":"pack.schema.json#/$defs/text"}, "location":{"$ref":"pack.schema.json#/$defs/text"},
+        "target":{"$ref":"pack.schema.json#/$defs/text"},
+        "icon":{"$ref":"pack.schema.json#/$defs/text"},
         "item":{"$ref":"pack.schema.json#/$defs/text"}, "count":{"$ref":"pack.schema.json#/$defs/count"},
         "items":{"type":"array","minItems":1,"uniqueItems":true,"items":{"$ref":"pack.schema.json#/$defs/text"}},
         "targets":{"type":"array","minItems":1,"uniqueItems":true,"items":{"$ref":"pack.schema.json#/$defs/text"}},

@@ -4,6 +4,7 @@ import io.github.xhthc.knoxquest.ui.KnoxQuestOverlay;
 import io.github.xhthc.knoxquest.core.PackLoader;
 import io.github.xhthc.knoxquest.core.ClientPrefs;
 import io.github.xhthc.knoxquest.runtime.ModPathResolver;
+import io.github.xhthc.knoxquest.runtime.ItemLookup;
 import io.github.xhthc.knoxquest.editor.MiniJsonWriter;
 import java.util.*;
 import zombie.characters.IsoPlayer;
@@ -90,5 +91,7 @@ public final class KnoxQuestBridge {
         } catch (java.io.IOException | RuntimeException unavailable) { return ""; }
     }
     public static void receive(String command, String data) { KnoxQuestOverlay.STORE.receive(command,data); }
-    public static void disconnect() { KnoxQuestOverlay.STORE.disconnect(); }
+    public static String pollLoot() { return ItemLookup.current.poll(); }
+    public static void receiveLoot(String id,String data) { ItemLookup.current.receive(id,data); }
+    public static void disconnect() { ItemLookup.current=new ItemLookup(); KnoxQuestOverlay.STORE.disconnect(); }
 }

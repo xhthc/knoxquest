@@ -95,7 +95,7 @@ public final class KnoxQuestOverlay {
     private static boolean prevReloadChord;
     private static boolean prevDiagChord;
     private static boolean prevSearch, prevBack, prevEnter, prevHome;
-    private static int editChord;
+    private static int editChord,inspectKey;
 
     // UI state (RenderThread only)
     private static boolean langInitialized;
@@ -553,6 +553,10 @@ public final class KnoxQuestOverlay {
         io.setKeyAlt(GLFW.glfwGetKey(window, GLFW.GLFW_KEY_LEFT_ALT) == GLFW.GLFW_PRESS
                 || GLFW.glfwGetKey(window, GLFW.GLFW_KEY_RIGHT_ALT) == GLFW.GLFW_PRESS);
         ATLAS.rightAlt=down(window,GLFW.GLFW_KEY_RIGHT_ALT);
+        int inspect=down(window,GLFW.GLFW_KEY_U)?'U':down(window,GLFW.GLFW_KEY_R)?'R':0;
+        ATLAS.inspectKey=inspect!=inspectKey && !io.getKeyCtrl() && !io.getKeyAlt() && !io.getWantTextInput()
+                && !ATLAS.typing() && !gameTyping()?inspect:0;
+        inspectKey=inspect;
         int chord=0;
         if (ATLAS.editor!=null && !gameTyping() && (io.getKeyCtrl() || io.getKeyAlt())) {
             String keys=io.getKeyCtrl()?"ZYSCV":"CR";

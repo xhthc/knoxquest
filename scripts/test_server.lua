@@ -207,7 +207,53 @@ KnoxQuestBridge={isOverlayOpen=function() return false end, disconnect=function(
     pollIntent=function() return table.remove(incoming,1) end,
     receive=function(cmd,data) replies[cmd]=data end}
 function getSpecificPlayer() return p end
+do
+    assert(files['media/lua/client/KnoxQuest_LootLookup.lua'],'missing loot lookup')
+    load('client/KnoxQuest_LootLookup')
+    assert(#KnoxQuestLootLookup.find('Base.Nails')==0)
+    local bad=setmetatable({},{__index=function() error('broken mod') end})
+    ProceduralDistributions={list={Broken=bad,GarageTools={items={'Nails',4,'Base.Nails',8,'Demo.Nails',99,'Nails','invalid','Nails'}},
+        Cabinet={junk={items={'Demo.Paste',5}}},Odd={items=42,junk='no'}}}
+    SuburbsDistributions={warehouse={crate={items={'Nails',2},junk={items={'Base.Nails',4}}},bad=false}}
+    local trunk={items={'Nails',9}}
+    VehicleDistributions={Trunk=trunk,[1]={Car={Normal={TruckBed=trunk}}}}
+    trunk.cycle=trunk
+    for i=1,14 do ProceduralDistributions.list['Store'..i]={items={'Pen',i}} end
+    local findLoot=KnoxQuestLootLookup.find
+    local nails=findLoot('Base.Nails')
+    assert(#nails==3 and nails[1].key=='GarageTools' and nails[1].weight==12)
+    assert(nails[2].key=='Vehicle:Trunk' and nails[3].key=='warehouse:crate' and nails[3].weight==6)
+    assert(#findLoot('Demo.Nails')==1 and findLoot('Demo.Paste')[1].weight==5)
+    local pens=findLoot('Pen')
+    assert(#pens==10 and pens[1].weight==14 and pens[10].weight==5)
+    trunk.items={}
+    assert(#findLoot('Nails')==3,'repeated lookup scanned the tables again')
+    ProceduralDistributions,SuburbsDistributions,VehicleDistributions=nil,nil,nil
+end
 load('client/KnoxQuest_Bridge')
+do
+    local bridge=KnoxQuestBridge
+    local result
+    bridge.pollLoot=function() return 'Base.Nails' end
+    bridge.receiveLoot=function(id,raw) assert(id=='Base.Nails'); result=raw end
+    Events.OnPreUIDraw.fire()
+    assert(string.find(result,'GarageTools',1,true))
+    Events.OnMainMenuEnter.fire()
+    Events.OnPreUIDraw.fire()
+    assert(result=='','menu returned stale loot')
+    local calls=0
+    ProceduralDistributions={list={}}
+    for i=1,300 do ProceduralDistributions.list['Room'..i]={items={'Nails',i}} end
+    result=nil
+    bridge.pollLoot=function() calls=calls+1; return 'Base.Nails' end
+    Events.OnPreUIDraw.fire()
+    assert(not result,'large distribution index blocked a single callback')
+    for i=1,20 do if not result then Events.OnPreUIDraw.fire() end end
+    assert(calls==1 and result and string.find(result,'Room300',1,true),'incomplete lookup or repeated poll')
+    ProceduralDistributions=nil
+    Events.OnMainMenuEnter.fire()
+    bridge.pollLoot=nil
+end
 local clientTick=Events.OnTick.fire
 do
     local bridge,log,warnings=KnoxQuestBridge,print,0
@@ -1270,6 +1316,8 @@ local function editor()
     assert(upload(author,early,'editor_validate')=='valid','unfiltered animal task')
     local linked=string.gsub(json,'"RU":{}','"RU":{"d":"[[quest:first|jump]]"}')
     assert(upload(author,linked,'editor_validate')=='valid','valid description link')
+    local annotated=string.gsub(json,'"type":"CHECKMARK"','"type":"CHECKMARK","hintKey":"tip","orGroup":"a","location":"station"')
+    assert(upload(author,annotated,'editor_validate')=='valid','pack task metadata rejected')
     action(author,'load_draft',id); assert(not author.messages.editor_draft)
     local function part(who,i,transfer,body,total)
         return send(who,'editor_save_draft',{packId=id,transfer=transfer,baseRevision=0,part=i,total=total or 2,data=body})
@@ -1277,7 +1325,7 @@ local function editor()
     assert(not part(author,2,'a',json) and not author.messages.editor_saved)
     assert(not part(author,1,'a',' ') and author.messages.editor_saved,'out-of-order upload')
     author.messages.editor_saved=nil
-    assert(part(author,1,'a',json,89)=='invalid transfer')
+    assert(part(author,1,'a',json,176)=='invalid transfer')
     assert(part(author,1,'a',string.rep('x',6001))=='invalid transfer')
     assert(part(author,1,'a',json,1.5)=='invalid transfer')
     part(author,1,'a',' '); assert(part(author,1,'a',' ')=='invalid transfer','duplicate first chunk')
@@ -1328,6 +1376,9 @@ local function editor()
     invalid('"type":"CHECKMARK"','"type":"DRIVE","action":"UNKNOWN"')
     invalid('"type":"CHECKMARK"','"type":"STAGE","target":"missing"')
     invalid('"type":"CHECKMARK"','"type":"CHECKMARK","optional":1')
+    invalid('"type":"CHECKMARK"','"type":"CHECKMARK","hintKey":123')
+    invalid('"type":"CHECKMARK"','"type":"CHECKMARK","orGroup":{}')
+    invalid('"type":"CHECKMARK"','"type":"CHECKMARK","location":false')
     invalid('"type":"CHECKMARK"','"type":"CHECKMARK","bonusRewards":[{"type":"ITEM","id":"b","item":"Base.Pen"}]')
     invalid('"type":"CHECKMARK"','"type":"CHECKMARK","count":null')
     invalid('"type":"CHECKMARK"','"type":"CHECKMARK","consume":true')
@@ -1453,9 +1504,10 @@ local function editor()
     local text=string.gsub(json,'"RU":{}','"RU":{"a":"'..unicode..'"}')
     text=string.rep(' ',6000-string.find(text,unicode,1,true))..text
     assert(string.byte(text,6000)==55357 and #K.packChunks(text)[1]==5999,'split a surrogate pair')
-    text=text..string.rep(' ',524288-#text)
+    text=text..string.rep(' ',1048576-#text)
+    assert(not K.packChunks(text..' '),'accepted oversized pack')
     incoming={prefix..text,'editor_load_draft:'..id}; replies={}; time=time+1000
-    for i=1,200 do if i%40==1 then burst=0 end; tick() end
+    for i=1,240 do if i%40==1 then burst=0 end; tick() end
     assert(sent>64 and maxBurst<64 and replies.editor_saved and replies.editor_access=='true:1:1','large upload stalled')
     local savedDraft=savedKey(replies.editor_saved,transfer)
     assert(replies.editor_draft==savedDraft..':'..text,'Unicode chunk mismatch')
@@ -1514,7 +1566,8 @@ local function editor()
         time=time+31000; tick(); assert(requests==3,'retried an installed publication')
         sendClientCommand=relay; KnoxQuestBridge.installedRevision=nil
     end
-    incoming={prefix..text..' '}; tick(); assert(not replies.editor_saved and sent<100 and string.find(replies.editor_save_error,transfer..':',1,true)==1)
+    incoming={prefix..text..' '}; tick()
+    assert(not replies.editor_saved and sent==#K.packChunks(text) and string.find(replies.editor_save_error,transfer..':',1,true)==1)
     sendServerCommand=original
     local validateCmd=sendClientCommand
     function sendClientCommand(from,module,cmd,args)
@@ -1878,6 +1931,7 @@ local function vanilla()
     local admin=player('admin')
     admin.getRole=role
     function getOnlinePlayers() return list({admin}) end
+    assert(string.find(doc,'"hintKey"',1,true),'guide draft lacks item hints')
     local chunks=assert(K.packChunks(doc))
     for i,chunk in ipairs(chunks) do
         S.handle(admin,'editor_save_draft',{packId='vanilla_b42',baseRevision=0,transfer='vanilla',part=i,total=#chunks,data=chunk})
