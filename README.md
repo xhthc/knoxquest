@@ -3,16 +3,26 @@
 </p>
 
 <p align="center">
-  English | <a href="README_RU.md">Русский</a>
+  <a href="README.md">English</a> | <a href="README_RU.md">Русский</a><br>
+  <a href="https://github.com/xhthc/knoxquest/releases/latest">Releases</a> · <a href="#features">Features</a> · <a href="#controls">Controls</a> · <a href="#installation">Installation</a> · <a href="#faq">FAQ</a> · <a href="templates/starter_pack_mod/README.md">Starter Pack</a> · <a href="#documentation">Docs</a>
 </p>
 
-KnoxQuest is a visual, graph-based quest book for **Project Zomboid Build 42** (single-player and dedicated multiplayer). Press **F9** to open chapter maps, track progression with friends, inspect item recipes and loot tables, and edit quest packs in game.
+KnoxQuest adds a quest book to Project Zomboid for solo play and co-op on dedicated servers. Press **F9** to see which quests unlock next, pin a task or find out where to look for a generator. The built-in survival guide has 97 quests. You can write your own from the main menu.
 
-The project was inspired by **Minecraft's FTB Quests**. It is an independent, clean-room implementation with zero copied code or assets, and is not affiliated with or endorsed by FTB Team or Feed The Beast.
+Minecraft's FTB Quests inspired the chapter maps. KnoxQuest is an independent clean-room implementation that uses no FTB code or assets. It is neither affiliated with nor endorsed by FTB Team or Feed The Beast.
+
+## At a glance
+
+| Component | Requirements and links |
+| --- | --- |
+| Game | Project Zomboid Build 42.23.0 |
+| Client requirement | ZombieBuddy 2.3.4+ |
+| Server requirement | Pure Lua. No ZombieBuddy required. |
+| Latest release | [v1.0.1](https://github.com/xhthc/knoxquest/releases/tag/v1.0.1) · [Downloads and checksums](#downloads-and-checksums) · [MIT](LICENSE) |
 
 ## Screenshots
 
-These 1920 × 1080 screenshots show the English interface in `v1.0.1`. The offline renderer uses the public `vanilla_b42` guide and `starter_pack` template, simulated progress and a sample based on the vanilla `MakeJar` recipe.
+Offline captures from `v1.0.1` at 1920 × 1080. The examples use `vanilla_b42`, `starter_pack`, simulated progress and a sample based on the game's `MakeJar` recipe.
 
 | Quest graph | Quest details and rewards |
 | :---: | :---: |
@@ -22,57 +32,76 @@ These 1920 × 1080 screenshots show the English interface in `v1.0.1`. The offli
 | :---: | :---: |
 | ![Preserving four tomatoes with half a litre of water](assets/screenshots/en/item_inspector_craft.png) | ![Generator floor locations and relative container weights](assets/screenshots/en/item_inspector_loot.png) |
 
-| Visual Edit Mode (Main Menu) | Portable Import / Export |
+| Editing a pack from the main menu | Import / Export: ZIP and KXQ1 |
 | :---: | :---: |
 | ![Day One in the main menu editor](assets/screenshots/en/edit_mode.png) | ![Import and export ZIP archives and KXQ1 codes](assets/screenshots/en/import_export.png) |
 
 ## Features
 
-- **Full-canvas quest trees:** pan and zoom DAG maps with 10 vector node shapes (`circle`, `square`, `rsquare`, `diamond`, `pentagon`, `hexagon`, `octagon`, `heart`, `gear`, `none`), 4 theme presets (`Knox Native`, `FTB Tactile`, `Field Manual`, `Tactical Slate`), tinted zones, floating labels, cross-chapter links, real PZ item textures, and `MotionFX` transitions (with a **Reduce motion** toggle).
-- **Built-in Vanilla B42 Survival Guide (`vanilla_b42`):** 97 quests across 12 chapters, 6 groups, and 6 reward tables in English and Russian. Three optional tasks consume supplies on submission; check descriptions before handing items in.
-- **20 task types and 11 reward types:** `CHECKMARK`, `ITEM`, `FLUID`, `SKILL`, `KILL`, `CRAFT`, `BUILD`, `EAT`, `SURVIVE`, `ANIMAL`, `LOOT`, `VISIT`, `READ`, `FARM`, `FISH`, `HARVEST`, `REPAIR`, `DRIVE`, `HEAL`, `STAGE`, plus `ITEM`, `XP`, `CHOICE`, `RANDOM`, `ALL_TABLE`, `LOOT_CRATE`, `TITLE`, `RECIPE`, `TRAIT`, `MAP_REVEAL`, and `STAGE`.
-- **Co-op Teams:** shared task progress and stages, personal payouts by default (`teamReward=false`), team colors, personal titles, online player picker, and **Invite Safehouse**. All validation, persistence, and reward grants run on the pure-Lua server keyed by `username`.
-- **Built-in Item Inspector:** hover any item for a quick preview (hold **Shift** to reveal raw item IDs and loot table keys), click or press **R** for recipes (*How to Craft*), press **U** for uses, and check *Where to Find* loot distribution weights. Right-click a `CHOICE` slot to inspect it without claiming.
-- **In-game Visual Edit Mode:** works in world and in the Main Menu for local packs. Includes **+ New Pack**, 100-step Undo/Redo (`Ctrl+Z` / `Ctrl+Y`), grid snap or **Shift** free placement, **Alt**-drag box selection, inventory-to-quest import, the `Questmaster` role, and multiplayer **Draft -> Publish** workflow.
-- **Portable Import / Export:** export or import `.zip` portable packs and standalone companion mods via `Zomboid/KnoxQuest/imports/` and `Zomboid/KnoxQuest/exports/`. Right-click any chapter or quest in Edit Mode to copy a `KXQ1:` clipboard code (Base64 + gzip + CRC32) with its translations and referenced reward tables.
-- **Language handling:** **Auto** follows the Project Zomboid game language. Properties lets you switch editing languages, add a new code via **+ Add language** (for example `PL`), and view the English source text underneath while translating.
+- **Vanilla B42 Survival Guide.** Follow 97 quests across 12 chapters in English or Russian. Three optional tasks consume supplies when you submit them. Check the description before handing anything in.
+- **Quest maps.** Pan and zoom, follow links between chapters and pin tasks to the HUD. Choose from four themes or turn on **Reduce motion**.
+- **Item Inspector.** Hover over an item to preview ingredients and loot sources. Compare alternative quantities, fluids and container weights. Generator floor locations appear separately.
+- **Teams.** Invite an online player or everyone in your safehouse. Teammates share progress and stages. Everyone gets a separate reward by default. With `teamReward: true`, only the first player to claim gets the reward.
+- **Editor.** Click the pencil in the book to link quests across chapters and choose from [20 task types and 11 reward types](docs/PACK_FORMAT.md). In a loaded world you can also import items from your inventory. Undo up to 100 edits.
+- **Import / Export.** Share a pack or companion mod as a ZIP. To share one chapter or quest, right-click it in Edit Mode and copy its `KXQ1:` code. It includes translations and referenced reward tables.
+- **Languages.** `AUTO` follows the game language. In Properties, use **+ Add language** to translate a pack with the English source below each field.
 
-Default keybind is **F9** (configurable to `F9`, `K`, `J`, `F8`, or `Home` in Settings).
+## Controls
 
-## Architecture
+| Key or gesture | Action |
+| --- | --- |
+| `F9` | Toggle the book. Settings also offers `K`, `J`, `F8` and `Home`. |
+| Click or `R` over an item | Open the inspector for **How to Craft** and **Where to Find**. Right-click a reward choice to inspect it without claiming it. |
+| `U` over an item | Show uses in the **Used in** tab. |
+| Hold `Shift` | Reveal item IDs and loot table keys. In Edit Mode, drag freely without snapping to the grid. |
+| `Ctrl+F` | Search by name, ID, item or `#tag`. |
+| `Ctrl+Z` / `Ctrl+Y` | Undo / redo an edit. |
+| `Ctrl+S` | Save a writable local pack or a multiplayer draft. Publish separately to update the server world. |
+| `Alt` + drag | Draw a selection box on empty canvas in Edit Mode. |
+| `Esc` | Close the topmost panel first, then the book. Release the key before opening the game menu. |
 
-KnoxQuest splits rendering from authoritative game logic:
+## Downloads and checksums
 
-- **Client (`KnoxQuest_Client.jar`):** Java 21 bytecode loaded through ZombieBuddy `2.3.4+`. Renders with Dear ImGui inside an isolated `ImGuiContext` and `ImFontAtlas` on the RenderThread (`ImGuiImplGl3("#version 130")`, FBO save/restore, no `ImGuiImplGlfw`, chained GLFW char/scroll callbacks). A Lua popup tells **Project Viewpoint `0.1.7.2`** when the book is open. Input handling with Viewpoint still needs an in-game test.
-- **Dedicated Server (pure Lua):** ZombieBuddy skips `media/java/client/` on servers. All progress tracking, hand-in validation, team state, draft storage, and reward grants live in `mod/42/media/lua/{shared,server}/`.
-- **External JSON packs:** quest graphs, chapter groups, reward tables, translations, settings, and `theme.json` live outside `KnoxQuest_Client.jar`. Editing quests leaves the JAR SHA-256 unchanged, so players do not get repeated `mod_approvals.json` prompts.
+[Latest release](https://github.com/xhthc/knoxquest/releases/latest) · [v1.0.1 checksums](https://github.com/xhthc/knoxquest/releases/download/v1.0.1/SHA256SUMS.txt)
 
-## Installation & Usage
+Download the ZIP for your role. `SHA256SUMS.txt` covers both archives. Check the extracted JAR separately before clicking **Approve** in ZombieBuddy. If a hash differs, stop.
 
-### Players (Client)
+| v1.0.1 file | SHA-256 |
+| --- | --- |
+| [KnoxQuest-client-v1.0.1.zip](https://github.com/xhthc/knoxquest/releases/download/v1.0.1/KnoxQuest-client-v1.0.1.zip) | `68e49e4230c47a8d0fbeb082b4cf6be992933b3b536f319e893f86c88a0d6ef6` |
+| [KnoxQuest-server-lua-only-v1.0.1.zip](https://github.com/xhthc/knoxquest/releases/download/v1.0.1/KnoxQuest-server-lua-only-v1.0.1.zip) | `40d7ba9fd1914c3f01d8aa1b21e3b3ff323b723a383a405bede920cd525527d1` |
+| `KnoxQuest_Client.jar` | `55afc18886b7932f12b7f4115440765a219ade023bc2291aa591e3a8f545479d` |
 
-1. Install **ZombieBuddy `2.3.4+`** for Project Zomboid Build `42.23.0`.
-2. Extract the KnoxQuest client archive into `Zomboid/mods/` (or install the mod folder containing `42/mod.info`, `42/media/java/client/KnoxQuest_Client.jar`, and fonts).
-3. Approve `KnoxQuest_Client.jar` in ZombieBuddy when prompted (its SHA-256 is verified against `mod_approvals.json`).
-4. When building from source, place the eight SIL OFL-1.1 TTF fonts and five license files listed in [`mod/42/media/fonts/README.md`](mod/42/media/fonts/README.md) into `mod/42/media/fonts/` and restart the game. Without a usable font set, the book falls back to English with ImGui's built-in font.
+Run `Get-FileHash -Algorithm SHA256 <path>` in PowerShell or `sha256sum <path>` on Linux. Replace `<path>` with the file you want to check.
 
-### Dedicated Linux Server
+## Installation
 
-No ZombieBuddy installation is required on the server. Extract the Lua-only server archive (`KnoxQuest-server-lua-only-v*.zip`) into the server's `Zomboid/mods/` directory. If installing directly from this repository's `mod/42/` folder, remove the Java client directory and strip `ZBVersionMin`, `javaJarFile`, and `javaPkgName` from the server copy of `mod.info`. Keep folder and JSON filename casing exact on Linux (`docs/PACK_FORMAT.md`).
+Back up existing saves. Update the server and clients together: `v1.0.1` changes transfer and progress messages. See the [changelog](CHANGELOG.md).
 
-User packs live under `Zomboid/Lua/KnoxQuest/packs/` with an `index.json` listing enabled folder IDs. On multiplayer servers, grant the `Questmaster` role only to authors you trust with reward definitions.
+### Players
 
-### Modpack Authors
+1. Install ZombieBuddy 2.3.4+ for Project Zomboid Build 42.23.0. Close the game.
+2. Extract the client ZIP into `Zomboid/mods/`. Check for `KnoxQuest/42/mod.info` directly under that directory. The client ZIP includes the fonts.
+3. [Check the hash](#downloads-and-checksums) of `KnoxQuest/42/media/java/client/KnoxQuest_Client.jar`. Enable `KnoxQuest` and approve the matching JAR when prompted.
+4. Press **F9** in the main menu to browse the guide. Load a world to complete quests and claim rewards.
 
-Use the seven-quest bilingual companion template under [`templates/starter_pack_mod/`](templates/starter_pack_mod/README.md), or scaffold a new companion mod with unique IDs:
+### Dedicated Linux server
+
+1. Stop the server. Extract the Lua-only ZIP into its `Zomboid/mods/` directory. Enable `KnoxQuest`. The server needs no ZombieBuddy installation.
+2. If you use custom packs, check `Zomboid/Lua/KnoxQuest/packs/index.json` against the folder names. Linux paths are case-sensitive. Copy unpublished packs and their index to clients too.
+3. Restart the server. A `Questmaster` can edit existing packs and define rewards. Only admins can publish new packs. Test hand-ins and claims with two players on a copy of the world.
+
+### Modpack authors
+
+Start with [The Corner House](templates/starter_pack_mod/README.md), a bilingual pack with seven quests. Two kitchen quests give you eight nails to trade for a tool. To create a companion mod with unique IDs, run this from the repository root:
 
 ```bash
 python scripts/new_pack.py --out build/RiverWatch --mod-id RiverWatch --pack-id river_watch --title "River Watch"
 ```
 
-Add `"replacesPacks": ["vanilla_b42"]` (or pass `--replace-vanilla`) to hide the built-in guide by default. See [`docs/PACK_FORMAT.md`](docs/PACK_FORMAT.md) for schemas, limits, and pack priority rules.
+Enable the companion alongside KnoxQuest on both server and clients. For ZIP transfers, put incoming packs in `Zomboid/KnoxQuest/imports/` and collect exports from `Zomboid/KnoxQuest/exports/`. See the [pack guide](docs/PACK_FORMAT.md) for limits and publishing steps.
 
-## Development & Building from Source
+### Build from source
 
 Check schemas, pack DAGs, Linux filename casing, Lua 7-bit ASCII/Kahlua rules, and leak guards without any game files:
 
@@ -92,11 +121,28 @@ Build with local Project Zomboid `42.23.0` and ZombieBuddy `2.3.4`:
 powershell -ExecutionPolicy Bypass -File scripts/package_release.ps1 -FontsDir <font-directory>
 ```
 
-The packaging script verifies all eight TTFs and five OFL texts against `scripts/fonts.sha256`, builds and tests `KnoxQuest_Client.jar`, and outputs both ZIPs plus `SHA256SUMS.txt`.
+The packaging script checks the [eight TTFs and five OFL licenses](mod/42/media/fonts/README.md) against `scripts/fonts.sha256`, builds and tests `KnoxQuest_Client.jar` and writes both ZIPs plus `SHA256SUMS.txt`. Without usable fonts the book falls back to English and ImGui's built-in font.
 
-## Status & Known Issues
+If you install directly from `mod/42/`, remove `media/java/client/` and the `ZBVersionMin`, `javaJarFile` and `javaPkgName` entries in `mod.info` from the server copy only.
 
-`v1.0.1` is a local release candidate. Update the server and clients together: the transfer and progress messages have changed. See the [changelog](CHANGELOG.md). No tag or public release has been published for this build.
+## FAQ
+
+| Question | Answer |
+| --- | --- |
+| Does the server need ZombieBuddy? | No. Use the Lua-only ZIP on the dedicated server. Each player needs ZombieBuddy and the client ZIP. |
+| Is it safe to add mid-wipe or to an existing save? | Live testing on existing worlds is pending. Back up the save and try a copy first. Check rewards, save, restart and reconnect before updating the live world. |
+| Will editing quests trigger another approval prompt? | No. Quest JSON lives outside the JAR. A new client JAR can require approval again. |
+| Does it work with Project Viewpoint? | Both ImGui startup orders passed offline tests. With Viewpoint 0.1.7.2, the Settings screen, keyboard, mouse and camera still need an in-game check. |
+| How do I replace the 97-quest guide? | Add `"replacesPacks": ["vanilla_b42"]` to your pack's `pack.json` or run `new_pack.py` with `--replace-vanilla`. Enable the pack. **Show replaced packs** brings the guide back without deleting progress. |
+| Does progress survive character death? | Yes, for the same username in the same world. The server keeps completions and reward claims across respawns. This passed a simulated multiplayer test. |
+
+## Architecture
+
+- **Client.** ZombieBuddy loads `KnoxQuest_Client.jar` (Java 21 bytecode). Dear ImGui runs on the render thread with its own context and font atlas. The renderer restores the framebuffer and chains GLFW input callbacks. KnoxQuest signals to Viewpoint when the book is open so it can release the cursor.
+- **Server.** Lua validates hand-ins, tracks teams, saves drafts and grants rewards. World `ModData` holds player records by username. Clients wait for the server's pack catalog before submitting actions.
+- **Packs.** The client reads quest graphs, chapter groups, rewards, translations and `theme.json` from external JSON. Keep quest and reward IDs stable to preserve progress and claim history.
+
+## Known issues and v1.1 roadmap
 
 [OFFLINE-VERIFIED] Tests cover B42 script objects, the Kahlua server with two simulated clients, four ZombieBuddy patch targets and both ImGui initialization orders. [UNVERIFIED] Live SP, a dedicated server with two players, save/reconnect, the full mod list and GTX 1060 performance still need testing.
 
@@ -108,15 +154,12 @@ Still open for v1.1:
 - If the game recreates its GLFW window, text input, scrolling and clicks can stop working. The first menu frame can show the default theme before your settings load.
 - Long prerequisite names can be cut short at high UI scale. Game item names may stay in the previous language until reconnect. Pins and camera positions can carry over between worlds with matching IDs. A reward preview can omit a bottle's contents.
 
-## Repository Layout
+## Documentation
 
-- `assets/` — brand SVGs (`logo.svg`, `wordmark.svg`, `github_banner.svg`) and curated screenshots.
-- `java/` — Gradle project (`--release 21`) for `KnoxQuest_Client.jar` and offline tests.
-- `mod/42/` — Build 42 mod payload (`mod.info`, `media/data/`, `media/fonts/`, `media/lua/{shared,server,client}/`).
-- `schemas/` — JSON Schemas for themes, pack manifests, groups, chapters, reward tables, and emergency items.
-- `templates/starter_pack_mod/` — seven-quest companion mod template.
-- `scripts/` — validator, scaffold generator, vanilla verifier, brand renderer, build and release scripts.
-- `docs/` — architecture ([ARCHITECTURE.md](docs/ARCHITECTURE.md)), specification ([SPEC.md](docs/SPEC.md)), pack format ([PACK_FORMAT.md](docs/PACK_FORMAT.md)), B42.23.0/ZB 2.3.4 API contract ([API_CONTRACT_ZB_B4223.md](docs/API_CONTRACT_ZB_B4223.md)), design system ([DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md)), motion spec ([MOTION_SPEC.md](docs/MOTION_SPEC.md)), and ADRs ([DECISIONS.md](docs/DECISIONS.md)).
+- Pack authors: [Pack format and editor](docs/PACK_FORMAT.md) · [JSON schemas](schemas/) · [Starter pack](templates/starter_pack_mod/README.md)
+- Engine: [Specification](docs/SPEC.md) · [Architecture](docs/ARCHITECTURE.md) · [Design decisions](docs/DECISIONS.md) · [Build 42.23.0 and ZombieBuddy API](docs/API_CONTRACT_ZB_B4223.md)
+- Interface: [Design system](docs/DESIGN_SYSTEM.md) · [Motion and reduced motion](docs/MOTION_SPEC.md)
+- Source: [Java client](java/) · [Build 42 mod](mod/42/) · [Validation and build scripts](scripts/) · [Artwork and screenshots](assets/)
 
 ## License & Credits
 
