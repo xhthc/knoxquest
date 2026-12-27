@@ -52,7 +52,7 @@ class ServerLuaTests {
         var result = vm.pcall(test, new Object[0]);
         if (!Boolean.TRUE.equals(result[0]) || result.length < 3 || !Boolean.TRUE.equals(result[1]))
             throw new AssertionError(Arrays.toString(result));
-        System.out.println("[PASS] Kahlua ServerLuaTests: gameplay, teams, editor, transport, " + result[2]);
+        System.out.println("[PASS] Kahlua ServerLuaTests: gameplay, teams, two dedicated clients, editor, transport, " + result[2]);
     }
     // Validate the game's persistence types and rebuild nested tables without shared references.
     private static KahluaTable copySave(KahluaTable source) {

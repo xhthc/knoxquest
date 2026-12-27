@@ -1,13 +1,23 @@
 # KnoxQuest Project Status
 
-**Current Phase:** Phase 5.2 loot delivery and ImGui isolation installed on PC #1 [OFFLINE-VERIFIED].
-**Next Milestone:** SP acceptance, then a dedicated MP test with two clients [UNVERIFIED].
+**Current Phase:** Phase 5.3 co-op, book controls and Linux path checks [OFFLINE-VERIFIED].
+**Next Milestone:** SP acceptance, then a live Linux dedicated server test with two clients [UNVERIFIED].
 
 > **Evidence Tags:** `[LIVE-VERIFIED]` (in-game PZ 42.23.0 + logs), `[TESTER-CLAIM]` (tester report awaiting log repro), `[OFFLINE-VERIFIED]` (`javap`/unit tests/offline `PatchEngine.applyPatches`), `[UNVERIFIED]` (untested runtime behavior).
 
 ---
 
 ## Active Baton
+
+- [OFFLINE-VERIFIED] Phase 5.3 starts at `f1ae36a`. The dedicated Kahlua simulation covers same-tick sync requests, direct and safehouse invitations, online names, reconnect, death and respawn. All 20 task types delivered progress and completion packets to a teammate. Additional checks include two recipients and a non-member, a claim during another player's grant, separate personal rewards, bonus tasks, shared stages and reset notifications.
+- [OFFLINE-VERIFIED] See [B42 input and server APIs](API_CONTRACT_ZB_B4223.md#10-phase-53-dedicated-co-op-and-input-offline-verified) and [pack visibility](PACK_FORMAT.md#replaced-packs-offline-verified). Both loaders read 624 of 624 quests in a local companion alongside the 97-quest guide. The client shows 34 chapters by default and 46 with replaced packs visible. The private export and its checks stay in ignored staging. Release path checks passed for the engine and one companion on Windows.
+- [OFFLINE-VERIFIED] `build/phase53/captures/` contains native ImGui frames at 1366×768 on Intel Arc B580 with installed fonts, simulated replies and injected clicks. EN and RU checks cover Teams, Settings, Guide, the gift count and a closed-book invitation. The private fixture uses the same chapter names in both locales. Its external item providers were outside this test.
+- [OFFLINE-VERIFIED] The native test reproduced a queued invitation click kicking a member when the list changed. The corrected build dropped that click and accepted a fresh one. Starting player iteration at index 1 in an isolated copy failed the picker test. A separate Kahlua run loaded all 721 quests with server and shared Lua alone and answered both clients without the Java bridge.
+- [OFFLINE-VERIFIED] Two Java 21 builds matched byte for byte: 231,356 bytes, 68 classes and no JSON. All 65 core groups, the real Exposer, four exact ASM targets and both native context orders passed. `Display.update()V` stays untouched. Both languages have 397 UI keys. Ten Python tests passed. The validator checked the 11 Lua modules and the harness. JDK 25 still warns about the lock test's `ExtendedOpenOption` and Byte Buddy's `Unsafe` calls.
+- [OFFLINE-VERIFIED] Independent read-only review approved the changes after fixes for reset reservations, snapshot ordering, moved Teams actions, optional bonuses, mouse ownership, path casing and emergency items. The main session ran the tests. See [ADR-014](DECISIONS.md#adr-014-pack-visibility-and-team-updates-offline-verified) for the per-recipient snapshot after expiry.
+- [UNVERIFIED] Before rollout, check real networking, item replication, chat and cursor ownership, concurrent claims, a world save and reconnect, and Viewpoint on both GPUs. No live Linux server or second PC participated in the offline checks.
+
+## Phase 5.2 history
 
 - [OFFLINE-VERIFIED] Phase 5.2 starts at `6365399`. The guide uses the same weighted tables and reward IDs for six immediate `RANDOM` payouts. Both locales have 536 guide keys and 389 UI keys. Item-name JSON resolves in B42 in both locales. Native captures at 1366×768 show localized receipts over an open quest window and with the book closed on Intel Arc B580.
 - [OFFLINE-VERIFIED] B42's mutable `ImGuiContext` wrapper overwrote KnoxQuest's saved pointer and Viewpoint's retained handle. Both init orders fail with Phase 5.1 and pass with the private KnoxQuest handle and pointer restoration. Tests check distinct contexts, atlases, default fonts and GL textures with default and installed fonts. See [ADR-005 audit](API_CONTRACT_ZB_B4223.md#35-adr-005-phase-52-context-and-font-isolation-offline-verified).
@@ -158,3 +168,4 @@
 | 2026-12-27 | Phase 5 editor and publication | `KnoxQuest_Client.jar` | `ffd871e37d4b578e504453026106be29abe7472d4cff3934d5ccd17248997be0` | 224,435 bytes; 68 classes, 61 core groups, Kahlua, 4 ASM targets, zero JSON [OFFLINE-VERIFIED] |
 | 2026-12-27 | Phase 5.1 bridge and quest book | `KnoxQuest_Client.jar` | `0b1bf25d9e7235a8a7ff7645fb52732cabb9d72511e00c28a42d6cef72820d2e` | 224,536 bytes; 68 classes, 61 core groups, Kahlua, real Exposer, 4 ASM targets, zero JSON [OFFLINE-VERIFIED] |
 | 2026-12-27 | Phase 5.2 loot delivery and context isolation | `KnoxQuest_Client.jar` | `15c46464b77cde783ee7aae7deaa81404bc2ea8dd393d8c3d740b6a37f3123ae` | 226,302 bytes; 62 core groups, Kahlua, real Exposer, 4 ASM targets, two native init orders, zero JSON [OFFLINE-VERIFIED] |
+| 2026-12-27 | Phase 5.3 dedicated co-op and pack visibility | `KnoxQuest_Client.jar` | `f7b752bd513142306b291c3c2e501c78aa713bb60714da1266a8a5675745ff5b` | 231,356 bytes; 65 core groups, Kahlua, real Exposer, 4 ASM targets, two native init orders, zero JSON [OFFLINE-VERIFIED] |

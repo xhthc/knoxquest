@@ -8,6 +8,58 @@ import validate_all as v
 
 
 class ValidationTests(unittest.TestCase):
+    def test_linux_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mod = Path(tmp) / '42'
+            shutil.copytree(v.ROOT / 'mod/42/media', mod / 'media', ignore=shutil.ignore_patterns('java', 'fonts'))
+            shutil.copy2(v.ROOT / 'mod/42/mod.info', mod)
+            errors = []
+            v.check_linux_paths(mod, errors)
+            self.assertFalse(errors, errors)
+            for path in ['../mod.info','scripts/knoxquest_items.txt','data/packs/index.json', 'data/packs/vanilla_b42/pack.json', 'data/packs/vanilla_b42/lang/EN.json',
+                         'data/packs/vanilla_b42/chapters/v_day_one.json','data/packs/vanilla_b42/reward_tables/tools_crate.json',
+                         'lua/shared/Translate/RU/ItemName.json','lua/shared/KnoxQuest_Data.lua']:
+                src = mod / 'media' / path
+                src.rename(src.with_name(src.name.swapcase()))
+                errors = []
+                v.check_linux_paths(mod, errors)
+                self.assertTrue(errors, path)
+                src.with_name(src.name.swapcase()).rename(src)
+            for file, old, bad in [('client/KnoxQuest_Bridge.lua','ISUI/ISPanel','ISUI/ISpanel'),
+                                   ('server/KnoxQuest_ServerState.lua','KnoxQuest_Data','KnoxQuest_data'),
+                                   ('shared/KnoxQuest_Data.lua','chapter_groups.json','Chapter_groups.json'),
+                                   ('shared/KnoxQuest_Data.lua','/pack.json','/Pack.json'),
+                                   ('shared/KnoxQuest_Data.lua','media/data/knoxquest_packs/','media/Data/knoxquest_packs/')]:
+                src = mod / 'media/lua' / file
+                text = src.read_text()
+                src.write_text(text.replace(old,bad))
+                errors = []
+                v.check_linux_paths(mod,errors)
+                self.assertTrue(errors,bad)
+                src.write_text(text)
+            extra=Path(tmp)/'Story/42'
+            pack=extra/'media/data/knoxquest_packs/example_pack'
+            shutil.copytree(v.ROOT/'tests/packs/example_pack',pack,ignore=shutil.ignore_patterns('lang'))
+            (extra/'mod.info').write_text('id=Example_Pack\n')
+            errors=[]
+            v.check_linux_paths(extra,errors,companion=True)
+            self.assertFalse(errors,errors)
+            (pack.parent/'Index.json').write_text('{"packs":["example_pack"]}')
+            v.check_linux_paths(extra,errors,companion=True)
+            self.assertTrue(errors)
+
+    def test_replacements(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pack = Path(tmp) / 'example_pack'
+            shutil.copytree(v.ROOT / 'tests/packs/example_pack', pack)
+            path = pack / 'pack.json'
+            data = json.loads(path.read_bytes())
+            for ids, invalid in [(['missing'], False), ([],False), (['example_pack'],True), (['a','a'],True), ('a',True), (['A'],True)]:
+                path.write_text(json.dumps(data | {'replacesPacks': ids}))
+                errors = []
+                v.validate_pack(pack,errors)
+                self.assertEqual(invalid,bool(errors),errors)
+
     def test_vanilla_guide(self):
         packs = v.ROOT / 'mod/42/media/data/packs'
         self.assertEqual({'packs': ['vanilla_b42']}, json.loads((packs / 'index.json').read_bytes()))

@@ -62,7 +62,8 @@ public final class QuestModel {
             Map<String,Integer> tagColors) {
         public int color(String key) { return palette.getOrDefault(key, 0xff808080); }
     }
-    public record Pack(String id, String nameKey, String author, String version, int priority, List<String> requiresMods) {}
+    public record Pack(String id, String nameKey, String author, String version, int priority, List<String> requiresMods,
+                       List<String> replacesPacks) {}
     public record Group(String id, String packId, String titleKey, int order, String icon, int accent, int titleColor,
                         boolean defaultCollapsed, List<String> requiresMods) {}
     public record Zone(String id, String labelKey, float x, float y, float w, float h, int tint,
@@ -130,11 +131,14 @@ public final class QuestModel {
         }
     }
     public record Camera(float panX, float panY, float zoom) {}
-    public record Toast(String questId, long started, boolean ready, boolean chapter, Map<String,Integer> delivered) {}
+    public record Toast(String questId, long started, boolean ready, boolean chapter, Map<String,Integer> delivered,
+                        boolean team, String optionalTask, String inviter) {
+        public boolean optional() { return !optionalTask.isEmpty(); }
+    }
     public record Count(int done, int total, int ready) {}
     public record Profile(String user,String name,String owner,String color,List<String> members,
-                          Map<String,String> invites,String title,List<String> titles) {
-        static final Profile EMPTY=new Profile("","","","",List.of(),Map.of(),"",List.of());
+                          Map<String,String> invites,String title,List<String> titles,List<String> onlinePlayers) {
+        static final Profile EMPTY=new Profile("","","","",List.of(),Map.of(),"",List.of(),List.of());
         public boolean leader() { return !owner.isEmpty() && owner.equals(user); }
     }
     public record RenderSnapshot(long revision, Book book, List<String> errors, Map<String,QuestState> states,
@@ -147,6 +151,13 @@ public final class QuestModel {
             return due==null ? 0 : (int)((Math.max(0,due-nowNanos)+999_999_999L)/1_000_000_000L);
         }
         public QuestState state(String id) { return states.getOrDefault(id, QuestState.LOCKED); }
+        public boolean bonusReady(Toast toast) {
+            if (state(toast.questId())!=QuestState.COMPLETE_UNCLAIMED) return false;
+            var q=book.quests().get(toast.questId());
+            for (var t:q.tasks()) if (t.id().equals(toast.optionalTask()) && value(q,t)>=t.target())
+                for (var r:t.bonusRewards()) if (!claimed(q,r)) return true;
+            return false;
+        }
         public boolean shown(Zone z) { return !z.hideUntilUnlocked || state(z.unlockQuestId).done(); }
         public List<RewardSpec> rewards(Quest q) { return q.earned(progress); }
         public int value(Quest q, TaskSpec t) { return progress.getOrDefault(q.id + ":" + t.id, 0); }

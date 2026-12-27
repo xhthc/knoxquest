@@ -66,10 +66,20 @@ Visit and reward centers match the town labels in `media/maps/Muldraugh, KY/worl
 Example manifest for a separate, normally disabled demo directory `optional_demo/`:
 
 ```json
-{"id":"optional_demo","nameKey":"IGUI_Demo_Title","author":"Example","version":"1","priority":10,"requiresMods":["ExampleDependency"]}
+{"id":"optional_demo","nameKey":"IGUI_Demo_Title","author":"Example","version":"1","priority":10,"requiresMods":["ExampleDependency"],"replacesPacks":["vanilla_b42"]}
 ```
 
 `ExampleDependency` is a placeholder. Replace it with the exact active mod ID. Every listed ID must be active. A missing requirement skips the pack before reading its content. Groups, chapters and quests can add their own requirements. Unreachable dependents disappear; an alternative branch stays visible if it can meet the original threshold. Links never contribute to totals or store progress. Validate even disabled packs before shipping.
+
+### Replaced packs [OFFLINE-VERIFIED]
+
+`replacesPacks` is optional. List unique pack IDs. A pack cannot name itself. Only a pack with enabled quests can hide another pack. The client ignores missing targets. If the combined rules would hide every playable pack, the book shows them all. Priority still controls sort order.
+
+With two or more loaded packs, **Settings → Show replaced packs** restores hidden chapters, search results, rewards and emergency items. The preference is local to the client. Hidden packs stay in the server registry. Their IDs must remain unique, their progress and claims persist, and trackers and automatic grants still run. Bulk collection excludes hidden packs. Show the pack before editing it.
+
+### Linux release check [OFFLINE-VERIFIED]
+
+For deployment, list the exact folder IDs in `index.json` at each packs root. Include `pack.json` and `chapter_groups.json` in each pack. Companion indexes and translations are optional. Use `lang/EN.json` and `lang/RU.json` for translations. Name chapter and reward table files `<id>.json`. Keep `chapters/` and `reward_tables/` lowercase. `python scripts/validate_all.py` compares directory entries as strings, including staged mods under `build/*_staging/*/42/`. Pass `--pack-dir PATH` as well for a companion's schema, references and dependency graph. Run `python scripts/verify_vanilla.py PZ_INSTALL_DIR` to check the vanilla UI dependency.
 
 ## Authoring [OFFLINE-VERIFIED]
 
@@ -79,7 +89,7 @@ See [manifest](../schemas/pack.schema.json), [groups](../schemas/chapter_group.s
 - `dependencies` names prerequisites anywhere in the pack. `all` is the default, `one` accepts any completed prerequisite. A positive `minRequiredDependencies` overrides the mode. Both completed and claimed quests unlock children. Optional quests do not count toward chapter completion. A hidden dependency line changes presentation only.
 - Tasks have local IDs. Use `labelKey` for a specific instruction, `icon` or `item` for the slot, and a positive integer `count`, `level` or `amount` for the target. `CHECKMARK` confirms a step once. Optional tasks never block required steps.
 - Rewards have local IDs and default to `teamReward: false`. `ITEM` needs `item`, `XP` needs `perk` and `amount`. `CHOICE`, `RANDOM`, `ALL_TABLE` and `LOOT_CRATE` reference a `tableId` with nonempty weighted leaf entries. Other reward kinds require `labelKey`. Claim All and `autoClaim` skip choices. Choose one entry per CHOICE before a single claim.
-- Without a server handshake, the book allows browsing and pinning only. Ctrl+Shift+D exposes completion and reset in SP and to the authenticated MP admin role. Reset requires solo play outside a team. It clears that username's progress and crate records but preserves emergency timers. Use a disposable save for testing. Run `python scripts/validate_all.py` for the repository or add `--pack-dir PATH` for a standalone pack.
+- Without a server handshake, the book allows browsing and pinning only. Ctrl+Shift+D exposes completion and reset in SP and to the authenticated MP admin role. Reset requires solo play outside a team. It clears task progress and completion flags. Earned stages, titles, issued crates, emergency timers and reserved rewards persist. Use a disposable save for testing. Run `python scripts/validate_all.py` for the repository or add `--pack-dir PATH` for a standalone pack.
 
 ## Phase 2.6 extensions [OFFLINE-VERIFIED]
 

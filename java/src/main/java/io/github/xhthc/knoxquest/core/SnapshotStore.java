@@ -19,7 +19,9 @@ public class SnapshotStore implements ProgressStore {
     Set<String> serverDone;
     private final Map<String,Camera> cameras = new HashMap<>();
     final Deque<Toast> toasts = new ArrayDeque<>();
-    private Book book;
+    private Book book, catalog;
+    private boolean showReplaced;
+    final Set<String> hiddenPacks=new TreeSet<>();
     private Map<String,Map<String,Object>> documents=Map.of();
     private Map<String,Path> directories=Map.of();
     final Map<String,Map<String,Object>> publishedPacks=new HashMap<>();
@@ -48,6 +50,35 @@ public class SnapshotStore implements ProgressStore {
     }
     RenderSnapshot reload() { return reloadFromDisk(book.root(),mods,roots); }
 
+    public void showReplacedPacks(boolean show) {
+        if (showReplaced==show) return;
+        showReplaced=show;
+        if (catalog!=null) { filterPacks(); revision++; publish(false); }
+    }
+
+    private void filterPacks() {
+        book=catalog; hiddenPacks.clear();
+        if (showReplaced || catalog.packs().size()<2) return;
+        var active=new HashSet<String>();
+        for (var c:catalog.chapters()) if (!c.nodes().isEmpty()) active.add(c.groupId());
+        var enabled=new HashSet<String>();
+        for (var g:catalog.groups()) if (active.contains(g.id())) enabled.add(g.packId());
+        for (var pack:catalog.packs()) if (enabled.contains(pack.id())) hiddenPacks.addAll(pack.replacesPacks());
+        hiddenPacks.retainAll(catalog.packs().stream().map(Pack::id).toList());
+        if (hiddenPacks.isEmpty() || hiddenPacks.containsAll(enabled)) { hiddenPacks.clear(); return; }
+        var groups=catalog.groups().stream().filter(g->!hiddenPacks.contains(g.packId())).toList();
+        var groupIds=new HashSet<String>();
+        groups.forEach(g->groupIds.add(g.id()));
+        var chapters=catalog.chapters().stream().filter(c->groupIds.contains(c.groupId())).toList();
+        var chapterIds=new HashSet<String>();
+        chapters.forEach(c->chapterIds.add(c.id()));
+        var quests=new LinkedHashMap<>(catalog.quests());
+        quests.values().removeIf(q->!chapterIds.contains(q.chapterId()));
+        book=new Book(catalog.root(),catalog.theme(),catalog.packs(),groups,chapters,Collections.unmodifiableMap(quests),
+                catalog.tables(),catalog.unlocks(),catalog.en(),catalog.ru(),catalog.depth(),
+                catalog.emergency().stream().filter(e->!hiddenPacks.contains(e.packId())).toList());
+    }
+
     public RenderSnapshot reloadFromDisk(Path root, Set<String> mods) {
         return reloadFromDisk(root,mods,Map.of());
     }
@@ -62,10 +93,9 @@ public class SnapshotStore implements ProgressStore {
                             book.tables().get(r.tableId()), next.tables().get(r.tableId())))) clear(q);
                 }
             }
-            book = next;
+            catalog=next; filterPacks();
             this.mods=Set.copyOf(mods); this.roots=Map.copyOf(roots);
             documents=loader.documents; directories=loader.directories;
-            toasts.removeIf(t->t.delivered().isEmpty() && !t.chapter() && !next.quests().containsKey(t.questId()));
             choices.clear();
             pins.retainAll(book.quests().keySet());
             errors = List.of();
@@ -159,9 +189,9 @@ public class SnapshotStore implements ProgressStore {
                 s.pinnedQuestIds(),s.toasts(),Map.copyOf(cameras),filter,query,s.results(),s.visible(),s.claimedRewards(),s.profile(),s.deadlines()));
     }
 
-    private void toast(String id,boolean ready,boolean chapter,Map<String,Integer> delivered) {
+    void toast(String id,boolean ready,boolean chapter,Map<String,Integer> delivered,String optional,String inviter) {
         if (toasts.size()>=4) toasts.removeFirst();
-        toasts.add(new Toast(id,System.nanoTime(),ready,chapter,delivered));
+        toasts.add(new Toast(id,System.nanoTime(),ready,chapter,delivered,!profile.owner().isEmpty(),optional,inviter));
     }
     RenderSnapshot publish(boolean notify) {
         return publish(notify,Map.of());
@@ -194,7 +224,7 @@ public class SnapshotStore implements ProgressStore {
                     if (!claimed.contains(id)) for (var r:q.earned(progress)) if (!claimedRewards.contains(id+":"+r.id()))
                         state=COMPLETE_UNCLAIMED;
                     if (notify && (!getSnapshot().state(id).done() || getSnapshot().state(id)==CLAIMED && state==COMPLETE_UNCLAIMED)) {
-                        toast(id,state==COMPLETE_UNCLAIMED,false,Map.of());
+                        toast(id,state==COMPLETE_UNCLAIMED,false,Map.of(),"","");
                     }
                 } else state = started ? IN_PROGRESS : AVAILABLE;
             }
@@ -229,7 +259,7 @@ public class SnapshotStore implements ProgressStore {
             if (!unlocked) continue;
             if (notify && total>0 && done==total) {
                 Count before=getSnapshot().counts().get(c.id());
-                if (before!=null && before.done()<before.total()) toast(c.id(),false,true,Map.of());
+                if (before!=null && before.done()<before.total()) toast(c.id(),false,true,Map.of(),"","");
             }
             for (Node node : c.nodes()) if (!node.link()) {
                 var q = node.quest();
@@ -258,10 +288,10 @@ public class SnapshotStore implements ProgressStore {
             }
         }
         results.addAll(fuzzyHits);
-        toasts.removeIf(t -> t.delivered().isEmpty() && (t.chapter()
+        toasts.removeIf(t -> !t.inviter().isEmpty() ? !profile.invites().containsKey(t.questId()) : t.delivered().isEmpty() && (t.chapter()
                 ? !counts.containsKey(t.questId()) || counts.get(t.questId()).done()<counts.get(t.questId()).total()
-                : !visible.contains(t.questId()) || !states.get(t.questId()).done()));
-        if (!delivered.isEmpty()) toast("",false,false,Collections.unmodifiableMap(delivered));
+                : !visible.contains(t.questId()) || !t.optional() && !states.get(t.questId()).done()));
+        if (!delivered.isEmpty()) toast("",false,false,Collections.unmodifiableMap(delivered),"","");
         pins.retainAll(visible);
         var s = new RenderSnapshot(revision,book,errors,Map.copyOf(states),Map.copyOf(progress),Map.copyOf(choices),
                 Map.copyOf(counts),claimable,List.copyOf(pins),List.copyOf(toasts),Map.copyOf(cameras),filter,query,

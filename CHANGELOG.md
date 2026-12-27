@@ -2,7 +2,16 @@
 
 All notable changes to **KnoxQuest** are documented in this file.
 
-## [Unreleased] - Phase 5.2 / 2026-12-27
+## [Unreleased] - Phase 5.3 / 2026-12-27
+
+- [OFFLINE-VERIFIED] Team leaders can invite online players by clicking a name. Manual entry and safehouse invitations remain available. Players see new invitations, shared completions and optional tasks while the book is closed.
+- [OFFLINE-VERIFIED] Choose F9, K, J, F8 or Home in Settings. F9 remains the default. The guide and Close tooltip show the current key. Chat and text fields keep keyboard input.
+- [OFFLINE-VERIFIED] Pack authors can hide replaced packs by default. Turn on **Show replaced packs** in Settings to restore them. Bulk collection skips hidden packs.
+- [OFFLINE-VERIFIED] Resetting solo progress keeps earned stages, titles and crate records. The book remembers reserved rewards after a reset. Teams discards queued clicks when a roster update moves the buttons.
+- [OFFLINE-VERIFIED] The validator checks file name case in the engine and staged companion mods. The dedicated-server simulation covers reconnects, respawns and competing reward claims on the B42 Kahlua VM.
+- [UNVERIFIED] Live Linux hosting, two physical clients, inventory replication and camera recapture still need an in-game test.
+
+## Phase 5.2 / 2026-12-27
 
 - [OFFLINE-VERIFIED] The vanilla guide gives rolled items on claim. Six former crate payouts use the same tables and reward IDs. The receipt shows the delivered items and counts in the player's language.
 - [OFFLINE-VERIFIED] Reward Crates have English and Russian item names. Open them from the inventory, a bag, or a reachable floor or world container using the top context-menu option. Issued crates with a matching saved origin remain redeemable.

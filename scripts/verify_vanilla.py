@@ -90,7 +90,9 @@ def verify(media):
             print(f'{name} {x} {y} {labels.name}:{line}')
     if visited != set('echocreek muldraugh rosewood riverside westpoint brandenburg irvington louisville'.split()):
         raise ValueError('Incomplete town list')
-    print('[PASS] Vanilla references and eight town centers')
+    if 'ISPanel.lua' not in {p.name for p in (media / 'lua/client/ISUI').iterdir()}:
+        raise ValueError('Missing vanilla client/ISUI/ISPanel.lua')
+    print('[PASS] Vanilla references, ISUI/ISPanel and eight town centers')
 
 
 if __name__ == '__main__':

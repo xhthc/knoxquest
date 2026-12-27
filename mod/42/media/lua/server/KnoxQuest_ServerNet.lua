@@ -1,10 +1,18 @@
 if isClient() then return end
 require "KnoxQuest_ServerEditor"
 local S,D,K = KnoxQuestServer,KnoxQuestData,KnoxQuestShared
+local sequence,latest=0,{}
+local delta={progress_delta=true,quest_completed=true,reward_ready=true,reward_claimed=true,
+    quest_reset=true,team_optional=true,online_players=true,track_loot=true}
 
 function S.send(p,cmd,args)
     local ok,err=true,nil
-    if isServer() then ok,err=pcall(sendServerCommand,p,'KnoxQuest',cmd,args)
+    if isServer() then
+        if delta[cmd] then
+            -- A broadcast table is shared, but each recipient has a different snapshot serial.
+            args={data=args.data,enabled=args.enabled,afterSnapshot=latest[p:getUsername()] or 0}
+        end
+        ok,err=pcall(sendServerCommand,p,'KnoxQuest',cmd,args)
     elseif KnoxQuestReceive then ok,err=pcall(KnoxQuestReceive,'KnoxQuest',cmd,args,p) end
     if not ok then print('[KnoxQuest] Reply failed: '..cmd..' '..tostring(err)) end
 end
@@ -13,8 +21,34 @@ local function recipients(names,fn)
     local players=getOnlinePlayers()
     for i=0,players:size()-1 do
         local player=players:get(i)
-        if names[player:getUsername()] then fn(player) end
+        if player and (not names or names[player:getUsername()]) then fn(player) end
     end
+end
+
+local function escape(value)
+    return (string.gsub(string.gsub(value,'%%','%%25'),';','%%3B'))
+end
+
+function S.onlinePlayers(c)
+    local names={}
+    if isServer() then
+        recipients(nil,function(player)
+            local name=player:getUsername()
+            if name and name~=c.name and not (c.team and c.team.members[name]) and not player:isDead() then
+                names[#names+1]=name
+            end
+        end)
+    end
+    return names
+end
+
+function S.resetQuests(team,expired)
+    recipients(team.members,function(player)
+        for id in pairs(expired) do S.send(player,'quest_reset',{data=id}) end
+        -- Start the next cycle on a fresh serial with this member's surviving reservations.
+        local context=S.context(player)
+        if context then S.snapshot(player,context) end
+    end)
 end
 
 function S.peers(c,cmd,args)
@@ -30,31 +64,31 @@ function S.delta(p,cmd,key,n,c)
     if c then S.peers(c,cmd,args) end
 end
 
-function S.syncGroup(p,c,changed)
+function S.syncGroup(p,c,changed,invited)
     local function sync(player)
         local context=S.context(player)
-        if context then S.snapshot(player,context) end
+        if context then S.snapshot(player,context,invited and invited[context.name] and c.team) end
     end
     if isServer() and (changed or c.team) then recipients(changed or c.team.members,sync)
     else sync(p) end
 end
 
-local sequence=0
-function S.snapshot(p,c)
+function S.snapshot(p,c,invitation)
     sequence=sequence+1
+    if isServer() then latest[c.name]=sequence end
     local serial,part,data=sequence,1,''
     local function add(key,value)
         if #data>6000 then
             S.send(p,'sync_part',{data=data,sequence=serial,part=part,revision=S.editor.revision})
             data,part='',part+1
         end
-        if type(value)=='string' then value=string.gsub(string.gsub(value,'%%','%%25'),';','%%3B') end
+        if type(value)=='string' then value=escape(value) end
         data=data..key..'='..tostring(value)..';'
     end
     local function claims(values)
-        for key in pairs(values) do
+        for key,value in pairs(values) do
             local id=string.match(key,'^([^:]+):')
-            if c.done[id] and S.claimed(c,id,key) then add('c:'..key,1) end
+            if (value==true or c.done[id] or c.group.finished[id]) and S.claimed(c,id,key) then add('c:'..key,1) end
         end
     end
     for key,n in pairs(c.progress) do add('t:'..key,math.floor(n)) end
@@ -76,6 +110,8 @@ function S.snapshot(p,c)
         for member in pairs(c.team.members) do add('m:0',member) end
     end
     for id,team in pairs(c.root.teams) do if team.invites[c.name] then add('i:'..id,team.name) end end
+    if invitation then add('j:'..invitation.id,invitation.owner) end
+    for _,name in ipairs(S.onlinePlayers(c)) do add('o:0',name) end
     local index=S.index(c)
     local count=0
     for _,pack in ipairs(D.packs) do if S.editor.published[pack.id] then count=count+1 end end
@@ -117,7 +153,7 @@ local function dispatch(p,cmd,a,c)
             c.probeAt=now
             D.include(a.packs)
             S.restoreTimers(c)
-            if S.expire(c.root,c.group,c.progress,c.done) and c.team then S.syncGroup(p,c) end
+            S.expire(c.root,c.group,c.progress,c.done)
         end
         if cmd=='reset_progress' then
             if not S.admin(p) or c.team then return end
@@ -129,6 +165,10 @@ local function dispatch(p,cmd,a,c)
     elseif cmd=='suppress_autoclaim' then
         if type(a.enabled)=='boolean' then c.state.suppressAllAutoclaim=a.enabled end
         return
+    elseif cmd=='team_online' then
+        local names=S.onlinePlayers(c)
+        for i,name in ipairs(names) do names[i]=escape(name) end
+        S.send(p,'online_players',{data=table.concat(names,';')})
     elseif string.sub(cmd,1,5)=='team_' then return S.teamCommand(p,c,cmd,a)
     elseif cmd=='claim_emergency_item' then S.emergency(p,c,a.packId,a.itemId)
     elseif cmd=='select_title' then
@@ -136,7 +176,16 @@ local function dispatch(p,cmd,a,c)
         elseif c.state.titles[a.title] then c.state.activeTitle=a.title
         else return end
         S.snapshot(p,c)
-    elseif cmd=='claim_all' then S.claim(p,c,D.order)
+    elseif cmd=='claim_all' then
+        local quests=D.order
+        if a.excludePacks~=nil then
+            if type(a.excludePacks)~='string' or #a.excludePacks>4096 then return end
+            local excluded={}
+            for id in string.gmatch(a.excludePacks,'[^,]+') do excluded[id]=true end
+            quests={}
+            for _,q in ipairs(D.order) do if not excluded[q.packId] then quests[#quests+1]=q end end
+        end
+        S.claim(p,c,quests)
     elseif cmd=='open_crate' then S.openCrate(p,c,a)
     elseif cmd=='loot_source' and S.source then S.source(p,c,a)
     elseif cmd=='loot' and S.loot then S.loot(p,c,a.itemId)
@@ -193,7 +242,7 @@ Events.OnClientCommand.Add(function(module,cmd,p,args)
         end
         return
     end
-    if cmd=='request_sync' or cmd=='check_inventory' or cmd=='claim_all' then
+    if cmd=='request_sync' or cmd=='team_online' or cmd=='check_inventory' or cmd=='claim_all' then
         if limit[cmd] and now-limit[cmd]<150 then return end
         limit[cmd]=now
     end

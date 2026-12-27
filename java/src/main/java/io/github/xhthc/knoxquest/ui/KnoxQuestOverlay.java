@@ -89,7 +89,8 @@ public final class KnoxQuestOverlay {
     private static double pendingScrollY;
 
     // Edge-triggered hotkey latches
-    private static boolean prevF9;
+    private static boolean prevToggle;
+    private static int startupKey;
     private static boolean prevEsc;
     private static boolean prevReloadChord;
     private static boolean prevDiagChord;
@@ -132,7 +133,14 @@ public final class KnoxQuestOverlay {
     }
 
     public static boolean shouldSwallowInput() {
-        return open && !disabledByCircuitBreaker;
+        return isOpen() && !gameTyping();
+    }
+
+    private static boolean gameTyping() {
+        try {
+            var box=Core.currentTextEntryBox;
+            return box!=null && box.isEditable() && box.isDoingTextEntry();
+        } catch (Throwable unavailable) { return true; }
     }
 
     public static boolean needsModalCursor() {
@@ -145,7 +153,7 @@ public final class KnoxQuestOverlay {
      * Mirrors Viewpoint's safe {@code buttonDownStates} clearing pattern.
      */
     public static void swallowGameMouse() {
-        if (!shouldSwallowInput()) {
+        if (!isOpen()) {
             return;
         }
         try {
@@ -184,10 +192,14 @@ public final class KnoxQuestOverlay {
                 return;
             }
 
-            if (STORE.pending()) {
-                if (STORE.needsBook()) reloadData();
-                STORE.drain();
+            if (STORE.needsBook()) reloadData();
+            if (!langInitialized && STORE.getSnapshot()!=null) {
+                ATLAS.russian = ViewpointCompat.isRussianLanguageActive();
+                try { ATLAS.loadPrefs(prefsPath()); }
+                catch (Throwable t) { logOnce("HUD preferences", t); }
+                langInitialized = true;
             }
+            if (STORE.pending()) STORE.drain();
             pollHotkeys(window);
             if (!open) {
                 presses.clear();
@@ -201,15 +213,6 @@ public final class KnoxQuestOverlay {
             }
             if (!initialized || context == null || backend == null) {
                 return;
-            }
-
-            if (STORE.getSnapshot() == null) reloadData();
-            if (!langInitialized) {
-                ATLAS.russian = ViewpointCompat.isRussianLanguageActive();
-                try {
-                    ATLAS.loadPrefs(Path.of(zombie.ZomboidFileSystem.instance.getCacheDir(),"KnoxQuest","prefs.json"));
-                } catch (Throwable t) { logOnce("HUD preferences", t); }
-                langInitialized = true;
             }
 
             renderIsolatedFrame(window, isOpen());
@@ -234,17 +237,34 @@ public final class KnoxQuestOverlay {
         }
     }
 
-    private static void pollHotkeys(long window) {
-        boolean f9 = GLFW.glfwGetKey(window, GLFW.GLFW_KEY_F9) == GLFW.GLFW_PRESS;
-        if (f9 && !prevF9) {
-            open = !open;
-            if (open && STORE.getSnapshot() == null) {
-                reloadData();
-            }
-        }
-        prevF9 = f9;
+    private static Path prefsPath() {
+        return Path.of(zombie.ZomboidFileSystem.instance.getCacheDir(),"KnoxQuest","prefs.json");
+    }
 
-        if (!open) {
+    private static int toggleCode(String key) {
+        return switch (key) {
+            case "K" -> GLFW.GLFW_KEY_K;
+            case "J" -> GLFW.GLFW_KEY_J;
+            case "F8" -> GLFW.GLFW_KEY_F8;
+            case "Home" -> GLFW.GLFW_KEY_HOME;
+            default -> GLFW.GLFW_KEY_F9;
+        };
+    }
+
+    private static void pollToggle(boolean pressed) {
+        if (pressed && !prevToggle && !gameTyping() && (!open || !ATLAS.typing())) toggleOpen();
+        prevToggle=pressed;
+    }
+
+    private static void pollHotkeys(long window) {
+        if (!langInitialized && startupKey==0) {
+            try { startupKey=toggleCode(ClientPrefs.load(prefsPath()).toggleKey); }
+            catch (RuntimeException | LinkageError unavailable) { startupKey=GLFW.GLFW_KEY_F9; }
+        }
+        int key=langInitialized ? toggleCode(ATLAS.toggleKey()) : startupKey;
+        pollToggle(down(window,key));
+
+        if (!shouldSwallowInput()) {
             editChord=0;
             prevEsc = false;
             prevReloadChord = false;
@@ -277,7 +297,7 @@ public final class KnoxQuestOverlay {
         boolean search = ctrl && down(window, GLFW.GLFW_KEY_F);
         boolean back = down(window, GLFW.GLFW_KEY_BACKSPACE);
         boolean enter = down(window, GLFW.GLFW_KEY_ENTER);
-        boolean home = down(window, GLFW.GLFW_KEY_HOME);
+        boolean home = key!=GLFW.GLFW_KEY_HOME && down(window, GLFW.GLFW_KEY_HOME);
         if (search && !prevSearch && ATLAS.editor==null) ATLAS.find();
         if (back && !prevBack) ATLAS.backspace();
         if (enter && !prevEnter) ATLAS.enter();
@@ -424,7 +444,7 @@ public final class KnoxQuestOverlay {
         }
         if (charCallback == null) {
             charCallback = GLFWCharCallback.create((win, codepoint) -> {
-                if (open && !disabledByCircuitBreaker) {
+                if (shouldSwallowInput()) {
                     TYPED_CHARS.offer(codepoint);
                     return;
                 }
@@ -534,7 +554,7 @@ public final class KnoxQuestOverlay {
                 || GLFW.glfwGetKey(window, GLFW.GLFW_KEY_RIGHT_ALT) == GLFW.GLFW_PRESS);
         ATLAS.rightAlt=down(window,GLFW.GLFW_KEY_RIGHT_ALT);
         int chord=0;
-        if (ATLAS.editor!=null && (io.getKeyCtrl() || io.getKeyAlt())) {
+        if (ATLAS.editor!=null && !gameTyping() && (io.getKeyCtrl() || io.getKeyAlt())) {
             String keys=io.getKeyCtrl()?"ZYSCV":"CR";
             for (int i=0;i<keys.length();i++) if (down(window,keys.charAt(i))) chord=keys.charAt(i);
             if (chord!=0 && chord!=editChord) ATLAS.editor.key((char)chord,io.getKeyCtrl(),io.getKeyShift(),io.getKeyAlt());

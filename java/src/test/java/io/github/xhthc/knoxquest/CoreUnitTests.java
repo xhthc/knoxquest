@@ -338,6 +338,27 @@ public final class CoreUnitTests {
         eq(false,store.getSnapshot().deadlines().containsKey("e:example_pack:pencil"));
         store.receive("snapshot","f:user=B;"); store.drain(); eq(List.of(),store.getSnapshot().profile().members());
         eq("Camp;%",original.profile().name()); eq(2,original.deadlines().size());
+        store.receive("snapshot","f:user=B;i:t1=Base%3B%25;j:t1=A;o:0=A;"); store.drain();
+        eq(List.of("A"),store.getSnapshot().profile().onlinePlayers());
+        eq("A",store.getSnapshot().toasts().getFirst().inviter());
+        store.receive("online_players","D;A%3BB"); store.drain();
+        eq(List.of("A;B","D"),store.getSnapshot().profile().onlinePlayers());
+        store.receive("snapshot","f:user=B;f:owner=A;m:0=A;m:0=B;"); store.drain();
+        eq(List.of(),store.getSnapshot().toasts());
+        store.receive("quest_completed","d:ex_welcome=1"); store.drain();
+        eq(true,store.getSnapshot().toasts().getFirst().team()); eq(2,store.getSnapshot().claimable());
+        store.receive("quest_completed","d:triage=1"); store.drain();
+        int gifts=store.getSnapshot().claimable();
+        store.receive("progress_delta","t:triage:spare=1"); store.drain();
+        store.receive("team_optional","triage:spare"); store.drain();
+        eq(true,store.getSnapshot().toasts().getLast().optional()); eq(gifts+1,store.getSnapshot().claimable());
+        eq(true,store.getSnapshot().bonusReady(store.getSnapshot().toasts().getLast()));
+        store.receive("reward_claimed","c:triage:aid_xp=1"); store.drain();
+        eq(false,store.getSnapshot().bonusReady(store.getSnapshot().toasts().getLast()));
+        store.receive("reward_claimed","c:triage:shared=1"); store.receive("progress_delta","r:triage=1");
+        store.receive("quest_reset","triage"); store.drain();
+        eq(AVAILABLE,store.getSnapshot().state("triage")); eq(false,store.getSnapshot().progress().containsKey("triage:spare"));
+        eq(false,store.getSnapshot().claimedRewards().contains("triage:shared")); eq(Map.of(),store.getSnapshot().deadlines()); passed++;
         // A directly completed parent still counts when its own repeatable prerequisite resets.
         store.receive("snapshot","d:ex_tools=1;"); store.drain();
         eq(AVAILABLE,store.getSnapshot().state("roadkit")); passed++;
@@ -351,6 +372,14 @@ public final class CoreUnitTests {
             eq("knox_native",ClientPrefs.load(file).themePreset);
             eq("orthogonal",ClientPrefs.load(file).edgeStyle);
             eq("hover",ClientPrefs.load(file).showLabelsMode);
+            eq("F9",ClientPrefs.load(file).toggleKey);
+            Files.writeString(file,"{\"toggleKey\":\"A\",\"lang\":\"RU\"}");
+            eq("F9",ClientPrefs.load(file).toggleKey); eq("RU",ClientPrefs.load(file).lang);
+            for (String key:List.of("F9","K","J","F8","Home")) {
+                var keys=new ClientPrefs(); keys.toggleKey=key; keys.showReplacedPacks=true; keys.save(file);
+                eq(key,ClientPrefs.load(file).toggleKey); eq(true,ClientPrefs.load(file).showReplacedPacks);
+            }
+            passed++;
             Files.writeString(file,"{\"edgeStyle\":\"chevron\",\"showLabelsMode\":\"auto\",\"canvasPattern\":\"tile\",\"canvasOpacity\":0.86}");
             var canvas=ClientPrefs.load(file);
             eq("auto",canvas.showLabelsMode); eq("chevron",canvas.edgeStyle); canvas.save(file);
@@ -634,6 +663,27 @@ public final class CoreUnitTests {
             store.pin("d"); eq(List.of("d"), store.getSnapshot().pinnedQuestIds()); passed++;
             s = store.reloadFromDisk(root, Set.of("Extra")); eq(List.of(), s.errors());
             eq("b", s.book().packs().getFirst().id()); eq(8, s.book().quests().size()); passed++;
+            Path manifest=data.resolve("b/pack.json"); String source=Files.readString(manifest);
+            var live=new LiveProgressStore();
+            Files.writeString(manifest,source.replace("\"priority\"","\"replacesPacks\":[\"a\",\"absent\"],\"priority\""));
+            eq(5,live.reloadFromDisk(root,Set.of()).book().quests().size());
+            eq(Set.of("b"),live.reloadFromDisk(root,Set.of("Extra")).book().quests().keySet());
+            live.receive("snapshot","d:a=1;d:b=1;"); live.drain(); live.claimAll(); eq("claim_all:a",live.poll());
+            eq(List.of("b"),live.getSnapshot().results());
+            live.showReplacedPacks(true); eq(8,live.getSnapshot().book().quests().size()); eq(CLAIMED,live.getSnapshot().state("a"));
+            live.claimAll(); eq("claim_all",live.poll()); live.showReplacedPacks(false); eq(1,live.getSnapshot().book().chapters().size());
+            Path group=data.resolve("a/chapter_groups.json"), emergency=data.resolve("a/emergency_items.json");
+            String savedGroup=Files.readString(group);
+            Files.writeString(group,savedGroup.replace("\"icon\"","\"requiresMods\":[\"Missing\"],\"icon\""));
+            Files.writeString(emergency,"{\"items\":[{\"id\":\"spare\",\"item\":\"Base.Saw\",\"labelKey\":\"k\",\"cooldownSeconds\":1}]}");
+            eq(List.of(),live.reloadFromDisk(root,Set.of("Extra")).errors()); eq(List.of(),live.getSnapshot().book().emergency());
+            live.showReplacedPacks(true); eq(1,live.getSnapshot().book().emergency().size());
+            Files.writeString(group,savedGroup); Files.delete(emergency);
+            for (String bad:List.of("[\"b\"]","[\"a\",\"a\"]","[\"A\"]","42")) {
+                Files.writeString(manifest,source.replace("\"priority\"","\"replacesPacks\":"+bad+",\"priority\""));
+                eq(false,live.reloadFromDisk(root,Set.of("Extra")).errors().isEmpty());
+            }
+            Files.writeString(manifest,source); passed++;
             for (String broken : List.of(fixture.replace("\"mod\"],", "\"child\"],"), fixture.replace("\"questId\":\"a\"", "\"questId\":\"bad\""),
                     fixture.replace("\"mod\"],", "\"missing\"],"), fixture.replace("\"minRequiredDependencies\":2", "\"minRequiredDependencies\":3"),
                     fixture.replace("[\"Extra\"]", "false"),fixture.replace("\"optional\":true","\"schedule\":\"hourly\""),

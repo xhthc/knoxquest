@@ -168,6 +168,7 @@ function D.prepare(extra,published,strict)
             assert(ch.sequentialTasks==nil or type(ch.sequentialTasks)=='boolean','Invalid chapter sequence flag')
             for _,q in ipairs(ch.quests) do
                 register(all,q.id,true)
+                q.packId=pack.id
                 if q.sequentialTasks==nil then q.sequentialTasks=ch.sequentialTasks end
                 checkQuest(q,localTables)
                 localQuests[q.id]=q

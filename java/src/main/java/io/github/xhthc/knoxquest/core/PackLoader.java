@@ -59,7 +59,9 @@ public final class PackLoader {
                 require(id.equals(id(m)),"Pack ID changed");
             }
             var pack = new Pack(id, text(m,"nameKey"), text(m,"author"), text(m,"version"),
-                    integer(m,"priority",0), strings(m,"requiresMods"));
+                    integer(m,"priority",0), strings(m,"requiresMods"),strings(m,"replacesPacks"));
+            pack.replacesPacks().forEach(PackWriter::id);
+            require(!pack.replacesPacks().contains(id),"Pack cannot replace itself: "+id);
             if (!mods.containsAll(pack.requiresMods()) && !id.equals(editing)) continue;
             require(directories.putIfAbsent(id,path)==null,"Duplicate pack: "+id);
             nodePresets.put(id,presets(m));
@@ -118,7 +120,7 @@ public final class PackLoader {
                     ru.put(scoped,value);
                 }
             }
-            packs.set(i,new Pack(pack.id(),key(pack.nameKey()),pack.author(),pack.version(),pack.priority(),pack.requiresMods()));
+            packs.set(i,new Pack(pack.id(),key(pack.nameKey()),pack.author(),pack.version(),pack.priority(),pack.requiresMods(),pack.replacesPacks()));
             loadPack(doc,pack,theme,List.of(en,ru));
         }
         var children = new HashMap<String,List<String>>();

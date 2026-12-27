@@ -23,12 +23,14 @@ function sendServerCommand(p, cmd, event, args)
     assert(cmd == "KnoxQuest")
     packets[event] = args
     p.messages[event]=args.data
+    if p.log then p.log[event..':'..(args.data or '')]=true end
 end
 local function list(t)
     function t:size() return #self end
     function t:get(i) return self[i+1] end
     return t
 end
+function getOnlinePlayers() return list({}) end
 function ModData.getTableNames()
     local names=list({'KnoxQuest_State'})
     for key in pairs(private) do names[#names+1]=key end
@@ -664,6 +666,147 @@ local function teams()
     assert(not current.state.activeTitle and not current.state.teamId)
 end
 teams()
+local function dedicated()
+    local world,order,quests,house,players=saved,D.order,D.quests,SafeHouse,getOnlinePlayers
+    mp,saved,D.order,D.quests=true,{},{},{}
+    assert(isServer() and not isClient())
+    local a,b=player('North'),player('South')
+    local online=list({a,b})
+    function getOnlinePlayers() return online end
+    local function send(who,cmd,args)
+        Events.OnClientCommand.fire('KnoxQuest',cmd,who,args or {})
+    end
+    local function add(id,task)
+        task.id='t'
+        local q={id=id,tasks={task}}
+        D.quests[id]=q; D.order[#D.order+1]=q
+        return q
+    end
+    local kill=add('hunt',{type='KILL'})
+    kill.tasks[2]={id='bonus',type='CHECKMARK',optional=true}
+    kill.rewards={{id='mine',type='ITEM',item='Base.Pencil',teamReward=false},
+        {id='ours',type='ITEM',item='Base.Saw',teamReward=true},{id='unlock',type='STAGE',stage='camp'}}
+    add('tool',{type='ITEM',item='Base.Hammer',consume=true})
+    add('drink',{type='FLUID',fluid='Water'})
+    add('saw',{type='CRAFT',target='SawLogs'})
+    add('train',{type='SKILL',perk='Woodwork',level=2})
+    add('camp',{type='STAGE',stage='camp'})
+    add('again',{type='CHECKMARK'}).repeatable=true
+    send(a,'request_sync'); send(b,'request_sync')
+    assert(string.find(a.messages.snapshot,'o:0=South;',1,true) and not string.find(a.messages.snapshot,'o:0=North;',1,true)
+        and string.find(b.messages.snapshot,'o:0=North;',1,true),'dedicated picker: both endpoints')
+    send(a,'team_create',{name='Camp;%'})
+    send(a,'team_invite',{target='South'})
+    assert(string.find(b.messages.snapshot,'j:t1=North;',1,true),'invite toast missing')
+    for _,owner in ipairs({'North','South'}) do
+        send(b,'team_decline',{teamId='t1'})
+        SafeHouse={hasSafehouse=function(name)
+            assert(name=='North')
+            return {getOwner=function() return owner end,getPlayers=function() return list({owner=='North' and 'South' or 'North'}) end}
+        end}
+        b.messages={}; send(a,'team_invite_safehouse')
+        assert(string.find(b.messages.snapshot,'j:t1=North;',1,true),'safehouse invitation: '..owner)
+    end
+    online=list({a}); send(a,'team_online'); assert(a.messages.online_players=='')
+    saved=copySave(saved); b=player('South'); online=list({b,a}); time=time+200
+    send(b,'request_sync'); assert(string.find(b.messages.snapshot,'i:t1=Camp%3B%25;',1,true) and not string.find(b.messages.snapshot,'j:t1=',1,true))
+    send(b,'team_accept',{teamId='t1'}); assert(not string.find(a.messages.snapshot,'o:0=',1,true))
+    local function submit(id,t) send(a,'submit_task',{questId=id,taskId=t or 't'}) end
+    local function claim(who,r) send(who,'claim_reward',{questId='hunt',rewardId=r}) end
+    local function completed(id,n)
+        assert(b.log['progress_delta:t:'..id..':t='..(n or '1')] and b.log['quest_completed:d:'..id..'=1'],'live progress: '..id)
+        b.log={}
+    end
+    b.log={}
+    local victim=zombie(); function victim:getAttackedBy() return a end
+    Events.OnZombieDead.fire(victim); completed('hunt')
+    submit('hunt','bonus'); assert(b.log['team_optional:hunt:bonus'] and b.log['progress_delta:t:hunt:bonus=1'])
+    a:getInventory():AddItem(instanceItem('Base.Hammer')); submit('tool'); completed('tool')
+    assert(#a:getInventory().items==0 and not b.log['progress_delta:h:tool:t=1'])
+    a:getInventory():AddItem(instanceItem('Base.WaterBottle')).fluid=fluid; fluid.amount=1
+    submit('drink'); completed('drink')
+    a.getPlayerCraftHistory,a.getCraftHistoryFor,a.getCraftCount=make.character.getPlayerCraftHistory,make.character.getCraftHistoryFor,make.character.getCraftCount
+    ISHandcraftAction.performRecipe({character=a,craftRecipe=make.craftRecipe,success=true}); completed('saw')
+    a.level=2; Events.AddXP.fire(a,'Woodwork',1); completed('train','2')
+    claim(a,'unlock'); completed('camp')
+    claim(a,'mine'); claim(a,'mine'); assert(not b.log['reward_claimed:c:hunt:mine=1'])
+    claim(b,'mine'); claim(b,'mine'); assert(#a:getInventory().items==2 and #b:getInventory().items==1)
+    local grant=Actions.addOrDropItem
+    Actions.addOrDropItem=function(who,item) claim(b,'ours'); grant(who,item) end
+    claim(a,'ours'); Actions.addOrDropItem=grant; claim(b,'ours')
+    assert(#a:getInventory().items==3 and #b:getInventory().items==1 and b.log['reward_claimed:c:hunt:ours=1'])
+    D.quests.again.rewards={{id='reserved',type='ITEM',item='Base.Saw',teamReward=true},
+        {id='own',type='ITEM',item='Base.Pencil'}}
+    submit('again'); completed('again')
+    Actions.addOrDropItem=function() error('Interrupted grant') end
+    send(a,'claim_reward',{questId='again',rewardId='reserved'})
+    send(a,'claim_reward',{questId='again',rewardId='own'})
+    Actions.addOrDropItem=grant
+    time=time+2100; Events.OnTick.fire()
+    assert(b.log['quest_reset:again'] and a.messages.quest_reset=='again','missing live reset')
+    for _,who in ipairs({a,b}) do
+        assert(string.find(who.messages.snapshot,'c:again:reserved=1;',1,true),'uncertain team grant lost at expiry')
+        assert((string.find(who.messages.snapshot,'c:again:own=1;',1,true)~=nil)==(who==a),'personal pending key leaked or lost')
+    end
+    submit('again'); completed('again')
+    send(b,'claim_reward',{questId='again',rewardId='reserved'}); assert(#b:getInventory().items==1)
+    local other=add('hidden',{type='CHECKMARK'})
+    other.packId='guide'; other.rewards={{id='gift',type='ITEM',item='Base.Pencil'}}
+    submit('hidden'); send(a,'claim_all',{excludePacks='guide'})
+    assert(#a:getInventory().items==3,'bulk collection included a hidden pack')
+    time=time+200; send(a,'claim_all'); assert(#a:getInventory().items==4)
+    function b:isDead() return true end
+    b.messages={}; send(b,'request_sync'); assert(not b.messages.snapshot)
+    b=player('South'); online=list({b,a}); time=time+200; send(b,'request_sync')
+    for _,token in ipairs({'m:0=North;','d:hunt=1;','d:train=1;','c:hunt:ours=1;','c:hunt:mine=1;'}) do
+        assert(string.find(b.messages.snapshot,token,1,true),'respawn lost '..token)
+    end
+    claim(b,'ours'); claim(b,'mine'); assert(#b:getInventory().items==0)
+    -- Drive the remaining tracker hooks with a second online recipient and a non-member.
+    local peer,guest=player('West'),player('East')
+    online=list({peer,a,guest,b}); send(peer,'request_sync'); send(a,'team_invite',{target='West'}); send(peer,'team_accept',{teamId='t1'})
+    local types={'BUILD','EAT','SURVIVE','ANIMAL','LOOT','VISIT','READ','FARM','FISH','HARVEST','REPAIR','DRIVE','HEAL'}
+    for _,kind in ipairs(types) do add(string.lower(kind),{type=kind}) end
+    D.quests.visit.tasks[1].x=5; D.quests.visit.tasks[1].y=0
+    for _,who in ipairs(online) do
+        who.log={}; who.getX,who.getY,who.getZ,who.getVehicle=make.character.getX,make.character.getY,make.character.getZ,make.character.getVehicle
+        S.context(who).active=nil
+    end
+    function a:getHoursSurvived() return 24 end
+    a.vehicle={getDriver=function() return a end,getScriptName=function() return 'Base.Car' end}
+    Events.EveryOneMinute.fire(); Events.OnEnterVehicle.fire(a); a.x=5; time=time+2100; Events.OnTick.fire()
+    ISBuildIsoEntity.create({character=a,craftRecipe=crateScript,objectInfo={getScript=function() return crateScript end}})
+    ISPetAnimal.complete({character=a,animal=animal})
+    ISReadABook.complete({character=a,item=instanceItem('Base.Book')})
+    ISApplyBandage.complete({character=a,doIt=true})
+    generator.condition=1; ISFixGenerator.complete({character=a,generator=generator})
+    local fish=a:getInventory():AddItem(instanceItem('Base.Fish')); fish.data.fishing_FishSize=1
+    ISPickupFishAction.PickupFishUpdate({character=a,item=fish}); ISEatFoodAction.complete({character=a,item=fish,percentage=1})
+    plant.state='plow'; ISSeedActionNew.complete({character=a,plant=plant,typeOfSeed='Potato'}); ISHarvestPlantAction.complete({character=a,plant=plant})
+    send(a,'loot_source',{x=5,y=0,z=0,itemId=saw.id}); a:getInventory():AddItem(saw); send(a,'loot',{itemId=saw.id})
+    for _,kind in ipairs(types) do
+        local id=string.lower(kind)
+        for _,who in ipairs({b,peer}) do
+            assert(who.log['progress_delta:t:'..id..':t=1'] and who.log['quest_completed:d:'..id..'=1'],'peer broadcast: '..kind)
+        end
+        assert(not guest.log['quest_completed:d:'..id..'=1'],'non-member broadcast: '..kind)
+    end
+    guest.getRole=admin.getRole
+    kill.rewards[#kill.rewards+1]={id='title',type='TITLE',title='North Star'}
+    send(guest,'dev_complete',{questId='hunt'})
+    for _,id in ipairs({'unlock','title','mine'}) do send(guest,'claim_reward',{questId='hunt',rewardId=id}) end
+    local record=saved.East
+    record.crates['1']={item='KnoxQuest.LootCrate'}; record.pending['hunt:uncertain']=true
+    send(guest,'reset_progress')
+    assert(record.stages.camp and record.titles['North Star'] and record.crates['1'] and not record.done.hunt,'permanent grant lost on reset')
+    for _,id in ipairs({'unlock','title','mine','uncertain'}) do
+        assert(string.find(guest.messages.snapshot,'c:hunt:'..id..'=1;',1,true),'missing reset reservation: '..id)
+    end
+    send(guest,'dev_complete',{questId='hunt'}); send(guest,'claim_reward',{questId='hunt',rewardId='mine'})
+    assert(record.done.camp and #guest:getInventory().items==1,'recompletion lost stage gate or duplicated grant')
+    saved,D.order,D.quests,SafeHouse,getOnlinePlayers=world,order,quests,house,players
+end
+dedicated()
 local function recovery()
     local world,order,quests=saved,D.order,D.quests
     mp=true
@@ -1006,7 +1149,9 @@ local function progression()
     verify(saved.lead.done.welcome and count(a)==0,'sync applied preference after passive reward')
     send(a,'reset_progress'); submit(a,'again'); verify(count(a)==0,'progress reset lost autoclaim preference')
     send(a,'request_sync',{suppressAllAutoclaim=false}); submit(a,'camp')
-    verify(a.xp==4 and count(a)==1,'sync false did not resume autoclaim')
+    verify(a.xp==4 and count(a)==0 and saved.lead.done.welcome and not saved.lead.claims['welcome:r'],
+        'sync false must resume new grants without back-paying a suppressed stage completion')
+    claim(a,'welcome','r'); claim(a,'welcome','r'); verify(count(a)==1,'suppressed stage reward must remain claimable once')
     assert(#failures==0,table.concat(failures,', '))
 end
 progression()
@@ -1341,12 +1486,25 @@ local function editor()
         replies.snapshot=nil
         local function deliver(i) KnoxQuestReceive('KnoxQuest',queue[i].cmd,queue[i].args) end
         deliver(#queue); deliver(1); deliver(#queue)
+        local last=#queue
+        S.send(author,'reward_claimed',{data='c:bulk:shared=1'})
+        S.send(author,'quest_reset',{data='repeat_test'})
+        replies.reward_claimed,replies.quest_reset=nil,nil
+        deliver(last+1); deliver(last+2)
+        assert(not replies.reward_claimed and not replies.quest_reset,'applied deltas before their snapshot')
         assert(not replies.snapshot,'applied incomplete progress')
-        for i=#queue-1,middle+1,-1 do deliver(i) end
+        for i=last-1,middle+1,-1 do deliver(i) end
+        assert(replies.reward_claimed=='c:bulk:shared=1' and replies.quest_reset=='repeat_test','lost deltas between parts')
         assert(replies.snapshot==expected,'reordered progress fragments')
         queue[middle].args.admin=true
         for i=1,middle do deliver(i) end
         assert(not replies.admin_snapshot and replies.snapshot==expected,'old snapshot replaced access or progress')
+        queue={}; replies.quest_reset,replies.quest_completed=nil,nil
+        S.resetQuests({members={[author:getUsername()]=true}},{repeat_test=true})
+        S.delta(author,'quest_completed','d:repeat_test',1)
+        assert(#queue==3 and queue[1].cmd=='quest_reset' and queue[2].cmd=='snapshot','missing cycle boundary')
+        deliver(3); deliver(1); assert(not replies.quest_completed and not replies.quest_reset,'new cycle accepted an old reset')
+        deliver(2); deliver(1); assert(replies.quest_completed=='d:repeat_test=1' and not replies.quest_reset,'late reset erased new cycle')
         local relay,requests=sendClientCommand,0
         function sendClientCommand(from,module,cmd,args) assert(cmd=='request_sync'); requests=requests+1 end
         function KnoxQuestBridge.installedRevision() return '1' end

@@ -70,6 +70,33 @@ public final class ImGuiIsolationTest {
 
     private static long current() { return ImGui.getCurrentContext().ptr; }
 
+    private static void hotkeys() throws Exception {
+        var host=KnoxQuestOverlay.class;
+        var code=host.getDeclaredMethod("toggleCode",String.class); code.setAccessible(true);
+        var poll=host.getDeclaredMethod("pollToggle",boolean.class); poll.setAccessible(true);
+        var keys=io.github.xhthc.knoxquest.core.ClientPrefs.TOGGLE_KEYS;
+        int[] expected={GLFW_KEY_F9,GLFW_KEY_K,GLFW_KEY_J,GLFW_KEY_F8,GLFW_KEY_HOME};
+        for (int i=0;i<keys.size();i++) check((int)code.invoke(null,keys.get(i))==expected[i],"Wrong key: "+keys.get(i));
+        var type=zombie.ui.UITextEntryInterface.class;
+        var entry=(zombie.ui.UITextEntryInterface)java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(),
+                new Class<?>[]{type},(proxy,method,args)->true);
+        try {
+            zombie.core.Core.currentTextEntryBox=entry;
+            poll.invoke(null,true);
+            check(!KnoxQuestOverlay.isOpen(),"Opened while typing");
+            KnoxQuestOverlay.setOpen(true);
+            check(!KnoxQuestOverlay.shouldSwallowInput(),"Blocked game text entry");
+            zombie.input.Mouse.buttonDownStates=new boolean[]{true};
+            zombie.input.Mouse.wheelDelta=1;
+            KnoxQuestOverlay.swallowGameMouse();
+            check(!zombie.input.Mouse.buttonDownStates[0] && zombie.input.Mouse.wheelDelta==0,"Mouse reached both UIs");
+        } finally { zombie.core.Core.currentTextEntryBox=null; KnoxQuestOverlay.setOpen(false); }
+        poll.invoke(null,true); check(!KnoxQuestOverlay.isOpen(),"Held toggle after focus loss");
+        poll.invoke(null,false); poll.invoke(null,true); check(KnoxQuestOverlay.isOpen(),"Fresh toggle ignored");
+        poll.invoke(null,false); KnoxQuestOverlay.setOpen(false);
+        System.out.println("[PASS] Five GLFW keys, text focus and held-key release");
+    }
+
     private static FontState state(ImGuiContext context) {
         var previous = new ImGuiContext(current());
         try {
@@ -95,6 +122,7 @@ public final class ImGuiIsolationTest {
             glfwMakeContextCurrent(window);
             GL.createCapabilities();
             check(KnoxQuestOverlay.STORE.reloadFromDisk(Path.of(args[0]), Set.of()).errors().isEmpty(), "Pack load failed");
+            hotkeys();
             Method init = KnoxQuestOverlay.class.getDeclaredMethod("initHost", long.class);
             Method draw = KnoxQuestOverlay.class.getDeclaredMethod("renderIsolatedFrame", long.class, boolean.class);
             var hostContext = KnoxQuestOverlay.class.getDeclaredField("context");

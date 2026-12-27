@@ -108,6 +108,7 @@ end
 function S.teamCommand(p,c,cmd,a)
     local team,root,name=c.team,c.root,c.name
     local changed={[name]=true}
+    local invited
     if cmd=='team_create' then
         if team or not valid(a.name) then return end
         local id
@@ -149,14 +150,20 @@ function S.teamCommand(p,c,cmd,a)
     elseif cmd=='team_invite' or cmd=='team_invite_safehouse' then
         local targets
         if cmd=='team_invite_safehouse' then targets=safehouse(name)
-        elseif valid(a.target) and root[S.userKey(a.target)] then targets={[a.target]=true} end
+        elseif valid(a.target) then
+            if root[S.userKey(a.target)] then targets={[a.target]=true}
+            else
+                for _,user in ipairs(S.onlinePlayers(c)) do if user==a.target then targets={[user]=true}; break end end
+            end
+        end
         if not targets then return end
+        invited={}
         for target in pairs(targets) do
             if valid(target) and not team.members[target] and not team.invites[target] then
-                team.invites[target],changed[target]=true,true
+                team.invites[target],changed[target],invited[target]=true,true,true
             end
         end
     else return end
     merge(changed,team.members)
-    S.syncGroup(p,c,changed)
+    S.syncGroup(p,c,changed,invited)
 end

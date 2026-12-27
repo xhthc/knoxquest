@@ -16,6 +16,7 @@
   "properties":{
     "id":{"$ref":"#/$defs/id"}, "nameKey":{"$ref":"#/$defs/text"},
     "author":{"$ref":"#/$defs/text"}, "version":{"$ref":"#/$defs/text"},
-    "priority":{"type":"integer"}, "requiresMods":{"$ref":"#/$defs/mods"}, "nodePresets":{"$ref":"#/$defs/nodePresets"}
+    "priority":{"type":"integer"}, "requiresMods":{"$ref":"#/$defs/mods"}, "nodePresets":{"$ref":"#/$defs/nodePresets"},
+    "replacesPacks":{"type":"array", "uniqueItems":true, "items":{"$ref":"#/$defs/id"}}
   }
 }

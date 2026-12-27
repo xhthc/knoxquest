@@ -51,6 +51,7 @@ function S.expire(root,group,progress,done)
         done[id],group.expires[id],group.finished[id]=nil,nil,nil
     end
     group.version=(group.version or 0)+1
+    if group.members and isServer() then S.resetQuests(group,expired) end
     return true
 end
 
@@ -139,7 +140,7 @@ function S.context(p, reset)
     if not team and (user.expires or user.finished or user.retainedBy) and not user.claimedTeamRewards then return end
     if reset then
         -- The legacy admin reset may clear progress, never replay evidence or reservations.
-        user.progress,user.done,user.stages,user.titles,user.crates,user.activeTitle={},{},{},{},{},nil
+        user.progress,user.done={},{}
         c=nil
     end
     if not c or c.state~=user or c.team~=team then
@@ -157,7 +158,7 @@ function S.context(p, reset)
     end
     if c.upload and c.upload.actor~=p then c.upload=nil end
     S.restoreTimers(c)
-    if not c.busy and S.expire(root,c.group,c.progress,c.done) then S.syncGroup(p,c) end
+    if not c.busy and S.expire(root,c.group,c.progress,c.done) and not (team and isServer()) then S.syncGroup(p,c) end
     if c.version~=c.group.version then c.active=nil; c.refresh=true end
     return c
 end
@@ -537,7 +538,9 @@ function S.advance(p,c,q,t,value,steps)
         if steps then steps[q]=true end
         c.refresh=true
     end
+    local wasDone=c.done[q.id]
     S.finish(p,c,q)
+    if t.optional and (wasDone or not c.done[q.id]) then S.peers(c,'team_optional',{data=key}) end
 end
 
 -- One traversal per explicit request, including bags. Never trust a client count or item reference.

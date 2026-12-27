@@ -62,26 +62,29 @@ public final class LiveProgressStore extends SnapshotStore {
         profile=Profile.EMPTY; deadlines.clear();
     }
 
+    private static String unescape(String text) { return text.replace("%3B",";").replace("%25","%"); }
     private static Profile profile(String[] tokens) {
         var fields=new HashMap<String,String>();
         var invites=new TreeMap<String,String>();
         var members=new ArrayList<String>();
+        var online=new TreeSet<String>();
         var titles=new ArrayList<String>();
         for (String token:tokens) {
             int sep=token.indexOf('=');
-            if (sep<3 || token.charAt(1)!=':' || "fimu".indexOf(token.charAt(0))<0) continue;
-            String text=token.substring(sep+1).replace("%3B",";").replace("%25","%");
+            if (sep<3 || token.charAt(1)!=':' || "fimuo".indexOf(token.charAt(0))<0) continue;
+            String text=unescape(token.substring(sep+1));
             switch (token.charAt(0)) {
                 case 'f' -> fields.put(token.substring(2,sep),text);
                 case 'i' -> invites.put(token.substring(2,sep),text);
                 case 'm' -> members.add(text);
+                case 'o' -> online.add(text);
                 case 'u' -> titles.add(text);
             }
         }
         Collections.sort(members); Collections.sort(titles);
         return new Profile(fields.getOrDefault("user",""),fields.getOrDefault("name",""),fields.getOrDefault("owner",""),
                 fields.getOrDefault("color",""),List.copyOf(members),Collections.unmodifiableMap(invites),
-                fields.getOrDefault("title",""),List.copyOf(titles));
+                fields.getOrDefault("title",""),List.copyOf(titles),List.copyOf(online));
     }
 
     public void drain() {
@@ -110,6 +113,34 @@ public final class LiveProgressStore extends SnapshotStore {
                     if (!connected || !profile.user().equals(incoming.user())) { toasts.clear(); delivered.clear(); notify=false; }
                     clearState(); connected=true; admin=reply.type().equals("admin_snapshot");
                     profile=incoming;
+                    for (String token:tokens) if (token.startsWith("j:")) {
+                        int sep=token.indexOf('=');
+                        if (sep>2 && profile.invites().containsKey(token.substring(2,sep)))
+                            toast(token.substring(2,sep),false,false,Map.of(),"",unescape(token.substring(sep+1)));
+                    }
+                }
+                case "online_players" -> {
+                    if (!connected) continue;
+                    var names=Arrays.stream(tokens).filter(n->!n.isEmpty()).map(LiveProgressStore::unescape).distinct().sorted().toList();
+                    profile=new Profile(profile.user(),profile.name(),profile.owner(),profile.color(),profile.members(),
+                            profile.invites(),profile.title(),profile.titles(),names);
+                    dirty=true; continue;
+                }
+                case "team_optional" -> {
+                    String[] ids=reply.data().split(":",2);
+                    if (connected && ids.length==2 && !ids[1].isEmpty() && getSnapshot().book().quests().containsKey(ids[0])) {
+                        toast(ids[0],false,false,Map.of(),ids[1],""); dirty=true;
+                    }
+                    continue;
+                }
+                case "quest_reset" -> {
+                    String id=reply.data(), prefix=id+":";
+                    serverDone.remove(id); deadlines.remove("r:"+id);
+                    progress.keySet().removeIf(k->k.startsWith(prefix) || k.startsWith("h:"+prefix));
+                    choices.keySet().removeIf(k->k.startsWith(prefix));
+                    claimedRewards.removeIf(k->k.startsWith(prefix));
+                    toasts.removeIf(t->t.inviter().isEmpty() && !t.chapter() && t.questId().equals(id));
+                    dirty=true; continue;
                 }
                 case "quest_completed", "reward_ready" -> notify=true;
                 case "progress_delta", "reward_claimed" -> {}
@@ -222,7 +253,7 @@ public final class LiveProgressStore extends SnapshotStore {
     @Override public void preview(String id) { if (admin()) send("dev_complete:"+id); }
     @Override public void reset() { if (admin()) send("reset_progress"); }
     @Override public void map(int x,int y) { send("map:"+x+":"+y); }
-    @Override public void claimAll() { send("claim_all"); }
+    @Override public void claimAll() { send(hiddenPacks.isEmpty()?"claim_all":"claim_all:"+String.join(",",hiddenPacks)); }
     @Override public void claimReward(String id,String reward) {
         var s=getSnapshot();
         if (!active() || s.state(id)!=QuestState.COMPLETE_UNCLAIMED) return;

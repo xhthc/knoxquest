@@ -127,3 +127,9 @@ Keep unpublished data out of the known `KnoxQuest_State` table. B42's `GlobalMod
 The client correlates save acknowledgements with a transfer UUID. A stale acknowledgement cannot mark later edits clean. Stage the published documents by revision and wait for the full count from the server before installing the new catalog. Commands retain the revision displayed when the player chose an action. Reject stale actions before consuming inventory or choosing a table entry. The SP writer tracks replaced and newly created files until the server confirms the reload. Roll back on explicit rejection.
 
 [UNVERIFIED] Confirm actual SP file visibility, MP delivery and persistence across a dedicated server restart. Test concurrent saves, interrupted uploads and simultaneous grants with two clients before release.
+
+## ADR-014: Pack visibility and team updates [OFFLINE-VERIFIED]
+
+Keep the complete catalog on both sides. A client can hide `replacesPacks` targets from its book and exclude them from `claim_all`. The server still chooses eligible rewards from its own definitions, validates each claim and reserves the keys before delivery. A display preference cannot disable another player's trackers or change the world's publication.
+
+Send the online picker on sync and refresh it when Teams opens. Only new invitations carry a sender notification. Pending invitations remain in snapshots across reconnects. Team expiry sends a reset for each expired quest, then one snapshot per online member for the whole batch. The snapshot restores surviving reservations and separates the new cycle's updates from late resets. Server reservations follow ADR-010.

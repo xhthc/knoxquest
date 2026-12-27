@@ -285,6 +285,8 @@ def validate_pack(pack_dir, errors, registry=None, translations=None):
         manifest = document(pack_dir / 'pack.json', 'pack')
         if manifest['id'] != pack_dir.name:
             raise ValueError('manifest id must match directory')
+        if manifest['id'] in manifest.get('replacesPacks', []):
+            raise ValueError('a pack cannot replace itself')
         if manifest['id'] == 'vanilla_b42' and locales['EN'].keys() != locales['RU'].keys():
             raise ValueError('The vanilla guide requires EN/RU key parity')
         groups = unique(document(pack_dir / 'chapter_groups.json','chapter_group')['groups'], 'group')
@@ -349,6 +351,88 @@ def validate_pack(pack_dir, errors, registry=None, translations=None):
     except (ValueError, KeyError, OSError) as exc:
         errors.append(f'[PACK] {pack_dir.name}: {exc}')
     return keys
+
+
+def check_linux_paths(mod: Path, errors: list[str], companion=False) -> None:
+    # Windows Path equality and exists() both fold case. Compare directory entries as strings.
+    files = {p.relative_to(mod).as_posix() for p in mod.rglob('*') if p.is_file()}
+    def need(path):
+        if path not in files:
+            errors.append(f'[CASE] {mod.parent.name}: missing exact path {path}')
+
+    base = 'media/data/' + ('knoxquest_packs/' if companion else 'packs/')
+    index = base + 'index.json'
+    need('mod.info')
+    if not companion:
+        need('media/scripts/knoxquest_items.txt')
+    if not companion or index.lower() in {path.lower() for path in files}:
+        need(index)
+    try:
+        folders = {path[len(base):].split('/')[0] for path in files if path.startswith(base) and '/' in path[len(base):]}
+        if index in files:
+            ids = json.loads((mod / index).read_bytes())['packs']
+        else:
+            ids = sorted(folders)
+        if not isinstance(ids, list) or not ids or not all(isinstance(s, str) and re.fullmatch('[a-z0-9_]{1,64}', s) for s in ids):
+            raise ValueError('invalid pack index')
+        if not set(ids)<=folders or len(ids)!=len(set(ids)):
+            errors.append(f'[CASE] {index}: {ids} vs {sorted(folders)}')
+        for pack in folders:
+            prefix = base + pack + '/'
+            need(prefix + 'pack.json')
+            need(prefix + 'chapter_groups.json')
+            if not companion:
+                need(prefix + 'lang/EN.json')
+                need(prefix + 'lang/RU.json')
+            if prefix+'pack.json' in files and json.loads((mod / prefix / 'pack.json').read_bytes())['id'] != pack:
+                errors.append(f'[CASE] {prefix}pack.json: ID differs from folder')
+            for path in files:
+                if not path.startswith(prefix) or not path.lower().endswith('.json'):
+                    continue
+                name = path[len(prefix):]
+                if name in ('pack.json','chapter_groups.json','emergency_items.json','lang/EN.json','lang/RU.json'):
+                    continue
+                if not re.fullmatch(r'(chapters|reward_tables)/[a-z0-9_]+\.json',name) or Path(name).stem != json.loads((mod / path).read_bytes())['id']:
+                    errors.append(f'[CASE] Unexpected pack path or ID: {path}')
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        errors.append(f'[CASE] {mod.parent.name}: {exc}')
+
+    translate = 'media/lua/shared/Translate/'
+    if not companion:
+        need('media/data/theme.json')
+        for lang in ('EN','RU'):
+            for category in ('IG_UI','ItemName'):
+                need(f'{translate}{lang}/{category}.json')
+    for path in files:
+        if path.lower().startswith(translate.lower()) and path.lower().endswith('.json'):
+            if not re.fullmatch(translate+r'(EN|RU)/(IG_UI|ItemName)\.json',path):
+                errors.append(f'[CASE] Unexpected translation path: {path}')
+        if not path.lower().endswith('.lua'):
+            continue
+        if not re.fullmatch(r'media/lua/(client|shared|server)/.+\.lua',path):
+            errors.append(f'[CASE] Invalid Lua path: {path}')
+            continue
+        text = (mod / path).read_text(encoding='utf-8')
+        for target in re.findall(r'''\brequire\s*\(?\s*['"]([^'"]+)['"]''',text):
+            if target == 'ISUI/ISPanel' and path.startswith('media/lua/client/'):
+                continue  # B42.23.0 client/ISUI/ISPanel.lua, also checked by verify_vanilla.py
+            if not any(f'media/lua/{side}/{target}.lua' in files for side in ('shared',path.split('/')[2])):
+                errors.append(f'[CASE] {path}: unresolved require {target}')
+        loader = path == 'media/lua/shared/KnoxQuest_Data.lua'
+        for arg in re.findall(r'\bgetModFileReader\s*\([^,]+,\s*([^,)]+)',text):
+            if loader and arg.strip()=='path':
+                continue
+            literal = re.fullmatch(r'''['"]([^'"]+)['"]''',arg.strip())
+            if literal:
+                need(literal[1])
+            else:
+                errors.append(f'[CASE] {path}: unverified dynamic reader {arg}')
+        if loader:
+            # The only dynamic reader builds paths from these literals and the index/file names above.
+            for part in ('media/data/packs/','media/data/knoxquest_packs/','index.json','pack.json','/pack.json','chapter_groups.json',
+                         'chapters','reward_tables','emergency_items.json','lang/','EN','RU','.json'):
+                if f"'{part}'" not in text or any(s!=part for s in re.findall("'("+re.escape(part)+")'",text,re.I)):
+                    errors.append(f'[CASE] {path}: expected loader literal {part}')
 
 
 def check_lua_files(errors: list[str]) -> None:
@@ -496,6 +580,12 @@ def main() -> int:
 
     check_json_and_schemas(errors)
     check_mod_info(errors)
+    check_linux_paths(ROOT / 'mod/42', errors)
+    staged = sorted((ROOT / 'build').glob('*_staging/*/42'))
+    for mod in staged:
+        check_linux_paths(mod, errors, companion=True)
+    if not errors:
+        print(f'[PASS] Linux case-sensitive paths: engine and {len(staged)} staged companion(s)')
 
     packs = ROOT / 'mod/42/media/data/packs'
     registry, pack_keys = {}, set()

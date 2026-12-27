@@ -73,11 +73,12 @@ local function snapshot(cmd,args)
         parts.last=index
         parts.header={admin=args.admin,canEdit=args.canEdit,trackLoot=args.trackLoot,revision=rev,publicationCount=args.publicationCount}
     end
-    if parts.n~=parts.last then
+    if parts.n~=parts.last or parts.overflow then
         checkAt=checkAt or getTimestampMs()+30000
         return
     end
     local header=parts.header
+    header.updates=parts.updates
     header.data=table.concat(parts,'',1,parts.last)
     sequence,parts=serial,{}
     return header
@@ -85,6 +86,18 @@ end
 
 function KnoxQuestReceive(module,cmd,args,recipient)
     if module~='KnoxQuest' or not args or not player then return end
+    local base=args.afterSnapshot
+    if base then
+        if base<sequence or base<(parts.serial or 0) then return end
+        if base>sequence then
+            if base~=parts.serial then parts={serial=base,n=0} end
+            parts.updates=parts.updates or {}
+            if #parts.updates<1024 then parts.updates[#parts.updates+1]={cmd=cmd,args=args}
+            else parts.overflow=true end
+            checkAt=checkAt or getTimestampMs()+30000
+            return
+        end
+    end
     if cmd=='track_loot' then KnoxQuestLootActive=args.enabled==true
     elseif cmd=='map_reveal' then
         WorldMapVisited.getInstance():setKnownInSquares(args.x,args.y,args.x2,args.y2)
@@ -96,6 +109,7 @@ function KnoxQuestReceive(module,cmd,args,recipient)
             synced=true
             KnoxQuestLootActive=args.trackLoot==true
             KnoxQuestBridge.receive(args.admin and 'admin_snapshot' or 'snapshot',args.data)
+            for _,update in ipairs(args.updates or {}) do KnoxQuestReceive(module,update.cmd,update.args) end
             for _,data in ipairs(receipts) do KnoxQuestBridge.receive('reward_delivered',data) end
             receipts={}
             KnoxQuestBridge.receive('editor_access',tostring(args.canEdit==true)..':'..tostring(args.revision or 0)..':'..tostring(args.publicationCount or 0))
@@ -190,6 +204,7 @@ local function dispatch(raw)
     elseif cmd=='team_accept' or cmd=='team_decline' then args.teamId=value
     elseif cmd=='select_title' then args.title=value
     elseif cmd=='claim_emergency_item' then args.packId,args.itemId=fields[2],fields[3]
+    elseif cmd=='claim_all' and value~='' then args.excludePacks=value
     elseif cmd=='open_crate' then args.itemId=tonumber(value)
     else args.questId=fields[2] end
     if cmd=='submit_task' then args.taskId=fields[3]

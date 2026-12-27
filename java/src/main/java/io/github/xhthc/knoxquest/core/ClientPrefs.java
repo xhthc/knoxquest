@@ -10,6 +10,9 @@ public final class ClientPrefs {
     public static final List<Float> SCALES=List.of(.85f,1f,1.15f,1.25f);
     public static final List<String> LABELS=List.of("hover","auto","always"), EDGES=List.of("orthogonal","chevron","bezier","straight");
     public static final List<String> PATTERNS=List.of("none","grid","tile");
+    public static final List<String> TOGGLE_KEYS=List.of("F9","K","J","F8","Home");
+    public String toggleKey="F9";
+    public boolean showReplacedPacks;
     public static final List<String> NOTIFICATIONS=List.of("toast","chat","off"), HUD_MODES=List.of("full","titles_only","hidden");
     public String themePreset=THEMES.getFirst(), showLabelsMode="hover", edgeStyle="orthogonal", lang="EN";
     public String canvasPattern="none", notificationStyle="toast", pinnedHudMode="full";
@@ -25,6 +28,8 @@ public final class ClientPrefs {
         try {
             var m=MiniJson.parseObject(Files.readString(file));
             var p=new ClientPrefs();
+            if (m.get("toggleKey") instanceof String key && TOGGLE_KEYS.contains(key)) p.toggleKey=key;
+            p.showReplacedPacks=Boolean.TRUE.equals(m.get("showReplacedPacks"));
             var pos=m.containsKey("pinnedHudPos") ? (Map<?,?>)m.get("pinnedHudPos") : m;
             if (pos.containsKey("x") || pos.containsKey("y")) {
                 p.x=((Number)pos.get("x")).floatValue(); p.y=((Number)pos.get("y")).floatValue();
@@ -65,7 +70,7 @@ public final class ClientPrefs {
                 && LABELS.contains(showLabelsMode) && EDGES.contains(edgeStyle) && Set.of("EN","RU").contains(lang)
                 && PATTERNS.contains(canvasPattern) && canvasOpacity>=.65f && canvasOpacity<=1
                 && HUD_MODES.contains(pinnedHudMode) && pinnedHudScale>=.75f && pinnedHudScale<=1.4f && NOTIFICATIONS.contains(notificationStyle)
-                && autoPinLimit>0 && collapsedGroups.stream().allMatch(id -> id.matches("[a-z0-9_]+"));
+                && TOGGLE_KEYS.contains(toggleKey) && autoPinLimit>0 && collapsedGroups.stream().allMatch(id -> id.matches("[a-z0-9_]+"));
     }
     public void save(Path file) throws IOException {
         if (!valid()) throw new IllegalArgumentException("Invalid preferences");
@@ -73,11 +78,11 @@ public final class ClientPrefs {
         String data="""
                 {"themePreset":"%s","uiScale":%s,"sidebarPinned":%s,"collapsedGroups":[%s],
                  "showLabelsMode":"%s","edgeStyle":"%s","reducedMotion":%s,"lang":"%s","autoPinLimit":%s,
-                 "canvasPattern":"%s","canvasOpacity":%s,
+                 "canvasPattern":"%s","canvasOpacity":%s,"toggleKey":"%s","showReplacedPacks":%s,
                  "pinnedHudPos":{"x":%s,"y":%s},"pinnedHudMode":"%s","pinnedHudScale":%s,"notificationStyle":"%s",
                  "pauseInSingleplayer":%s,"suppressAllAutoclaim":%s}
                 """.formatted(themePreset,uiScale,sidebarPinned,groups,showLabelsMode,edgeStyle,reducedMotion,lang,autoPinLimit,
-                        canvasPattern,canvasOpacity,x,y,pinnedHudMode,pinnedHudScale,notificationStyle,pauseInSingleplayer,suppressAllAutoclaim);
+                        canvasPattern,canvasOpacity,toggleKey,showReplacedPacks,x,y,pinnedHudMode,pinnedHudScale,notificationStyle,pauseInSingleplayer,suppressAllAutoclaim);
         Files.createDirectories(file.getParent());
         Path tmp=Files.createTempFile(file.getParent(),"prefs-",".tmp");
         try {

@@ -46,7 +46,7 @@ end
 
 local array,object=K.isArray,K.isObject
 local document={pack=object,groups=nonempty,chapters=nonempty,tables=array,emergency=array,EN=object,RU=object}
-local manifest={id=K.packId,nameKey=text,author=text,version=text,priority=integer,requiresMods=strings,nodePresets=object}
+local manifest={id=K.packId,nameKey=text,author=text,version=text,priority=integer,requiresMods=strings,replacesPacks=strings,nodePresets=object}
 local preset={shape=shape,size=size,iconScale=iconScale}
 local group={id=id,titleKey=text,order=integer,icon=text,accentHex=color,titleColor=rgb,defaultCollapsed=flag,requiresMods=strings}
 local chapter={id=id,groupId=id,titleKey=text,icon=text,order=integer,titleColor=rgb,nodePresets=object,
@@ -123,6 +123,7 @@ function K.validatePack(doc,packId)
     fields(doc,'pack groups chapters tables emergency EN RU',document)
     fields(doc.pack,'id nameKey author version priority',manifest)
     assert(doc.pack.id==packId,'Pack mismatch')
+    for _,other in ipairs(doc.pack.replacesPacks or {}) do assert(id(other) and other~=packId,'Invalid replacement') end
     presets(doc.pack.nodePresets)
     for _,dict in ipairs({doc.EN,doc.RU}) do
         for key,value in pairs(dict) do assert(text(key) and type(value)=='string' and string.find(value,'%S'),'Invalid translation') end
