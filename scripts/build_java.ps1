@@ -118,6 +118,8 @@ if (-not $SkipWeaveTest -or $TestImGuiIsolation) {
     $testSrc = Get-ChildItem -Path (Join-Path $JavaRoot 'src\test\java') -Recurse -Filter '*.java' | Sort-Object FullName | Select-Object -ExpandProperty FullName
     & javac --release 21 -encoding UTF-8 -cp "$OutJar;$compileCp" -d $TestClasses @testSrc
     if ($LASTEXITCODE -ne 0) { throw "Test compilation failed (exit $LASTEXITCODE)" }
+    & java "-Djava.io.tmpdir=$BuildDir" "-Duser.home=$BuildDir" -cp "$TestClasses;$OutJar;$compileCp" io.github.xhthc.knoxquest.RecipeRegressionTests
+    if ($LASTEXITCODE -ne 0) { throw 'RecipeRegressionTests failed' }
 }
 if (-not $SkipWeaveTest) {
     Write-Host "=== [4/4] Offline ZombieBuddy 2.3.4 Weaving Verification ==="

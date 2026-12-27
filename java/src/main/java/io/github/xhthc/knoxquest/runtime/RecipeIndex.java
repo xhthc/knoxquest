@@ -6,11 +6,42 @@ import java.util.function.Function;
 
 /** Filled on the script thread and published as one snapshot. No game objects cross threads. */
 public final class RecipeIndex {
-    public record IngredientInfo(List<String> items,String label,float count,float max,boolean keep,boolean destroy,boolean fluid) {}
-    public record OutputInfo(List<String> items,String label,float count,float max,boolean fluid) {}
+    public record Quantity(float count,float max,boolean partial) {}
+    public record FluidInfo(String label,float count,float max,String filter,String mode) {}
+    public record IngredientInfo(List<String> items,String label,float count,float max,boolean keep,boolean destroy,boolean fluid,
+                                 Map<String,Quantity> amounts,boolean conditional,FluidInfo consumed,FluidInfo created) {
+        public IngredientInfo(List<String> items,String label,float count,float max,boolean keep,boolean destroy,boolean fluid) {
+            this(items,label,count,max,keep,destroy,fluid,Map.of(),false,null,null);
+        }
+        public Quantity amount(String id) {
+            var value=id==null?null:amounts.get(id);
+            return value==null?new Quantity(count,max,false):value;
+        }
+        private IngredientInfo select(String id) {
+            var q=amount(id);
+            return new IngredientInfo(List.of(id),"",q.count,q.max,keep,destroy,fluid,
+                    q.partial?Map.of(id,q):Map.of(),conditional,consumed,created);
+        }
+    }
+    public enum Mapping { FIXED, MATCHED, DEFAULT, UNKNOWN }
+    record Rule(String result,List<String> pattern) {}
+    record Mapper(List<Integer> slots,List<Rule> rules,String fallback) {}
+    public record OutputInfo(List<String> items,String label,float count,float max,boolean fluid,
+                             FluidInfo created,Mapping mapping,Mapper mapper) {
+        public OutputInfo(List<String> items,String label,float count,float max,boolean fluid) {
+            this(items,label,count,max,fluid,null,Mapping.FIXED,null);
+        }
+        private OutputInfo select(String result,Mapping branch) {
+            return new OutputInfo(result==null?List.of():List.of(result),label,count,max,fluid,created,branch,null);
+        }
+    }
     public record SkillReq(String name,int level) {}
     public record RecipeInfo(String name,List<IngredientInfo> inputs,List<OutputInfo> outputs,List<SkillReq> skills,
-                             boolean learn,boolean surface,String workstation,String category) {}
+                             boolean learn,boolean surface,String workstation,String category) {
+        private RecipeInfo view(List<IngredientInfo> in,List<OutputInfo> out) {
+            return new RecipeInfo(name,List.copyOf(in),List.copyOf(out),skills,learn,surface,workstation,category);
+        }
+    }
     public record LootSpotInfo(String key,double weight) {
         private static final Map<String,List<String>> CATEGORIES=Map.ofEntries(
                 Map.entry("Garage",List.of("garage")),Map.entry("Mechanic",List.of("cratemechanic","mechanic","autoshop")),
@@ -59,24 +90,128 @@ public final class RecipeIndex {
         return text+(shown<values.size()?" (+"+(values.size()-shown)+")":"");
     }
 
+    private static boolean invalid(FluidInfo fluid) {
+        return fluid!=null && (!Float.isFinite(fluid.count) || !Float.isFinite(fluid.max));
+    }
+
     public void add(Supplier<RecipeInfo> parse) {
         try {
             var recipe=parse.get();
             if (recipe.name()==null || recipe.name().isBlank()) { skipped++; return; }
             var inputs=new HashSet<String>(); var outputs=new HashSet<String>();
             for (var input:recipe.inputs()) {
-                if (!Float.isFinite(input.count()) || !Float.isFinite(input.max())) { skipped++; return; }
+                if (!Float.isFinite(input.count) || !Float.isFinite(input.max) || invalid(input.consumed) || invalid(input.created)) { skipped++; return; }
+                for (var q:input.amounts.values()) if (!Float.isFinite(q.count) || !Float.isFinite(q.max)) { skipped++; return; }
                 inputs.addAll(input.items());
             }
             for (var output:recipe.outputs()) {
-                if (!Float.isFinite(output.count()) || !Float.isFinite(output.max())) { skipped++; return; }
+                if (!Float.isFinite(output.count) || !Float.isFinite(output.max) || invalid(output.created)) { skipped++; return; }
                 outputs.addAll(output.items());
             }
             if (inputs.isEmpty() && outputs.isEmpty()) { skipped++; return; }
-            for (String id:inputs) usesByInputItem.computeIfAbsent(id,k->new ArrayList<>()).add(recipe);
-            for (String id:outputs) recipesByOutputItem.computeIfAbsent(id,k->new ArrayList<>()).add(recipe);
+            if (recipe.outputs.stream().anyMatch(o->o.mapper!=null)) {
+                var views=new ArrayList<View>();
+                project(recipe,inputs,outputs,views);
+                for (var view:views) publish(view.recipe,view.uses,view.results);
+            } else publish(recipe,inputs,outputs);
             indexed++;
         } catch (Throwable brokenScript) { skipped++; }
+    }
+
+    private void publish(RecipeInfo recipe,Set<String> uses,Set<String> results) {
+        for (String id:uses) usesByInputItem.computeIfAbsent(id,k->new ArrayList<>()).add(recipe);
+        for (String id:results) recipesByOutputItem.computeIfAbsent(id,k->new ArrayList<>()).add(recipe);
+    }
+
+    private record View(RecipeInfo recipe,Set<String> uses,Set<String> results) {}
+
+    // Join co-products by actual input assignments, never by row number or a product of independent maps.
+    private static void project(RecipeInfo recipe,Set<String> inputs,Set<String> outputs,List<View> views) {
+        var rows=new LinkedHashMap<Map<Integer,String>,Map<Integer,Set<String>>>();
+        int budget=16384;
+        for (int i=0;i<recipe.outputs.size();i++) {
+            var mapper=recipe.outputs.get(i).mapper;
+            if (mapper==null) continue;
+            for (var rule:mapper.rules) {
+                if (rule.pattern.size()>mapper.slots.size() || rule.pattern.isEmpty()) continue;
+                var matches=new LinkedHashSet<Map<Integer,String>>();
+                budget=match(recipe.inputs,mapper.slots,rule.pattern,new HashMap<>(),matches,budget);
+                for (var choice:matches) rows.computeIfAbsent(choice,k->new HashMap<>())
+                        .computeIfAbsent(i,k->new LinkedHashSet<>()).add(rule.result);
+            }
+            if (mapper.slots.size()==1) {
+                int slot=mapper.slots.getFirst();
+                for (String id:recipe.inputs.get(slot).items) rows.computeIfAbsent(Map.of(slot,id),k->new HashMap<>());
+            }
+        }
+        for (var row:rows.entrySet()) {
+            var choice=row.getKey();
+            var in=new ArrayList<>(recipe.inputs);
+            choice.forEach((slot,id)->in.set(slot,in.get(slot).select(id)));
+            var out=new ArrayList<>(recipe.outputs);
+            var uses=new HashSet<>(choice.values());
+            inputs.removeAll(uses);
+            var results=new HashSet<String>();
+            for (int i=0;i<out.size();i++) {
+                var o=out.get(i);
+                if (o.mapper==null) continue;
+                var ids=row.getValue().get(i);
+                // A second output may depend on just a subset of this row's selected inputs.
+                if (ids==null && o.mapper.slots.size()<choice.size()) {
+                    var subset=new HashMap<>(choice);
+                    subset.keySet().retainAll(o.mapper.slots);
+                    var related=rows.get(subset);
+                    if (related!=null) ids=related.get(i);
+                    if (ids!=null) row.getValue().put(i,ids);
+                }
+                String fallback=choice.keySet().containsAll(o.mapper.slots)?o.mapper.fallback:null;
+                if (ids!=null && ids.size()==1) out.set(i,o.select(ids.iterator().next(),Mapping.MATCHED));
+                else if (ids==null && fallback!=null) out.set(i,o.select(fallback,Mapping.DEFAULT));
+                else out.set(i,o.select(null,Mapping.UNKNOWN));
+                results.addAll(out.get(i).items);
+            }
+            outputs.removeAll(results);
+            boolean ambiguous=false;
+            for (var entry:row.getValue().entrySet()) if (entry.getValue().size()>1) {
+                ambiguous=true;
+                int i=entry.getKey();
+                for (String id:entry.getValue()) {
+                    var variant=new ArrayList<>(out);
+                    variant.set(i,out.get(i).select(id,Mapping.MATCHED));
+                    var products=new HashSet<>(results);
+                    products.add(id); outputs.remove(id);
+                    views.add(new View(recipe.view(in,variant),uses,products));
+                }
+            }
+            if (!ambiguous) views.add(new View(recipe.view(in,out),uses,results));
+        }
+        // A common tool or fixed by-product alone does not determine the mapped result.
+        if (!inputs.isEmpty() || !outputs.isEmpty()) {
+            var out=new ArrayList<>(recipe.outputs);
+            for (int i=0;i<out.size();i++) {
+                var o=out.get(i);
+                if (o.mapper==null) continue;
+                String fallback=o.mapper.fallback;
+                out.set(i,fallback!=null && outputs.contains(fallback)?o.select(fallback,Mapping.DEFAULT):o.select(null,Mapping.UNKNOWN));
+            }
+            views.add(new View(recipe.view(recipe.inputs,out),inputs,outputs));
+        }
+    }
+
+    // A pattern consumes distinct slots. Bound work even for malformed, heavily overlapping declarations.
+    private static int match(List<IngredientInfo> inputs,List<Integer> slots,List<String> pattern,Map<Integer,String> choice,
+                             Set<Map<Integer,String>> matches,int budget) {
+        if (choice.size()==pattern.size()) { matches.add(Map.copyOf(choice)); return budget; }
+        if (choice.size()>=64) throw new IllegalArgumentException("Mapper pattern too deep");
+        String id=pattern.get(choice.size());
+        for (int slot:slots) {
+            if (--budget<0) throw new IllegalArgumentException("Ambiguous mapper pattern");
+            if (choice.containsKey(slot) || !inputs.get(slot).items.contains(id)) continue;
+            choice.put(slot,id);
+            budget=match(inputs,slots,pattern,choice,matches,budget);
+            choice.remove(slot);
+        }
+        return budget;
     }
 
     public int indexedRecipes() { return indexed; }

@@ -3,12 +3,15 @@ package io.github.xhthc.knoxquest.runtime;
 import io.github.xhthc.knoxquest.runtime.RecipeIndex.*;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.regex.Pattern;
 import zombie.characters.skills.PerkFactory;
 import zombie.core.Translator;
 import zombie.entity.components.fluids.Fluid;
 import zombie.entity.components.resources.ResourceType;
 import zombie.scripting.ScriptManager;
 import zombie.scripting.entity.components.crafting.CraftRecipe;
+import zombie.scripting.entity.components.crafting.InputScript;
+import zombie.scripting.entity.components.crafting.OutputScript;
 import zombie.scripting.objects.*;
 
 /** One session. Only poll() and its callees touch the game's recipe and skill registries. */
@@ -81,7 +84,8 @@ public final class ItemLookup {
             if (i<=0 || i>256) continue;
             try {
                 double weight=Double.parseDouble(line.substring(i+1));
-                if (Double.isFinite(weight) && weight>0) spots.add(new LootSpotInfo(line.substring(0,i),weight));
+                String key=line.substring(0,i);
+                if (Double.isFinite(weight) && (weight>0 || weight==0 && key.equals("Floor:Generator"))) spots.add(new LootSpotInfo(key,weight));
             } catch (NumberFormatException ignored) { }
             if (spots.size()==10) break;
         }
@@ -91,7 +95,7 @@ public final class ItemLookup {
 
     private static RecipeIndex build(ScriptManager scripts) {
         var index=new RecipeIndex();
-        var tags=new HashMap<ItemTag,List<String>>();
+        var tags=new HashMap<ItemTag,List<Item>>();
         for (var recipe:scripts.getAllCraftRecipes()) index.add(()->craft(recipe,tags));
         for (var recipe:scripts.getAllRecipes()) index.add(()->legacy(recipe));
         return index;
@@ -101,34 +105,101 @@ public final class ItemLookup {
         if (fluids==null || fluids.isEmpty()) return fallback;
         return RecipeIndex.alternatives(fluids,f->display(f.getTranslatedName(),f.getFluidTypeString()));
     }
-    private static RecipeInfo craft(CraftRecipe r,Map<ItemTag,List<String>> tags) {
+    private static FluidInfo consumed(InputScript in) {
+        if (in==null || in.getResourceType()!=ResourceType.Fluid) return null;
+        String filter=display(in.getInputFluidFilterDisplayName(),in.getOriginalLine());
+        String name=in.isAcceptsAnyFluid()?filter:fluids(in.getPossibleInputFluids(),filter);
+        return new FluidInfo(name,in.getAmount(),in.getMaxAmount(),filter,in.getFluidMatchMode().name());
+    }
+    private static FluidInfo created(OutputScript out) {
+        if (out==null || out.getResourceType()!=ResourceType.Fluid) return null;
+        return new FluidInfo(fluids(out.getPossibleResultFluids(),out.getOriginalLine()),out.getAmount(),out.getMaxAmount(),"",out.getFluidMatchMode().name());
+    }
+    private static final Pattern OUTPUT_MAPPER=Pattern.compile("\\bmapper:([^\\s,]+)");
+    private static final Pattern INPUT_MAPPERS=Pattern.compile("\\bmappers\\[([^]]+)]");
+
+    private static Mapper mapper(CraftRecipe recipe,OutputScript out,List<IngredientInfo> inputs) {
+        var mapper=out.getOutputMapper();
+        var name=OUTPUT_MAPPER.matcher(out.getOriginalLine());
+        boolean named=name.find();
+        if (mapper==null) return named?new Mapper(List.of(),List.of(),null):null;
+        if (!named && mapper.getEntrees().isEmpty()) return null;
+        var rules=new ArrayList<Rule>();
+        var ids=new HashSet<String>();
+        for (var entry:mapper.getEntrees()) {
+            if (entry==null || entry.result==null || entry.pattern.isEmpty() || entry.pattern.contains(null)) continue;
+            String result=entry.result.getFullName();
+            var pattern=entry.pattern.stream().map(Item::getFullName).toList();
+            if (result==null || result.isBlank() || pattern.stream().anyMatch(id->id==null || id.isBlank())) continue;
+            rules.add(new Rule(result,pattern));
+            ids.addAll(pattern);
+        }
+        // B42 exposes the entries but not the mapper's registered input slots.
+        var slots=new ArrayList<Integer>();
+        if (named) for (int i=0;i<inputs.size();i++) {
+            var names=INPUT_MAPPERS.matcher(recipe.getInputs().get(i).getOriginalLine());
+            if (names.find() && Arrays.asList(names.group(1).split(";")).contains(name.group(1))) slots.add(i);
+        }
+        if (slots.isEmpty()) for (int i=0;i<inputs.size();i++) {
+            var input=inputs.get(i);
+            if (!input.keep() && !Collections.disjoint(ids,input.items())) slots.add(i);
+        }
+        // Null craft state bypasses matching and reads only the default entree in B42.
+        var fallback=mapper.getOutputItem(null);
+        return new Mapper(List.copyOf(slots),List.copyOf(rules),fallback==null?null:fallback.getFullName());
+    }
+
+    private static RecipeInfo craft(CraftRecipe r,Map<ItemTag,List<Item>> tags) {
         var inputs=new ArrayList<IngredientInfo>(); var outputs=new ArrayList<OutputInfo>(); var skills=new ArrayList<SkillReq>();
         for (var in:r.getInputs()) {
             List<String> ids=List.of(); String label="";
+            float count=in.getAmount(),max=in.getMaxAmount();
+            var amounts=new HashMap<String,Quantity>();
             var type=in.getResourceType();
-            if (type==ResourceType.Item) {
+            boolean conditional=type==ResourceType.Item && in.isAcceptsAnyItem() && r.hasLuaCall(CraftRecipe.LuaCall.OnTest);
+            if (type==ResourceType.Item && !conditional) {
                 var possible=in.getPossibleInputItems();
                 var names=new StringJoiner(" / ");
-                var samples=new ArrayList<String>();
+                var samples=new ArrayList<Item>();
                 for (var tag:in.getItemTags()) {
                     String key=tag.getTranslationName();
                     names.add(key);
                     // B42 normally expands the tags into the input cache. A cold tag lookup scans all items.
-                    if (possible.isEmpty() && samples.size()<256) samples.addAll(tags.computeIfAbsent(tag,t->ScriptManager.instance.getItemsTag(t)
-                            .stream().limit(256).map(Item::getFullName).toList()));
+                    if (possible.isEmpty()) samples.addAll(tags.computeIfAbsent(tag,t->ScriptManager.instance.getItemsTag(t)));
                 }
                 label=names.toString();
-                ids=RecipeIndex.matches(possible.stream().limit(in.getItemTags().isEmpty()?Long.MAX_VALUE:256).map(Item::getFullName).toList(),samples);
+                var alternatives=new LinkedHashSet<String>();
+                // B42's name getters scan every cached ID. Pure tags and wildcards have no per-ID overrides.
+                boolean byId=!possible.isEmpty() && !in.isAcceptsAnyItem() && (in.getItemTags().isEmpty() || !in.getItems().isEmpty());
+                for (var item:possible.isEmpty()?samples:possible) {
+                    String id=item.getFullName();
+                    if (!alternatives.add(id)) continue;
+                    float n=byId?in.getAmount(id):count,limit=byId?in.getMaxAmount(id):max;
+                    boolean partial=in.isUsesPartialItem(item);
+                    if (alternatives.size()==1) { count=n; max=limit; }
+                    if (partial || n!=count || limit!=max) amounts.put(id,new Quantity(n,limit,partial));
+                }
+                ids=List.copyOf(alternatives);
             } else if (type==ResourceType.Fluid) {
-                label=in.isAcceptsAnyFluid()?in.getInputFluidFilterDisplayName():fluids(in.getPossibleInputFluids(),in.getInputFluidFilterDisplayName());
+                label=consumed(in).label();
             } else if (type==ResourceType.Energy && !in.getPossibleInputEnergies().isEmpty()) label=in.getPossibleInputEnergies().getFirst().getDisplayName();
-            inputs.add(new IngredientInfo(ids,display(label,ids.isEmpty()?in.getOriginalLine():""),in.getAmount(),in.getMaxAmount(),in.isKeep(),in.isDestroy(),type==ResourceType.Fluid));
+            inputs.add(new IngredientInfo(ids,display(label,ids.isEmpty()?in.getOriginalLine():""),count,max,in.isKeep(),in.isDestroy(),type==ResourceType.Fluid,
+                    Map.copyOf(amounts),conditional,consumed(in.getConsumeFromItemScript()),created(in.getCreateToItemScript())));
         }
         for (var out:r.getOutputs()) {
             var type=out.getResourceType();
-            var ids=type==ResourceType.Item && out.getOutputMapper()!=null?out.getPossibleResultItems().stream().map(Item::getFullName).distinct().toList():List.<String>of();
-            String label=type==ResourceType.Fluid?fluids(out.getPossibleResultFluids(),out.getOriginalLine()):ids.isEmpty()?out.getOriginalLine():"";
-            outputs.add(new OutputInfo(ids,label,out.getAmount(),out.getMaxAmount(),type==ResourceType.Fluid));
+            var map=type==ResourceType.Item?mapper(r,out,inputs):null;
+            var results=new LinkedHashSet<String>();
+            if (map!=null) {
+                for (var rule:map.rules()) results.add(rule.result());
+                if (map.fallback()!=null) results.add(map.fallback());
+            } else if (type==ResourceType.Item && out.getOutputMapper()!=null) {
+                for (var item:out.getPossibleResultItems()) if (item!=null) results.add(item.getFullName());
+            }
+            var ids=List.copyOf(results);
+            String label=type==ResourceType.Fluid?created(out).label():ids.isEmpty()?out.getOriginalLine():"";
+            outputs.add(new OutputInfo(ids,label,out.getAmount(),out.getMaxAmount(),type==ResourceType.Fluid,
+                    created(out.getCreateToItemScript()),map==null?Mapping.FIXED:Mapping.UNKNOWN,map));
         }
         for (int i=0;i<r.getRequiredSkillCount();i++) {
             var skill=r.getRequiredSkill(i); skills.add(new SkillReq(skill.getPerk().getName(),skill.getLevel()));
