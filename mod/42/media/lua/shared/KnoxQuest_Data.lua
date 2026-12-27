@@ -1,9 +1,11 @@
 require "KnoxQuest_Schema"
 KnoxQuestData = {}
 local D, K = KnoxQuestData, KnoxQuestShared
+local USER,BASE='$user','KnoxQuest/packs/'
 
 local function read(mod, path, optional)
-    local reader = getModFileReader(mod,path)
+    local reader
+    if mod==USER then reader=getFileReader(path,false) else reader=getModFileReader(mod,path) end
     if not reader and optional then return end
     assert(reader, 'Missing '..mod..'/'..path)
     local lines = {}
@@ -16,8 +18,13 @@ local function read(mod, path, optional)
     return K.json(table.concat(lines,'\n'))
 end
 
+local function filesAt(mod,path)
+    if mod==USER then return listFilesInZomboidLuaDirectory(path) end
+    return listFilesInModDirectory(mod,path)
+end
+
 local function documents(mod, path)
-    local list = listFilesInModDirectory(mod,path)
+    local list = filesAt(mod,path)
     local seen,names,result = {},{},K.newArray()
     for i=0,list:size()-1 do
         local file = list:get(i)
@@ -76,21 +83,22 @@ local function checkQuest(q, tables)
 end
 
 -- Keep a candidate registry detached until the whole replacement has passed validation.
-function D.prepare(extra,published,strict)
+local function build(extra,published,strict,userIds)
     local mods, roots, packs, packIds,overrides = {}, {}, {}, {}, {}
     local active=getActivatedMods()
     for i=0,active:size()-1 do mods[active:get(i)]=true end
     local function discover(mod, base)
-        local index=read(mod,base..'index.json',true)
+        local index
+        if mod==USER then index={packs=userIds} else index=read(mod,base..'index.json',true) end
         -- B42 lists files only. A single named pack can omit the index.
         local ids=index and index.packs or {string.lower(mod)}
         local required,known=#ids,{}
         for _,id in ipairs(ids) do known[id]=true end
-        if extra and extra[mod] then
+        if mod~=USER and extra and extra[mod] then
             for id in pairs(extra[mod]) do if not known[id] then ids[#ids+1]=id; known[id]=true end end
         end
         for id,record in pairs(published) do
-            if record.mod==mod and not known[id] and K.packId(id) then ids[#ids+1]=id end
+            if mod~=USER and record.mod==mod and not known[id] and K.packId(id) then ids[#ids+1]=id end
         end
         for i,id in ipairs(ids) do
             if K.packId(id) then
@@ -117,6 +125,7 @@ function D.prepare(extra,published,strict)
     end
     discover('KnoxQuest','media/data/packs/')
     for mod in pairs(mods) do if mod~='KnoxQuest' then discover(mod,'media/data/knoxquest_packs/') end end
+    discover(USER,BASE)
     table.sort(packs,function(a,b)
         if a.priority==b.priority then return a.id<b.id end
         return a.priority>b.priority
@@ -126,12 +135,12 @@ function D.prepare(extra,published,strict)
         local mod,path=roots[pack.id].mod,roots[pack.id].path
         local doc=overrides[pack.id]
         if not doc then
-            local check=strict==true or strict==pack.id
+            local check=mod==USER or strict==true or strict==pack.id
             doc={pack=pack,groups=rows(mod,path..'chapter_groups.json','groups',false,check),
                 chapters=documents(mod,path..'chapters'),tables=documents(mod,path..'reward_tables'),
                 emergency=rows(mod,path..'emergency_items.json','items',true,check)}
             if check then
-                local names=listFilesInModDirectory(mod,path..'lang')
+                local names=filesAt(mod,path..'lang')
                 local any=false
                 for i=0,names:size()-1 do
                     local file=names:get(i)
@@ -213,6 +222,42 @@ function D.prepare(extra,published,strict)
     end
     return {quests=quests,tables=tables,tableOwners=tableOwners,order=order,packs=packs,emergency=emergency,
         mods=mods,ids=packIds,extra=extra or {},roots=roots,published=published}
+end
+
+local function indexIds()
+    local index=read(USER,BASE..'index.json',true)
+    if not index then return {} end
+    assert(K.isObject(index) and K.isArray(index.packs),'Invalid user index.json')
+    for key in pairs(index) do assert(key=='packs','Invalid user index field') end
+    local ids,seen={},{}
+    for _,id in ipairs(index.packs) do
+        if K.packId(id) and not seen[id] then ids[#ids+1]=id; seen[id]=true
+        else print('[KnoxQuest] Invalid or duplicate user pack ID') end
+    end
+    return ids
+end
+
+function D.prepare(extra,published,strict)
+    local ok,ids=pcall(indexIds)
+    if not ok then
+        if type(strict)=='string' then error(ids) end
+        print('[KnoxQuest] User pack index: '..tostring(ids))
+        ids={}
+    end
+    local valid,result=pcall(build,extra,published,strict,ids)
+    if valid then return result end
+    if #ids==0 or type(strict)=='string' then error(result) end
+    local accepted={}
+    local catalog=build(extra,published,strict,accepted)
+    for _,id in ipairs(ids) do
+        accepted[#accepted+1]=id
+        local good,candidate=pcall(build,extra,published,strict,accepted)
+        if good then catalog=candidate else
+            accepted[#accepted]=nil
+            print('[KnoxQuest] Skipped '..id..': '..tostring(candidate))
+        end
+    end
+    return catalog
 end
 
 function D.install(catalog)

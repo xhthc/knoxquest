@@ -3,6 +3,7 @@ package io.github.xhthc.knoxquest.core;
 import java.nio.file.Path;
 import java.io.IOException;
 import io.github.xhthc.knoxquest.editor.EditSession;
+import io.github.xhthc.knoxquest.editor.PackWriter;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 import static io.github.xhthc.knoxquest.core.QuestModel.*;
@@ -24,6 +25,11 @@ public class SnapshotStore implements ProgressStore {
     final Set<String> hiddenPacks=new TreeSet<>();
     private Map<String,Map<String,Object>> documents=Map.of();
     private Map<String,Path> directories=Map.of();
+    private Path cache,users;
+    private Set<String> indexed=Set.of();
+    public void cache(Path path) { cache=path; }
+    public Path cache() { return cache; }
+    public boolean user(String id) { return indexed.contains(id); }
     final Map<String,Map<String,Object>> publishedPacks=new HashMap<>();
     private Set<String> mods=Set.of();
     private Map<String,Path> roots=Map.of();
@@ -46,9 +52,23 @@ public class SnapshotStore implements ProgressStore {
     public Book validate(String id,Map<String,Object> data) throws IOException {
         var source=new HashMap<>(documents);
         source.put(id,data);
-        return new PackLoader(mods,roots).preview(book.root(),source,id);
+        return new PackLoader(mods,roots).users(users,indexed).preview(book.root(),source,id);
     }
-    RenderSnapshot reload() { return reloadFromDisk(book.root(),mods,roots); }
+    public RenderSnapshot reload() { return reloadFromDisk(book.root(),mods,roots); }
+
+    public void installUser(Map<String,Object> data,boolean overwrite) throws IOException {
+        String id=PackWriter.id(((Map<?,?>)data.get("pack")).get("id"));
+        Path root=PackWriter.users(cache);
+        if (directories.containsKey(id) && !root.resolve(id).equals(directory(id))) throw new IOException("Mod owns pack: "+id);
+        var ids=new LinkedHashSet<String>();
+        for (Object value:PackWriter.index(cache)) ids.add(PackWriter.id(value));
+        ids.add(id);
+        var source=new HashMap<>(publishedPacks); source.put(id,data);
+        new PackLoader(mods,roots).users(root,ids).preview(book.root(),source,id);
+        PackWriter.install(cache,id,data,overwrite);
+        var snap=reload();
+        if (!snap.errors().isEmpty()) throw new IOException(snap.errors().getFirst());
+    }
 
     public void showReplacedPacks(boolean show) {
         if (showReplaced==show) return;
@@ -84,13 +104,40 @@ public class SnapshotStore implements ProgressStore {
     }
     public RenderSnapshot reloadFromDisk(Path root, Set<String> mods, Map<String,Path> roots) {
         try {
-            var loader=new PackLoader(mods,roots);
-            var next = loader.load(root,publishedPacks);
+            var problems=new ArrayList<String>();
+            var ids=new LinkedHashSet<String>();
+            Path path=null;
+            if (cache!=null) try {
+                path=PackWriter.users(cache);
+                for (Object value:PackWriter.index(cache)) try {
+                    if (!ids.add(PackWriter.id(value))) throw new IllegalArgumentException("Duplicate pack: "+value);
+                } catch (IllegalArgumentException ex) { problems.add(ex.getMessage()); }
+            } catch (Exception ex) { problems.add(ex.toString()); }
+            var loader=new PackLoader(mods,roots).users(path,ids);
+            Book next;
+            try { next=loader.load(root,publishedPacks); }
+            catch (Exception bad) {
+                if (ids.isEmpty() || catalog!=null && errors.isEmpty()) throw bad;
+                // Cold start: isolate malformed entries without discarding healthy neighbours.
+                var accepted=new LinkedHashSet<String>();
+                loader=new PackLoader(mods,roots); next=loader.load(root,publishedPacks);
+                for (String id:ids) {
+                    accepted.add(id);
+                    try {
+                        var candidate=new PackLoader(mods,roots).users(path,accepted);
+                        next=candidate.load(root,publishedPacks); loader=candidate;
+                    } catch (Exception ex) { accepted.remove(id); problems.add(id+": "+ex); }
+                }
+                ids=accepted;
+            }
+            if (catalog!=null && !problems.isEmpty() && !ids.containsAll(indexed)) throw new IOException(problems.getFirst());
+            users=path; indexed=Set.copyOf(ids);
             if (book != null && previewOnly()) {
+                var nextTables=next.tables();
                 for (var q : book.quests().values()) {
                     var replacement = next.quests().get(q.id());
                     if (!q.equals(replacement) || q.earned(progress).stream().anyMatch(r -> !Objects.equals(
-                            book.tables().get(r.tableId()), next.tables().get(r.tableId())))) clear(q);
+                            book.tables().get(r.tableId()), nextTables.get(r.tableId())))) clear(q);
                 }
             }
             catalog=next; filterPacks();
@@ -98,7 +145,7 @@ public class SnapshotStore implements ProgressStore {
             documents=loader.documents; directories=loader.directories;
             choices.clear();
             pins.retainAll(book.quests().keySet());
-            errors = List.of();
+            errors = List.copyOf(problems);
             revision++;
         } catch (Exception ex) {
             errors = List.of(ex.toString());

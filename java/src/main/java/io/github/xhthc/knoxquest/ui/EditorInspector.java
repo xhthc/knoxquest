@@ -611,7 +611,8 @@ final class EditorInspector {
             a.small(x+i*step,y+8,a.sub,key.toUpperCase(Locale.ROOT));
             input(m,key,"",reveal || i==2?Format.INTEGER:Format.DECIMAL,x+i*step+22,y,step-30,32,"");
         }
-        if (world && a.button(end-168,y,168,32,ui("Here"),false,true)) { location=m; a.requestHere(); }
+        if (world && a.button(end-168,y,168,32,ui("Here"),false,a.inGame)) { location=m; a.requestHere(); }
+        if (world && !a.inGame && a.hit(end-168,y,168,32)) a.worldHint();
         y+=40;
         if (world && !reveal) number(m,"radius","1");
         if (reveal || kind.equals("zone")) {

@@ -17,7 +17,8 @@ public final class CoreUnitTests {
     private static int passed;
 
     public static void main(String[] args) throws Exception {
-        ROOT=Files.createTempDirectory("knoxquest-test");
+        var sandbox=Files.createTempDirectory("knoxquest-test");
+        ROOT=Files.createDirectories(sandbox.resolve("mods/Test/42"));
         try {
             for (String file:List.of("media/data/theme.json","media/lua/shared/Translate/EN/IG_UI.json","media/lua/shared/Translate/RU/IG_UI.json")) {
                 Files.createDirectories(ROOT.resolve(file).getParent()); Files.copy(MOD.resolve(file),ROOT.resolve(file));
@@ -31,12 +32,47 @@ public final class CoreUnitTests {
             editor();
             inspect();
             vanilla();
+            userPacks();
             System.out.println("[PASS] CoreUnitTests: " + passed + " assertion groups passed.");
         } finally {
-            try (var paths=Files.walk(ROOT)) {
+            try (var paths=Files.walk(sandbox)) {
                 for (var p:paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(p);
             }
         }
+    }
+
+    private static void userPacks() throws Exception {
+        var prefs=new ClientPrefs();
+        eq(true,prefs.menuEdit(false,false)); eq(false,prefs.menuEdit(false,true)); eq(false,prefs.menuEdit(true,false));
+        prefs.allowInMainMenu=false; eq(false,prefs.menuEdit(false,false)); passed++;
+        var cache=Files.createDirectory(ROOT.resolve("cache"));
+        var store=new LiveProgressStore(); store.cache(cache); store.mainMenu(true);
+        store.reloadFromDisk(MOD,Set.of());
+        var data=EditSession.create("camp","Lager","Author","DE",true,"Start","Confirm");
+        store.installUser(data,false);
+        var dir=cache.resolve("Lua/KnoxQuest/packs/camp");
+        eq(List.of("camp"),PackWriter.index(cache)); eq(dir,store.directory("camp"));
+        eq(1,store.getSnapshot().book().quests().size());
+        eq(TaskType.CHECKMARK,store.getSnapshot().book().quests().values().iterator().next().tasks().getFirst().type());
+        eq(List.of("DE","EN"),languages(store.document("camp")));
+        eq(true,PackWriter.writable(cache,dir)); eq(false,PackWriter.writable(cache,store.directory("vanilla_b42")));
+        var dev=Files.createDirectories(cache.resolve("mods/Local/42/media/data/knoxquest_packs/camp"));
+        Files.copy(dir.resolve("pack.json"),dev.resolve("pack.json")); eq(true,PackWriter.writable(cache,dev));
+        var workshop=Files.createDirectories(cache.resolve("mods/SteamApps/Workshop/Content/108600/1/42/media/data/knoxquest_packs/camp"));
+        Files.copy(dir.resolve("pack.json"),workshop.resolve("pack.json")); eq(false,PackWriter.writable(cache,workshop)); passed++;
+        try { store.installUser(data,false); throw new AssertionError("Overwrote pack"); } catch (java.io.IOException expected) {}
+        var copy=EditSession.asCopy(store.document("vanilla_b42"),"my_guide");
+        store.installUser(copy,false); eq(98,store.getSnapshot().book().quests().size());
+        eq(List.of("camp","my_guide"),PackWriter.index(cache));
+        eq(true,Files.exists(dir.resolveSibling("index.json.bak"))); passed++;
+        Files.writeString(dir.resolve("pack.json"),"{");
+        var last=store.getSnapshot().book();
+        eq(last,store.reload().book()); eq(false,store.getSnapshot().errors().isEmpty());
+        var cold=new LiveProgressStore(); cold.cache(cache);
+        var snap=cold.reloadFromDisk(MOD,Set.of()); eq(194,snap.book().quests().size()); eq(false,snap.errors().isEmpty());
+        Files.writeString(dir.resolveSibling("index.json"),"{\"packs\":[\"../bad\",\"my_guide\"]}");
+        var clean=new LiveProgressStore(); clean.cache(cache);
+        eq(194,clean.reloadFromDisk(MOD,Set.of()).book().quests().size()); passed++;
     }
 
     private static void inspect() throws Exception {
@@ -227,7 +263,8 @@ public final class CoreUnitTests {
             finally { Files.delete(redirect); }
         } finally { Files.deleteIfExists(link); Files.move(outside,link); }
         passed++;
-        var store=new LiveProgressStore(); var book=store.reloadFromDisk(ROOT,Set.of()).book();
+        var store=new LiveProgressStore(); store.cache(ROOT.getParent().getParent().getParent());
+        var book=store.reloadFromDisk(ROOT,Set.of()).book();
         store.receive("snapshot","f:user=Alex;"); store.drain(); eq(false,store.canEdit());
         store.receive("editor_access","true:0:0"); store.drain(); eq(true,store.canEdit()); eq(false,store.admin());
         d=store.document("example_pack"); find(find(d,"chapters","getting_started"),"quests","ex_welcome").put("size",1.25);

@@ -11,6 +11,9 @@ import static io.github.xhthc.knoxquest.core.QuestModel.*;
 public final class PackLoader {
     private final Set<String> mods;
     private final Map<String,Path> roots;
+    private Path users;
+    private Collection<String> indexed=List.of();
+    PackLoader users(Path path,Collection<String> ids) { users=path; indexed=ids; return this; }
     final Map<String,Path> directories=new HashMap<>();
     final Map<String,Map<String,Object>> documents=new HashMap<>();
     private Map<String,Map<String,Object>> overrides=Map.of();
@@ -50,8 +53,9 @@ public final class PackLoader {
     }
 
     private void discover(Path dir) throws IOException {
-        for (Path path:folders(dir)) {
-            var m = read(path.resolve("pack.json"));
+        for (Path path:folders(dir)) register(path,read(path.resolve("pack.json")));
+    }
+    private void register(Path path,Map<String,Object> m) throws IOException {
             String id = id(m);
             require(path.getFileName().toString().equals(id), "Pack folder mismatch: " + id);
             var replacement=overrides.get(id);
@@ -63,12 +67,11 @@ public final class PackLoader {
                     integer(m,"priority",0), strings(m,"requiresMods"),strings(m,"replacesPacks"));
             pack.replacesPacks().forEach(PackWriter::id);
             require(!pack.replacesPacks().contains(id),"Pack cannot replace itself: "+id);
-            if (!mods.containsAll(pack.requiresMods()) && !id.equals(editing)) continue;
+            if (!mods.containsAll(pack.requiresMods()) && !id.equals(editing)) return;
             require(directories.putIfAbsent(id,path)==null,"Duplicate pack: "+id);
             nodePresets.put(id,presets(m));
             documents.put(id,replacement!=null?replacement:document(path));
             packs.add(pack);
-        }
     }
 
     public static Map<String,Object> document(Path dir) throws IOException {
@@ -110,6 +113,14 @@ public final class PackLoader {
         ThemeData theme = theme(read(data.resolve("theme.json")));
         discover(data.resolve("packs"));
         for (String id:mods) if (roots.containsKey(id)) discover(roots.get(id).resolve("media/data/knoxquest_packs"));
+        for (String id:indexed) {
+            Path path=users.resolve(PackWriter.id(id));
+            if (overrides.containsKey(id)) register(path,map(overrides.get(id).get("pack")));
+            else {
+                require(path.toRealPath().equals(path),"Redirected user pack: "+id);
+                register(path,read(path.resolve("pack.json")));
+            }
+        }
         require(directories.keySet().containsAll(overrides.keySet()),"Unknown or disabled pack");
         packs.sort(Comparator.comparingInt(Pack::priority).reversed().thenComparing(Pack::id));
         Path tr = root.resolve("media/lua/shared/Translate");

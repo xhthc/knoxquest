@@ -14,8 +14,8 @@ import static java.lang.Math.*;
 final class AtlasEditor {
     private final FieldAtlas a;
     private final LiveProgressStore store;
-    private final String pack;
-    private final boolean mp;
+    final String pack;
+    private final boolean mp,offline;
     private final Camera initial;
     private EditSession session;
     private Book preview;
@@ -37,15 +37,27 @@ final class AtlasEditor {
         a=atlas; this.store=store; initial=a.camera.position(); chapter=a.chapter.id();
         pack=a.book.groups().stream().filter(g->g.id().equals(a.chapter.groupId())).findFirst().orElseThrow().packId();
         preview=a.book; revision=store.packRevision(); generation=store.generation();
-        mp=a.multiplayer;
+        mp=a.multiplayer; offline=a.menuEdit();
         var data=store.document(pack);
         session=new EditSession(data);
         try { preview=store.validate(pack,data); } catch (Exception problem) { fail(problem); }
-        if (a.items.isEmpty()) store.action("local_editor_catalog","");
+        if (!offline && a.items.isEmpty()) store.action("local_editor_catalog","");
         a.fit=true;
     }
     private void fail(Exception ex) { status=error=Objects.toString(ex.getMessage(),ex.getClass().getSimpleName()); }
     private String ui(String name) { return a.ui("Editor"+name); }
+    boolean allowed() {
+        return generation==store.generation() && mp==a.multiplayer && (offline?a.menuEdit():a.inGame && store.canEdit());
+    }
+    Map<String,Object> draft() { return session.draft(); }
+    boolean busy() { return pending!=null || loading || inventoryChapter!=null; }
+    boolean dirty() { return session.dirty(); }
+    private boolean disabled(String action) {
+        return offline && switch(action) {
+            case "Generate","Complete","Reset","Log","Publish","Grant","Revoke","Inspect","Load","Replace" -> true;
+            default -> false;
+        };
+    }
     boolean modal() { return inspector!=null || activity || !menu.isEmpty(); }
     void type(int cp) {
         if (inspector!=null) inspector.type(cp);
@@ -64,7 +76,7 @@ final class AtlasEditor {
         else run("Exit");
     }
     void key(char key,boolean ctrl,boolean shift,boolean alt) {
-        if (!store.canEdit() || !store.ready()) return;
+        if (!allowed() || !offline && !store.ready()) return;
         if (inspector!=null) {
             if (ctrl && key=='V') inspector.paste(Objects.toString(ImGui.getClipboardText(),""));
             return;
@@ -149,10 +161,10 @@ final class AtlasEditor {
         if (pending!=null && !action.equals("Export")) return;
         var data=session.draft(); store.validate(pack,data);
         if (action.equals("Export")) {
-            PackWriter.export(Path.of(zombie.ZomboidFileSystem.instance.getCacheDir()),pack,data);
+            PackWriter.export(store.cache(),pack,data);
             status=ui("Export")+": KnoxQuest/exports/"+pack; return;
         }
-        if (!store.ready() || mp && revision!=store.packRevision()) { status=ui("Conflict"); return; }
+        if (!offline && !store.ready() || mp && revision!=store.packRevision()) { status=ui("Conflict"); return; }
         String json=mp?session.wireJson():"";
         if (mp && json.length()>LiveProgressStore.MAX_PACK_UNITS) throw new IOException(ui("Limit"));
         if (action.equals("Validate")) {
@@ -166,9 +178,14 @@ final class AtlasEditor {
         }
         else {
             Path packs=store.directory(pack).getParent();
-            Path local=Path.of(zombie.ZomboidFileSystem.instance.getCacheDir(),"mods").toRealPath();
-            if (!packs.toRealPath().startsWith(local) || !Files.isRegularFile(packs.resolve(pack).resolve("pack.json")))
-                throw new IOException(ui("ReadOnly"));
+            if (offline && packs.equals(a.book.root().resolve("media/data/packs")) || !PackWriter.writable(store.cache(),store.directory(pack))) {
+                status=ui("ReadOnly"); open("","","SaveCopy","Export","Cancel"); return;
+            }
+            if (offline) {
+                var change=PackWriter.save(packs,pack,data,store.document(pack).keySet());
+                if (!store.reload().errors().isEmpty()) { change.rollback(); store.reload(); throw new IOException(ui("ReloadFailed")); }
+                session.beginSave().run(); status=ui("Saved"); return;
+            }
             store.saveLocal(packs,pack,data);
         }
         sentAt=System.nanoTime(); pending=session.beginSave(); token=""; status=ui("Pending");
@@ -182,15 +199,21 @@ final class AtlasEditor {
         form=data; error=""; inspector=new EditorInspector(a,data,type,target);
     }
     private void run(String action) {
-        if (generation!=store.generation() || !store.canEdit() || inventoryChapter!=null || loading
+        if (!allowed() || inventoryChapter!=null || loading
                 || pending!=null && (action.equals("Load") || action.equals("Exit"))) return;
         menu=List.of(); error="";
+        if (disabled(action)) { status=ui("WorldOnly"); return; }
         try {
             switch (action) {
                 case "Exit" -> {
                     if (session.dirty()) open("","","Discard","Cancel"); else run("Discard");
                 }
-                case "Discard" -> { a.editor=null; a.camera.approach(initial,1); a.fit=false; }
+                case "Discard" -> { a.editor=null; a.startTravel(); a.camera.approach(initial,1); a.fit=false; }
+                case "SaveCopy","NewPack","Packs" -> {
+                    if (busy() || dirty() && !action.equals("SaveCopy")) { status=ui("SaveFirst"); return; }
+                    a.packs=new PackDialog(a,store,action.equals("SaveCopy"));
+                    if (action.equals("NewPack")) a.packs.create=true;
+                }
                 case "Save","Validate","Export" -> save(action);
                 case "Publish" -> {
                     if (!token.isEmpty() && !session.dirty() && store.ready() && revision==store.packRevision()) {
@@ -330,7 +353,7 @@ final class AtlasEditor {
         else if (!menu.isEmpty()) popup();
     }
     private void sidebar() {
-        float bottom=a.h-111, top=52;
+        float bottom=a.h-146, top=52;
         a.box(0,0,a.left,a.h,a.panel,a.rim);
         a.write(a.display,15,12,a.brass,a.shorten(a.display,ui("Mode")+(session.dirty()?" *":""),a.left-24));
         boolean inside=a.hit(0,top,a.left,bottom-top);
@@ -355,7 +378,7 @@ final class AtlasEditor {
         }
         a.d.popClipRect(); float limit=max(0,y+scroll-bottom); scroll=min(scroll,limit);
         a.scrollbar(a.left-5,top,bottom-top,scroll,limit);
-        for (String name:List.of("NewGroup","Tables","Emergency")) {
+        for (String name:List.of("NewGroup","Tables","Emergency","NewPack")) {
             if (a.button(9,bottom+4,a.left-18,30,(name.equals("NewGroup")?"+  ":"")+ui(name),false,true)) run(name);
             bottom+=35;
         }
@@ -364,18 +387,28 @@ final class AtlasEditor {
         a.box(a.left,0,a.right-a.left,54,a.panel,a.rim);
         a.box(a.right,0,a.w-a.right,a.h,a.panel,a.rim);
         float x=a.left+9;
-        var actions=mp?List.of("Undo","Redo","Validate","Save","Publish","Log","More"):List.of("Undo","Redo","Validate","Save","Log","More");
+        var actions=mp || offline?List.of("Undo","Redo","Validate","Save","Publish","Log","More"):List.of("Undo","Redo","Validate","Save","Log","More");
         float spare=a.right-x-83;
         for (String name:actions) {
             String text=ui(name); float width=min(spare/(actions.size()-actions.indexOf(name)),a.width(text)+27);
-            boolean enabled=!loading && (pending==null || !name.equals("Save")) && (!name.equals("Publish") || !token.isEmpty() && !session.dirty());
+            boolean enabled=!disabled(name) && !loading && (pending==null || !name.equals("Save")) && (!name.equals("Publish") || !token.isEmpty() && !session.dirty());
+            if (disabled(name) && a.hit(x,10,width-5,34)) a.worldHint();
             if (a.button(x,10,width-5,34,text,name.equals("Save") && session.dirty(),enabled)) {
-                if (name.equals("More")) { if (mp) open("","","Load","Export","Exit"); else open("","","Export","Exit"); }
+                if (name.equals("More")) {
+                    if (mp) open("","","Load","Packs","SaveCopy","Export","Exit");
+                    else if (offline) open("","","Packs","SaveCopy","Export","Grant","Revoke","Inspect","Exit");
+                    else open("","","Packs","SaveCopy","Export","Exit");
+                }
                 else run(name);
             }
             x+=width; spare-=width;
         }
         if (a.button(a.right-75,10,66,34,String.valueOf(grid),false,true)) grid=grid==.5f?.25f:.5f;
+        if (offline) {
+            String notice=ui("Offline");
+            if (a.width(a.label,notice)<spare) a.small(x+6,19,a.sub,notice);
+            else { a.box(a.left+9,60,a.width(a.label,notice)+20,28,a.panel,a.rim); a.small(a.left+19,66,a.sub,notice); }
+        }
         if (a.tool(a.right,a.h-82,38,"Edit",true,true) || a.tool(a.right,a.h-42,38,"Close",false,true)) run("Exit");
         float width=a.right-239-a.left;
         a.box(a.left+9,a.h-45,width-5,33,a.panel,a.rim);
@@ -393,15 +426,17 @@ final class AtlasEditor {
         a.box(x,y,width,height,a.panel,a.rim);
         for (String name:menu) {
             boolean hot=a.hit(x+4,y+4,width-8,34);
-            if (hot) a.d.addRectFilled(x+4,y+4,x+width-4,y+38,a.card);
+            boolean disabled=disabled(name);
+            if (hot && disabled) a.worldHint();
+            else if (hot) a.d.addRectFilled(x+4,y+4,x+width-4,y+38,a.card);
             String shortcut=switch(name) {
                 case "Paste" -> "Ctrl+V"; case "Detached" -> "Ctrl+Shift+V"; case "Link" -> "Ctrl+Alt+V";
                 case "Copy" -> "Ctrl+C"; case "Complete" -> "Alt+C"; case "Reset" -> "Alt+R"; default -> "";
             };
             float span=a.width(a.label,shortcut);
-            a.text(x+15,y+11,hot?a.brass:a.ink,a.shorten(ui(name),width-42-span));
+            a.text(x+15,y+11,disabled?a.muted:hot?a.brass:a.ink,a.shorten(ui(name),width-42-span));
             a.small(x+width-span-15,y+13,a.sub,shortcut);
-            if (a.pressed(hot)) { run(name); return; }
+            if (a.pressed(hot)) { if (!disabled) run(name); return; }
             y+=34;
         }
         if (a.click || a.context) { menu=List.of(); a.click=false; }

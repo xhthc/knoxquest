@@ -22,7 +22,8 @@ public final class LiveProgressStore extends SnapshotStore {
     private long localVersion;
     public boolean ready() { return revision==announced && receiving<=revision; }
     public void saveLocal(Path root,String pack,Map<String,Object> data) throws IOException {
-        if (!canEdit() || !ready() || localSave!=null || !directory(pack).getParent().equals(root))
+        if (!canEdit() || !ready() || localSave!=null || !directory(pack).getParent().equals(root)
+                || cache()==null || !PackWriter.writable(cache(),directory(pack)))
             throw new IOException("Local pack unavailable");
         validate(pack,data);
         localSave=PackWriter.save(root,pack,data,document(pack).keySet()); localPack=pack; localVersion=revision+1;

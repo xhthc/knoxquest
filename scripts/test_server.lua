@@ -37,6 +37,20 @@ function ModData.getTableNames()
     return names
 end
 function getActivatedMods() return list({"KnoxQuest"}) end
+local userFiles={}
+function getFileReader(path,create)
+    assert(create==false and string.find(path,'KnoxQuest/packs/',1,true)==1)
+    local data=userFiles[path]
+    if data then return {readLine=function() local s=data; data=nil; return s end,close=function() end} end
+end
+function listFilesInZomboidLuaDirectory(path)
+    local names=list({})
+    for key in pairs(userFiles) do
+        local name=string.match(key,'^'..path..'/([^/]+%.json)$')
+        if name then names[#names+1]=name end
+    end
+    return names
+end
 function getModFileReader(mod, path)
     assert(mod == "KnoxQuest")
     local data = files[path]
@@ -115,6 +129,23 @@ load('shared/KnoxQuest_Schema')
 load("shared/KnoxQuest_Data")
 KnoxQuestData.load(nil,{},true)
 assert(#KnoxQuestData.order==22 and KnoxQuestData.quests.triage.tasks[3].optional)
+do
+    local path='KnoxQuest/packs/'
+    userFiles[path..'index.json']='{"packs":["broken","../bad","camp"]}'
+    userFiles[path..'broken/pack.json']='{'
+    userFiles[path..'camp/pack.json']='{"id":"camp","nameKey":"title","author":"Test","priority":0,"version":"1"}'
+    userFiles[path..'camp/chapter_groups.json']='{"groups":[{"id":"camp_g","titleKey":"title","icon":"Base.Pen","order":1}]}'
+    userFiles[path..'camp/chapters/camp_ch.json']='{"id":"camp_ch","groupId":"camp_g","titleKey":"title","icon":"Base.Pen","order":1,"quests":[{"id":"camp_q","titleKey":"title","icon":"Base.Pen","descKey":"title","tasks":[{"id":"tick","type":"CHECKMARK"}]}]}'
+    userFiles[path..'camp/lang/PTBR.json']='{"title":"Livro"}'
+    for _,server in ipairs({true,false}) do
+        mp=server
+        local candidate=KnoxQuestData.prepare(nil,{})
+        assert(candidate.quests.camp_q and #candidate.order==23 and not candidate.ids.broken,'user packs')
+    end
+    userFiles[path..'camp/lang/PTBR.json']='{"title":1}'
+    assert(not KnoxQuestData.prepare(nil,{}).quests.camp_q,'bad user translation')
+    userFiles={}; mp=true
+end
 local K=KnoxQuestShared
 assert(K.json('{"k":["a\\nb",false,-2.5]}').k[1]=='a\nb')
 assert(K.weighted(KnoxQuestData.tables.starter_crate.entries,0.4).count==2)

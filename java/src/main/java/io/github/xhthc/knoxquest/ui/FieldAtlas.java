@@ -36,6 +36,10 @@ final class FieldAtlas {
     private float modalAge, modalSize=1;
     private RenderSnapshot previous;
     AtlasEditor editor;
+    PackDialog packs;
+    boolean menuEdit() { return prefs.menuEdit(inGame,multiplayer); }
+    boolean mayEdit(LiveProgressStore live) { return menuEdit() || inGame && live.canEdit() && live.ready(); }
+    void worldHint() { hint=ui("EditorWorldOnly"); }
     Map<String,String> items=Map.of();
     List<String> perks=List.of();
     boolean rightAlt,context;
@@ -93,6 +97,7 @@ final class FieldAtlas {
     }
 
     boolean escape() {
+        if (packs!=null) { packs=null; queued=context=false; KnoxQuestOverlay.discardClicks(); return true; }
         if (settingsLanguage.open) { settingsLanguage.open=false; return true; }
         if (inspector.escape()) { queued=context=false; KnoxQuestOverlay.discardClicks(); return true; }
         if (editor!=null) { editor.escape(); return true; }
@@ -105,12 +110,13 @@ final class FieldAtlas {
         return true;
     }
     void find() {
-        if (inspector.modal()) return;
+        if (inspector.modal() || packs!=null) return;
         searching=true; filtering=editHud=moving=false; sheet=Panel.NONE; searchOffset=0; store.search(Filter.ALL, "");
     }
     private void closeSearch() { searching = false; store.search(store.getSnapshot().filter(), ""); }
     void type(int cp) {
         if (Character.isISOControl(cp)) return;
+        if (packs!=null) { packs.type(cp); return; }
         if (inspector.modal()) { inspector.type(cp); return; }
         if (editor!=null) { editor.type(cp); return; }
         if (sheet==Panel.TEAMS) {
@@ -125,6 +131,7 @@ final class FieldAtlas {
         searchOffset = 0;
     }
     void backspace() {
+        if (packs!=null) { packs.backspace(); return; }
         if (inspector.modal()) { inspector.backspace(); return; }
         if (editor!=null) { editor.backspace(); return; }
         if (sheet==Panel.TEAMS) {
@@ -141,6 +148,7 @@ final class FieldAtlas {
         searchOffset = 0;
     }
     void enter() {
+        if (packs!=null) { packs.enter(); return; }
         if (inspector.modal()) { inspector.blur(); return; }
         if (editor!=null) { editor.enter(); return; }
         if (sheet==Panel.TEAMS) {
@@ -154,11 +162,11 @@ final class FieldAtlas {
     }
     float scale() { return prefs.uiScale; }
     String toggleKey() { return prefs.toggleKey; }
-    boolean typing() { return textInput || inspector.typing() || searching || filtering || sheet==Panel.TEAMS || editor!=null && editor.modal(); }
+    boolean typing() { return packs!=null || textInput || inspector.typing() || searching || filtering || sheet==Panel.TEAMS || editor!=null && editor.modal(); }
     void press(float x,float y) { queued=true; pressX=x; pressY=y; }
     void context(float x,float y) { context=true; press(x,y); }
-    void requestHere() { store.action("local_editor_here",""); }
-    boolean canPan() { return (editor==null || !editor.modal()) && GraphCamera.canPan(textInput,searching || filtering) && !editHud && sheet==Panel.NONE && selected==null; }
+    void requestHere() { if (inGame && editor!=null && editor.allowed()) store.action("local_editor_here",""); }
+    boolean canPan() { return packs==null && (editor==null || !editor.modal()) && GraphCamera.canPan(textInput,searching || filtering) && !editHud && sheet==Panel.NONE && selected==null; }
     void pan(int dx, int dy) {
         if (dx!=0 || dy!=0) {
             if (goal==null) { startTravel(); goal=camera.position(); }
@@ -170,6 +178,7 @@ final class FieldAtlas {
         for (var c:book.chapters()) if (c.id().equals(book.quests().get(id).chapterId())) { visit(c,id); return; }
     }
     void history(boolean forward) {
+        if (packs!=null) return;
         if (inspector.modal()) { if (!forward) inspector.nav.back(); return; }
         if (editor!=null || searching || editHud || sheet!=Panel.NONE) return;
         Navigation.Page page;
@@ -272,10 +281,12 @@ final class FieldAtlas {
             }
             if (session!=live.generation()) {
                 inspector.reset();
-                session=live.generation(); items=Map.of(); perks=List.of(); editor=null;
+                session=live.generation(); items=Map.of(); perks=List.of(); editor=null; packs=null;
             }
-            if ((!inGame || !live.canEdit()) && editor!=null) { editor=null; fit=true; queued=false; }
-            for (var reply=live.editorReply();reply!=null;reply=live.editorReply()) if (editor!=null) editor.reply(reply);
+            if (editor!=null && !editor.allowed() || packs!=null && !packs.allowed()) {
+                editor=null; packs=null; fit=true; queued=context=false; inspector.reset(); KnoxQuestOverlay.discardClicks();
+            }
+            for (var reply=live.editorReply();reply!=null;reply=live.editorReply()) if (inGame && editor!=null) editor.reply(reply);
         }
         var io = ImGui.getIO();
         w = io.getDisplaySizeX(); h = io.getDisplaySizeY(); dt = clampDt(io.getDeltaTime());
@@ -307,7 +318,8 @@ final class FieldAtlas {
         }
         boolean inspecting=inspector.modal(),primary=click,secondary=context;
         float pointerX=mx,pointerY=my,scroll=this.wheel;
-        if (inspecting) { mx=my=-10000; click=context=false; this.wheel=0; }
+        var dialog=packs;
+        if (inspecting || dialog!=null) { mx=my=-10000; click=context=false; this.wheel=0; }
         inspector.hover=null;
         ImGui.setNextWindowPos(0,0,ImGuiCond.Always);
         ImGui.setNextWindowSize(w,h,ImGuiCond.Always);
@@ -362,7 +374,14 @@ final class FieldAtlas {
             }
             if (!s.errors().isEmpty()) text(16,5,color("warning"),ui("Error")+"  "+s.errors().getFirst());
             d.popClipRect();
-        } finally { context=false; inspectKey=0; ImGui.end(); }
+        } finally {
+            try {
+                if (dialog!=null && packs==dialog) {
+                    mx=pointerX; my=pointerY; click=primary; this.wheel=scroll; blocked=false;
+                    dialog.draw();
+                }
+            } finally { context=false; inspectKey=0; ImGui.end(); }
+        }
     }
 
     private void itemLayer(boolean inspecting,float x,float y,boolean primary,boolean secondary,float scroll) {
@@ -471,7 +490,7 @@ final class FieldAtlas {
         if (tool(right,214,TOOLS,"Guide",sheet==Panel.GUIDE,true)) toggle(Panel.GUIDE);
         float bottom=h-42;
         if (tool(right,bottom,TOOLS,"Close",false,true)) KnoxQuestOverlay.setOpen(false);
-        if (store instanceof LiveProgressStore live && inGame && live.canEdit() && chapter!=null && tool(right,bottom-=40,TOOLS,"Edit",false,true)) {
+        if (store instanceof LiveProgressStore live && mayEdit(live) && chapter!=null && tool(right,bottom-=40,TOOLS,"Edit",false,true)) {
             if (searching) closeSearch();
             sheet=Panel.NONE; selected=jump=focus=null; filtering=dragging=false; goal=null; dim=0;
             editor=new AtlasEditor(this,live);
@@ -493,7 +512,7 @@ final class FieldAtlas {
         if (hover) hint=ui(name)+(name.equals("Search")?"   Ctrl+F":name.equals("Back")?"   Backspace":name.equals("Close")?"   "+prefs.toggleKey:"");
         return enabled && pressed(hover);
     }
-    private void glyph(String name,float x,float y,int c) {
+    void glyph(String name,float x,float y,int c) {
         var glyph=IconGlyphs.fromToolName(name);
         if (glyph!=null) IconGlyphs.draw(fxDraw.bind(d),glyph,x,y,20,c);
     }
@@ -941,7 +960,19 @@ final class FieldAtlas {
             sheet=Panel.NONE; editHud=true;
         }
         if (button(col,y+266,375,31,ui("Reload")+"  Ctrl+R",false,true)) KnoxQuestOverlay.reloadData();
-        rule(x,y+348,x+width); small(col,y+360,muted,shorten(label,ui("FontRestart"),375));
+        rule(x,y+348,x+width);
+        if (store instanceof LiveProgressStore live && button(col,y+352,375,32,ui("EditorPacks"),false,mayEdit(live))) {
+            sheet=Panel.NONE; packs=new PackDialog(this,live,false);
+        }
+        if (hit(x,y,375,30)) hint=ui("FontRestart");
+    }
+    void editPack(LiveProgressStore live,String id) throws IOException {
+        if (!mayEdit(live)) throw new IOException(ui("EditorConflict"));
+        update(live.getSnapshot());
+        var groups=new HashSet<String>();
+        for (var g:book.groups()) if (id.equals(g.packId())) groups.add(g.id());
+        var first=book.chapters().stream().filter(c->groups.contains(c.groupId())).findFirst().orElseThrow(()->new IOException(ui("EditorHidden")));
+        packs=null; sheet=Panel.NONE; switchTo(first); editor=new AtlasEditor(this,live);
     }
     private void guide(float x,float y,float width) {
         int i=0;

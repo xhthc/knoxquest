@@ -303,7 +303,7 @@ public final class KnoxQuestOverlay {
                 || GLFW.glfwGetKey(window, GLFW.GLFW_KEY_RIGHT_SHIFT) == GLFW.GLFW_PRESS;
 
         boolean reloadChord = ctrl && !shift && GLFW.glfwGetKey(window, GLFW.GLFW_KEY_R) == GLFW.GLFW_PRESS;
-        if (reloadChord && !prevReloadChord && ATLAS.editor==null) {
+        if (reloadChord && !prevReloadChord && ATLAS.editor==null && ATLAS.packs==null) {
             reloadData();
         }
         prevReloadChord = reloadChord;
@@ -337,6 +337,7 @@ public final class KnoxQuestOverlay {
         Path modRoot = ModPathResolver.resolveModRoot();
         TEX_CACHE.clear();
         var mods=ModPathResolver.activeMods();
+        STORE.cache(prefsPath().getParent().getParent());
         return STORE.reloadFromDisk(modRoot,mods,ModPathResolver.activeRoots(mods));
     }
 
@@ -586,7 +587,7 @@ public final class KnoxQuestOverlay {
                 && !ATLAS.typing() && !gameTyping()?inspect:0;
         inspectKey=inspect;
         int chord=0;
-        if (ATLAS.editor!=null && !ATLAS.inspector.modal() && !gameTyping() && (io.getKeyCtrl() || io.getKeyAlt())) {
+        if (ATLAS.packs==null && ATLAS.editor!=null && !ATLAS.inspector.modal() && !gameTyping() && (io.getKeyCtrl() || io.getKeyAlt())) {
             String keys=io.getKeyCtrl()?"ZYSCV":"CR";
             for (int i=0;i<keys.length();i++) if (down(window,keys.charAt(i))) chord=keys.charAt(i);
             if (chord!=0 && chord!=editChord) ATLAS.editor.key((char)chord,io.getKeyCtrl(),io.getKeyShift(),io.getKeyAlt());

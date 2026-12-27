@@ -15,14 +15,81 @@ public final class PackWriter {
         if (!(value instanceof String s) || !s.matches("[a-z0-9_]{1,64}")) throw new IllegalArgumentException("Invalid ID: "+value);
         return s;
     }
-    private static Path checked(Path root,Path path) throws IOException {
+    private static void rejectWorkshop(Path path) throws IOException {
+        String s="/"+path.toString().replace('\\','/').toLowerCase(Locale.ROOT)+"/";
+        if (s.contains("/steamapps/workshop/content/108600/")) throw new IOException("Workshop content is read-only");
+    }
+    static Path checked(Path root,Path path) throws IOException {
         Path target=path.toAbsolutePath().normalize();
+        rejectWorkshop(target);
         if (!target.startsWith(root) || target.equals(root)) throw new IOException("Outside pack root");
         for (Path p=target;!p.equals(root);p=p.getParent()) {
             if (Files.isSymbolicLink(p) || Files.exists(p,NOFOLLOW_LINKS) && !p.toRealPath().equals(p))
                 throw new IOException("Redirected pack path: "+p.getFileName());
         }
         return target;
+    }
+    public static Path users(Path cache) throws IOException {
+        Path base=cache.toRealPath();
+        if (Files.exists(base.resolve("mod_storage/knoxquest/KnoxQuest/packs"),NOFOLLOW_LINKS))
+            throw new IOException("Conflicting KnoxQuest/packs under mod_storage/knoxquest");
+        return checked(base,base.resolve("Lua/KnoxQuest/packs"));
+    }
+    public static List<?> index(Path cache) throws IOException {
+        Path root=users(cache), file=checked(root,root.resolve("index.json"));
+        if (Files.notExists(file,NOFOLLOW_LINKS)) return List.of();
+        var index=MiniJson.parseObject(Files.readString(file));
+        if (index.size()!=1 || !(index.get("packs") instanceof List<?> ids)) throw new IOException("Invalid user index.json");
+        return ids;
+    }
+    public static boolean writable(Path cache,Path dir) {
+        try {
+            Path base=cache.toRealPath(), real=checked(base,dir).toRealPath();
+            Path manifest=checked(real,real.resolve("pack.json"));
+            boolean local=real.startsWith(base.resolve("mods")) && base.relativize(real).getNameCount()>=3;
+            return (local || real.getParent().equals(users(cache))) && Files.isRegularFile(manifest,NOFOLLOW_LINKS)
+                    && Files.isWritable(real) && Files.isWritable(manifest);
+        } catch (IOException | SecurityException ex) { return false; }
+    }
+    /** Publish the fully staged directory first and its index last. Keep replaced trees intact. */
+    public static synchronized void install(Path cache,String name,Map<String,Object> data,boolean overwrite) throws IOException {
+        Path root=users(cache),dest=checked(root,root.resolve(id(name)));
+        Files.createDirectories(root);
+        try (var lock=java.nio.channels.FileChannel.open(checked(root,root.resolve(".index.lock")),StandardOpenOption.CREATE,StandardOpenOption.WRITE,NOFOLLOW_LINKS);
+             var held=lock.lock()) {
+            var ids=new TreeSet<String>();
+            for (Object value:index(cache)) if (!ids.add(id(value))) throw new IOException("Duplicate user pack ID");
+            boolean exists=Files.exists(dest,NOFOLLOW_LINKS);
+            if (!overwrite && (exists || ids.contains(name))) throw new FileAlreadyExistsException(name);
+            if (exists && (!overwrite || !writable(cache,dest))) throw new IOException("Read-only pack: "+name);
+            ids.add(name);
+            Path file=checked(root,root.resolve("index.json")), stage=Files.createTempDirectory(root,".kq-");
+            Path backup=root.resolve(name+".bak");
+            if (Files.exists(backup,NOFOLLOW_LINKS)) backup=root.resolve(name+"-"+UUID.randomUUID()+".bak");
+            boolean moved=false;
+            try {
+                save(stage,name,data);
+                Path temp=stage.resolve("index.tmp");
+                Files.writeString(temp,MiniJsonWriter.write(Map.of("packs",List.copyOf(ids))),StandardOpenOption.CREATE_NEW);
+                if (Files.exists(file,NOFOLLOW_LINKS)) {
+                    Path old=Files.copy(file,stage.resolve("index.bak"),NOFOLLOW_LINKS);
+                    Files.move(old,checked(root,root.resolve("index.json.bak")),ATOMIC_MOVE,REPLACE_EXISTING);
+                }
+                if (exists) Files.move(checked(root,dest),backup,ATOMIC_MOVE);
+                try {
+                    Files.move(stage.resolve(name),dest,ATOMIC_MOVE); moved=true;
+                    Files.move(temp,checked(root,file),ATOMIC_MOVE,REPLACE_EXISTING);
+                } catch (IOException ex) {
+                    if (moved) Files.move(dest,stage.resolve(name),ATOMIC_MOVE);
+                    if (exists) Files.move(backup,dest,ATOMIC_MOVE);
+                    throw ex;
+                }
+            } finally {
+                try (var paths=Files.walk(stage)) {
+                    for (var p:paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(p);
+                }
+            }
+        }
     }
     public static void export(Path cache,String packId,Map<String,Object> data) throws IOException {
         Path root=cache.toRealPath();
@@ -92,7 +159,7 @@ public final class PackWriter {
         try {
             for (var entry:targets.entrySet()) {
                 Path dest=checked(root,entry.getKey());
-                if (Files.exists(dest) && !Files.isRegularFile(dest,NOFOLLOW_LINKS)) throw new IOException("Not a file: "+dest.getFileName());
+                if (Files.exists(dest) && (!Files.isRegularFile(dest,NOFOLLOW_LINKS) || !Files.isWritable(dest))) throw new IOException("Not writable: "+dest.getFileName());
                 if (entry.getValue()==null) { if (Files.exists(dest)) staged.put(dest,null); continue; }
                 Files.createDirectories(dest.getParent());
                 checked(root,dest);

@@ -9,6 +9,66 @@ public final class EditSession {
     private final EditorHistory<Map<String,Object>> history=new EditorHistory<>();
     private Map<String,Object> current, saved, clipboard;
     public EditSession(Map<String,Object> original) { current=saved=copy(original); }
+    public static Map<String,Object> create(String id,String title,String author,String code,boolean replace,String first,String confirm) {
+        PackWriter.id(id);
+        var pack=new LinkedHashMap<String,Object>(Map.of("id",id,"nameKey","name","author",author,"version","1","priority",0,"defaultLanguage",code));
+        if (replace) pack.put("replacesPacks",List.of("vanilla_b42"));
+        String prefix=id.substring(0,Math.min(54,id.length()))+(id.length()>54?"_"+Integer.toHexString(id.hashCode()):"");
+        String icon="Base.Pen";
+        var group=Map.of("id",prefix,"titleKey","name","icon",icon,"order",1);
+        var quest=Map.of("id",prefix,"titleKey","first","descKey","confirm","icon",icon,"tasks",List.of(Map.of("id","step","type","CHECKMARK")));
+        var chapter=Map.of("id",prefix,"groupId",prefix,"titleKey","name","icon",icon,"order",1,"quests",List.of(quest));
+        var data=new LinkedHashMap<String,Object>(Map.of("pack",pack,"groups",List.of(group),"chapters",List.of(chapter),"tables",List.of(),"emergency",List.of()));
+        data.put("EN",Map.of("name",title,"first","First steps","confirm","Read the instructions, then tick the box."));
+        data.put(code,Map.of("name",title,"first",first,"confirm",confirm));
+        return data;
+    }
+
+    /** A copy coexists with the source, so all registry-wide identifiers need new names. */
+    public static Map<String,Object> asCopy(Map<String,Object> source,String id) {
+        var data=copy(source);
+        @SuppressWarnings("unchecked") var pack=(Map<String,Object>)data.get("pack");
+        pack.put("id",PackWriter.id(id));
+        var groups=rename(data,rows(data,"groups"));
+        var chapters=rename(data,rows(data,"chapters"));
+        var tables=rename(data,rows(data,"tables"));
+        var quests=rename(data,rows(data,"chapters").stream().flatMap(c->rows(c,"quests").stream()).toList());
+        for (var ch:rows(data,"chapters")) {
+            ch.put("groupId",groups.get(ch.get("groupId")));
+            remap(ch,chapters,quests,tables);
+        }
+        for (String code:languages(data)) lang(data,code).replaceAll((k,v)->links(v,quests));
+        return data;
+    }
+    static Map<String,String> rename(Map<String,Object> data,List<Map<String,Object>> rows) {
+        var names=new HashMap<String,String>();
+        for (var row:rows) {
+            String old=PackWriter.id(row.get("id")), id=fresh(data,old);
+            if (names.put(old,id)!=null) throw new IllegalArgumentException("Duplicate ID: "+old);
+            row.put("id",id);
+        }
+        return names;
+    }
+    private static final Pattern LINK=Pattern.compile("\\[\\[quest:([a-z0-9_]+)\\|");
+    static String links(String text,Map<String,String> ids) {
+        return LINK.matcher(text).replaceAll(m->"[[quest:"+ids.getOrDefault(m.group(1),m.group(1))+"|");
+    }
+    @SuppressWarnings("unchecked")
+    static void remap(Object obj,Map<String,String> chapters,Map<String,String> quests,Map<String,String> tables) {
+        if (obj instanceof List<?> list) for (Object child:list) remap(child,chapters,quests,tables);
+        if (!(obj instanceof Map)) return;
+        var row=(Map<String,Object>)obj;
+        for (var entry:row.entrySet()) {
+            Object value=entry.getValue();
+            switch (entry.getKey()) {
+                case "chapterId" -> entry.setValue(chapters.getOrDefault(value,(String)value));
+                case "tableId" -> entry.setValue(tables.getOrDefault(value,(String)value));
+                case "questId","clickQuestId","unlockQuestId","autofocusQuestId" -> entry.setValue(quests.getOrDefault(value,(String)value));
+                case "dependencies" -> ((List<String>)value).replaceAll(k->quests.getOrDefault(k,k));
+                default -> remap(value,chapters,quests,tables);
+            }
+        }
+    }
     public Map<String,Object> draft() { return copy(current); }
     public String json() { return MiniJsonWriter.write(current); }
     public String wireJson() { return MiniJsonWriter.compact(current); }

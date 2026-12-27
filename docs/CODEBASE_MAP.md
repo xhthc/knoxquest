@@ -33,6 +33,7 @@ docs/DECISIONS.md
 docs/DESIGN_SYSTEM.md
 docs/HANDOFF_TEMPLATE.md
 docs/INDEX.md
+docs/MOTION_SPEC.md
 docs/PACK_FORMAT.md
 docs/SPEC.md
 docs/STATUS.md
@@ -73,9 +74,16 @@ java/src/main/java/io/github/xhthc/knoxquest/ui/EditorInspector.java
 java/src/main/java/io/github/xhthc/knoxquest/ui/FieldAtlas.java
 java/src/main/java/io/github/xhthc/knoxquest/ui/ItemInspector.java
 java/src/main/java/io/github/xhthc/knoxquest/ui/KnoxQuestOverlay.java
+java/src/main/java/io/github/xhthc/knoxquest/ui/PackDialog.java
+java/src/main/java/io/github/xhthc/knoxquest/ui/fx/FxDraw.java
+java/src/main/java/io/github/xhthc/knoxquest/ui/fx/IconGlyphs.java
+java/src/main/java/io/github/xhthc/knoxquest/ui/fx/ImGuiFx.java
+java/src/main/java/io/github/xhthc/knoxquest/ui/fx/QuestFxLayer.java
+java/src/main/java/io/github/xhthc/knoxquest/ui/fx/SpringMotion.java
 java/src/test/java/io/github/xhthc/knoxquest/CoreUnitTests.java
 java/src/test/java/io/github/xhthc/knoxquest/DesignLabRenderer.java
 java/src/test/java/io/github/xhthc/knoxquest/ImGuiIsolationTest.java
+java/src/test/java/io/github/xhthc/knoxquest/MotionFxTests.java
 java/src/test/java/io/github/xhthc/knoxquest/OfflineWeaveSmokeTest.java
 java/src/test/java/io/github/xhthc/knoxquest/TestAgent.java
 java/src/test/java/io/github/xhthc/knoxquest/ui/ItemInspectorTest.java

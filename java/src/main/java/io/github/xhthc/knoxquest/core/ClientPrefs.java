@@ -19,6 +19,7 @@ public final class ClientPrefs {
     private static final java.util.regex.Pattern LANGUAGE=java.util.regex.Pattern.compile("[A-Z]{2,6}");
     public static boolean validLanguage(String code) { return code!=null && !code.equals("AUTO") && LANGUAGE.matcher(code).matches(); }
     public boolean canOpen(boolean inGame) { return inGame || allowInMainMenu; }
+    public boolean menuEdit(boolean inGame,boolean client) { return !inGame && !client && allowInMainMenu; }
     public static String notice(boolean inGame,boolean client,boolean active,boolean ready) {
         if (!inGame) return "MainMenuPreview";
         if (!active) return client?"ServerMissing":"LocalSyncMissing";
