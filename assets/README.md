@@ -7,6 +7,7 @@ Clean-room open-source identity for **KnoxQuest** (`xhthc/knoxquest`), built aro
 | File | ViewBox | Purpose |
 | --- | --- | --- |
 | [`logo.svg`](logo.svg) | `256 × 256` | Standalone **Knox Field Stencil** mark (single `<path>`, `0` strokes, `0` live text, `svg_audit` `100/100`) |
+| [`icon.svg`](icon.svg) | `256 × 256` | Knox Field Stencil on a rounded obsidian square, shown at 136 × 136 in both READMEs |
 | [`wordmark.svg`](wordmark.svg) | `1144 × 256` | Horizontal **`[Mark]  KnoxQuest`** lockup with outlined vector letterforms matched to the mark's optical weight (`svg_audit` `100/100`) |
 | [`github_banner.svg`](github_banner.svg) | `1280 × 360` | Matte dark editorial repository header with outlined wordmark, subtitle, plain-text metadata, and a quiet stencil echo |
 

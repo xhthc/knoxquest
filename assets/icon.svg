@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">KnoxQuest</title>
+  <rect x="0.5" y="0.5" width="255" height="255" rx="52" fill="#0E1012" stroke="#262B33" stroke-width="1"/>
+  <g transform="translate(16 16) scale(0.875)">
+    <path fill="#D8B663" d="M78 28 H132 L232 128 L132 228 H78 L178 128 Z M24 48 H66 L102 84 H24 Z M24 110 H128 L146 128 L128 146 H24 Z M24 172 H102 L66 208 H24 Z"/>
+  </g>
+</svg>
