@@ -198,7 +198,7 @@ public final class LiveProgressStore extends SnapshotStore {
             }
             if (serverUsers!=null) serverUsers=Set.of();
             snapshotUsers=incomingUsers=null;
-            rendered=current; clearState(); toasts.clear(); dirty=true;
+            rendered=current; clearState(); clearView(); toasts.clear(); dirty=true;
             editAccess=false; revision=announced=receiving=0; generation++; editor.clear();
             incoming.clear(); rollback();
             if (refresh && localSave==null) resetCatalog();
@@ -381,6 +381,14 @@ public final class LiveProgressStore extends SnapshotStore {
     @Override public void reset() { if (admin()) send("reset_progress"); }
     @Override public void map(int x,int y) { send("map:"+x+":"+y); }
     @Override public void claimAll() { send(hiddenPacks.isEmpty()?"claim_all":"claim_all:"+String.join(",",hiddenPacks)); }
+    @Override public void claimAll(Chapter chapter) {
+        if (chapter==null) { claimAll(); return; }
+        var s=getSnapshot();
+        for (var node:chapter.nodes()) if (!node.link() && s.visible().contains(node.quest().id())) {
+            send("claim_chapter:"+node.quest().id());
+            return;
+        }
+    }
     @Override public void claimReward(String id,String reward) {
         var s=getSnapshot();
         if (!active() || s.state(id)!=QuestState.COMPLETE_UNCLAIMED) return;

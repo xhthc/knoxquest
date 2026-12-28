@@ -32,6 +32,10 @@ public class SnapshotStore implements ProgressStore {
     public Path cache() { return cache; }
     public boolean user(String id) { return indexed.contains(id); }
     public boolean hasPack(String id) { return documents.containsKey(id); }
+    public boolean modOwned(String id) {
+        var path=directories.get(id);
+        return path!=null && !path.startsWith(".server") && (users==null || !users.resolve(id).equals(path));
+    }
     final Map<String,Map<String,Object>> publishedPacks=new HashMap<>();
     private Set<String> mods=Set.of();
     private Map<String,Path> roots=Map.of();
@@ -59,6 +63,7 @@ public class SnapshotStore implements ProgressStore {
         return new PackLoader(mods,roots).publications(overrides).users(users,indexed).preview(book.root(),source,id);
     }
     public RenderSnapshot reload() { return reloadFromDisk(book.root(),mods,roots); }
+    void clearView() { pins.clear(); cameras.clear(); }
     void resetCatalog() {
         publishedPacks.clear();
         if (book==null) return;
@@ -71,7 +76,7 @@ public class SnapshotStore implements ProgressStore {
     PackWriter.Revision stageUser(Map<String,Object> data,boolean overwrite) throws IOException {
         String id=PackWriter.id(((Map<?,?>)data.get("pack")).get("id"));
         Path root=PackWriter.users(cache);
-        if (directories.containsKey(id) && !root.resolve(id).equals(directory(id)) && !directory(id).startsWith(".server"))
+        if (modOwned(id))
             throw new IOException("Mod owns pack: "+id);
         io.github.xhthc.knoxquest.editor.PackSchema.validate(data);
         var ids=new LinkedHashSet<String>();
@@ -237,9 +242,10 @@ public class SnapshotStore implements ProgressStore {
             claimedRewards.add(id+":"+reward); publish(false); return;
         }
     }
-    public void claimAll() {
+    public void claimAll() { claimAll(null); }
+    public void claimAll(Chapter chapter) {
         var s = getSnapshot();
-        for (var q:book.quests().values()) if (s.state(q.id())==COMPLETE_UNCLAIMED)
+        for (var q:book.quests().values()) if ((chapter==null || chapter.id().equals(q.chapterId())) && s.state(q.id())==COMPLETE_UNCLAIMED)
             for (var r:s.rewards(q)) if (r.type()!=RewardType.CHOICE) claimedRewards.add(q.id()+":"+r.id());
         publish(false);
     }

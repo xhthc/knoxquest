@@ -50,8 +50,14 @@ final class ItemInspector {
         if (parent!=null && !parent.hintKey().isEmpty()) hint=a.optional(parent.hintKey())+(hint.isEmpty()?"":"\n"+hint);
         String team=(parent==null?reward:parent).teamReward()?ui("TeamReward"):"";
         if (reward.type()==RewardType.ITEM) {
-            slot((String)reward.params().get("item"),reward.count(),team,hint,a.optional(reward.labelKey()),parent!=null && parent.type()==RewardType.CHOICE);
+            slot((String)reward.params().get("item"),reward.count(),team,hint,withFluid(reward,a.optional(reward.labelKey())),parent!=null && parent.type()==RewardType.CHOICE);
         } else if (!hint.isEmpty() || table!=null) note(a.itemName(reward)+(team.isEmpty()?"":"\n"+team),hint);
+    }
+
+    String withFluid(RewardSpec reward,String label) {
+        if (!(reward.params().get("fluid") instanceof String id)) return label;
+        String volume=reward.params().get("fluidAmount") instanceof Number n ? amount(n.floatValue(),0,true) : ui("FullCapacity");
+        return (label.isBlank()?"":label+"  ·  ")+ItemLookup.current.name("FLUID",id)+"  "+volume;
     }
 
     private String location(LootSpotInfo spot) { return ItemInspection.location(spot,key->a.optional("IGUI_KnoxQuest_Place_"+key)); }
@@ -180,12 +186,13 @@ final class ItemInspector {
             float bx=end-134,by=y+36;
             a.d.addLine(bx,by,bx+13,by,a.ink,1.5f); a.d.addLine(bx,by,bx+5,by-5,a.ink,1.5f); a.d.addLine(bx,by,bx+5,by+5,a.ink,1.5f);
         }
-        a.box(x,y+15,44,44,a.well,a.rim); a.icon(p.item,x+22,y+37,32,255);
+        a.box(x,y+15,44,44,a.iconWell,a.rim); a.icon(p.item,x+22,y+37,32,255);
         float titleWidth=width-(nav.canBack()?221:110);
         a.write(a.display,x+58,y+(a.details()?13:24),a.ink,a.shorten(a.display,a.textures.name(p.item),titleWidth));
         if (a.details()) a.small(x+58,y+42,a.muted,a.shorten(a.label,p.item,titleWidth));
         if (a.hit(x,y+15,44,44)) slot(p.item,1,"",p.hint,"",false);
         var lookup=ItemLookup.current;
+        lookup.requestRecipes();
         var index=lookup.index(); var spots=lookup.spots(p.item);
         List<RecipeInfo> recipes=index==null?List.of():index.recipes(p.item),uses=index==null?List.of():index.uses(p.item);
         if (p.tab<0 && index!=null) p.tab=recipes.isEmpty()?2:0;
@@ -253,6 +260,7 @@ final class ItemInspector {
                 var output=product(recipe);
                 String product=output==null?"":output.items().getFirst();
                 if (output!=null) {
+                    a.box(x+5,row+7,32,32,a.iconWell,a.rim);
                     a.icon(product,x+21,row+23,24,255);
                     if (a.hit(x,row,42,46)) slot(product,(int)output.count(),"","","",false);
                 }
@@ -325,7 +333,7 @@ final class ItemInspector {
                 String id=items.get(i); name=a.textures.name(id);
                 boolean hot=a.hit(x,y,right-x,40);
                 if (hot) { a.d.addRectFilled(x,y,right,y+40,a.card); slot(id,q.partial()?1:(int)q.count(),q.partial()?amount:"","","",false); }
-                a.box(x,y+4,32,32,a.well,hot?a.ink:a.rim); a.icon(id,x+16,y+20,24,255);
+                a.box(x,y+4,32,32,a.iconWell,hot?a.ink:a.rim); a.icon(id,x+16,y+20,24,255);
             }
             String tool=input!=null && input.keep()?" ("+ui("Tool")+")":output!=null && output.mapping()==Mapping.DEFAULT?" ("+ui("DefaultResult")+")":"";
             a.text(x+44,y+10,a.ink,a.shorten(name,right-x-52-a.width(tool))+tool);
@@ -356,7 +364,10 @@ final class ItemInspector {
             if (row>=bottom) break;
             if (row+48>=top) {
                 if (a.hit(x,row,end-x,47)) { a.d.addRectFilled(x,row,end,row+47,a.card); reward(r,table); }
-                if (!r.icon().isBlank()) a.icon(r.icon(),x+22,row+23,32,255);
+                if (!r.icon().isBlank()) {
+                    a.box(x+2,row+3,40,40,a.iconWell,a.rim);
+                    a.icon(r.icon(),x+22,row+23,32,255);
+                }
                 a.text(x+48,row+13,a.ink,a.shorten(a.itemName(r),end-x-140));
                 if (table.type()!=RewardType.ALL_TABLE) {
                     String percent=round(100*r.weight()/sum)+"%";

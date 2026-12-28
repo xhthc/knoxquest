@@ -172,6 +172,23 @@ public final class OfflineWeaveSmokeTest {
         System.out.println("[PASS] Offline ZombieBuddy 2.3.4 weaving verified cleanly for all 4 targets (0 errors).");
         verifyEscape();
         verifyBridge();
+        verifyLanguageChange();
+    }
+
+    private static void verifyLanguageChange() throws Exception {
+        var ctor=zombie.core.Language.class.getDeclaredConstructor(String.class,String.class,String.class,boolean.class);
+        ctor.setAccessible(true);
+        var original=zombie.core.Translator.language;
+        try {
+            var lookup=io.github.xhthc.knoxquest.runtime.ItemLookup.current;
+            zombie.core.Translator.language=ctor.newInstance("RU","Russian","UTF-8",false);
+            io.github.xhthc.knoxquest.ui.KnoxQuestOverlay.swallowGameMouse();
+            var refreshed=io.github.xhthc.knoxquest.runtime.ItemLookup.current;
+            if (lookup==refreshed) throw new AssertionError("Stale labels after game language change");
+            io.github.xhthc.knoxquest.ui.KnoxQuestOverlay.swallowGameMouse();
+            if (refreshed!=io.github.xhthc.knoxquest.runtime.ItemLookup.current) throw new AssertionError("Repeated lookup reset");
+            System.out.println("[PASS] Game language change invalidates item and recipe labels once");
+        } finally { zombie.core.Translator.language=original; }
     }
 
     private static void verifyEscape() throws Exception {

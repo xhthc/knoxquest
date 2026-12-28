@@ -244,7 +244,7 @@ final class EditorInspector {
             if (target!=null) a.small(sx,header+22,a.sub,a.shorten(a.label,str(target,"id"),right-sx-(icon?194:0)));
             if (icon) {
                 slot(str(target,"icon"),right-178,header+10,38);
-                if (a.button(right-132,header+12,132,34,ui("icon"),false,true) || a.pressed(a.hit(right-178,header+10,38,38)))
+                if (a.button(right-132,header+12,132,34,ui("icon"),false,!a.items.isEmpty()) || a.pressed(a.hit(right-178,header+10,38,38)))
                     openItemPicker();
             }
             top=header+60;
@@ -274,6 +274,7 @@ final class EditorInspector {
             }
             a.rule(left,bottom+4,right);
             String message=notice.isEmpty()?Objects.toString(error,""):notice;
+            if (message.isBlank() && (icon || tab.equals("tables") || tab.equals("emergency")) && a.items.isEmpty()) message=ui("ManualId");
             a.small(left,bottom+24,message.isBlank()?a.sub:a.brass,a.shorten(a.label,message.isBlank()?ui("EditHint"):message,right-left-272));
             return a.button(right-130,bottom+14,130,36,ui("Apply"),true,true)?1:0;
         } finally { a.click=false; a.blocked=wasBlocked; }
@@ -295,7 +296,7 @@ final class EditorInspector {
         }
     }
     private void slot(String item,float px,float py,float size) {
-        a.box(px,py,size,size,a.well,a.rim);
+        a.box(px,py,size,size,a.iconWell,a.rim);
         if (!item.isEmpty()) a.icon(item,px+size/2,py+size/2,size-6,255);
     }
     private void form(Map<String,Object> m,String page) {
@@ -401,6 +402,7 @@ final class EditorInspector {
         if (target!=null && Set.of("quest","chapter","group").contains(kind) && commit()) itemPicker(target,"icon");
     }
     private void itemPicker(Map<String,Object> m,String k) {
+        if (a.items.isEmpty()) { notice=ui("ManualId"); return; }
         open(ui("Picker"),a.items,str(m,k),id->assign(m,k,id));
         sprites=true;
     }
@@ -573,7 +575,9 @@ final class EditorInspector {
             px+=40;
         }
         input(m,key,"",multiple?Format.LIST:Format.TEXT,px,y,end-px-110,32,"");
-        if (a.button(end-102,y,102,32,ui(multiple?"Add":"Browse"),false,true)) {
+        boolean available=sprite?!a.items.isEmpty():!key.equals("perk") || !a.perks.isEmpty();
+        if (!available && a.hit(end-102,y,102,32)) notice=ui("ManualId");
+        if (a.button(end-102,y,102,32,ui(multiple?"Add":"Browse"),false,available)) {
             if (sprite) itemPicker(m,key);
             else if (key.equals("perk")) {
                 open(ui(key),Map.of(),str(m,key),id->m.put(key,id));
@@ -626,6 +630,10 @@ final class EditorInspector {
     private void translation(Map<String,Object> m,String key,String title,String hint) {
         float height=key.equals("descKey") || key.equals("hintKey")?96:32;
         a.small(x,y,a.sub,ui(title));
+        if (language.equals("EN") && localized(m,key,"EN").codePoints().anyMatch(cp->cp>=0x400 && cp<=0x4ff)) {
+            String note=ui("Cyrillic");
+            a.small(end-a.width(a.label,note),y,a.brass,note);
+        }
         input(m,key,language,Format.TEXT,x,y+21,end-x,height,hint);
         y+=height+26;
         if (!language.equals("EN")) {

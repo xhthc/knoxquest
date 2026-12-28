@@ -67,11 +67,14 @@ $coreSrc += Get-ChildItem -Path (Join-Path $JavaRoot 'src\main\java\io\github\xh
 $coreSrc += Join-Path $JavaRoot 'src\main\java\io\github\xhthc\knoxquest\runtime\RecipeIndex.java'
 $coreSrc += Get-ChildItem (Join-Path $JavaRoot 'src\main\java\io\github\xhthc\knoxquest\ui\fx') -Filter '*.java' | Where-Object Name -ne 'ImGuiFx.java' | Select-Object -ExpandProperty FullName
 $coreSrc += Join-Path $JavaRoot 'src\test\java\io\github\xhthc\knoxquest\MotionFxTests.java'
+$coreSrc += Join-Path $JavaRoot 'src\test\java\io\github\xhthc\knoxquest\EditorBacklogTests.java'
 $coreTestSrc = Join-Path $JavaRoot 'src\test\java\io\github\xhthc\knoxquest\CoreUnitTests.java'
 & javac --release 21 -encoding UTF-8 -d $CoreClasses @coreSrc $coreTestSrc
 if ($LASTEXITCODE -ne 0) { throw "CoreUnitTests compilation failed (exit $LASTEXITCODE)" }
 & java "-Djava.io.tmpdir=$BuildDir" "-Dknoxquest.mod.dir=$(Join-Path $RepoRoot 'mod\42')" "-Dknoxquest.tests=$(Join-Path $RepoRoot 'tests')" -cp $CoreClasses io.github.xhthc.knoxquest.CoreUnitTests
 if ($LASTEXITCODE -ne 0) { throw "CoreUnitTests failed (exit $LASTEXITCODE)" }
+& java "-Djava.io.tmpdir=$BuildDir" "-Dknoxquest.mod.dir=$(Join-Path $RepoRoot 'mod\42')" "-Dknoxquest.tests=$(Join-Path $RepoRoot 'tests')" -cp $CoreClasses io.github.xhthc.knoxquest.EditorBacklogTests
+if ($LASTEXITCODE -ne 0) { throw 'EditorBacklogTests failed' }
 & java -cp $CoreClasses io.github.xhthc.knoxquest.MotionFxTests
 if ($LASTEXITCODE -ne 0) { throw 'MotionFxTests failed' }
 
@@ -84,7 +87,7 @@ if (-not $ZombieBuddyJar -or -not (Test-Path $ZombieBuddyJar)) {
 
 Push-Location $RepoRoot
 try {
-    & java -cp $PzJar scripts/ServerLuaTests.java $PzInstallDir
+    & java "-Djava.io.tmpdir=$BuildDir" "-Duser.home=$BuildDir" -cp $PzJar scripts/ServerLuaTests.java $PzInstallDir
     if ($LASTEXITCODE -ne 0) { throw 'Kahlua server tests failed' }
 } finally { Pop-Location }
 
@@ -139,6 +142,7 @@ if (-not $SkipWeaveTest) {
 
     & java `
         "-javaagent:$AgentJar" `
+        "-Djava.io.tmpdir=$BuildDir" "-Duser.home=$BuildDir" `
         --add-opens=java.base/java.lang=ALL-UNNAMED `
         -cp "$TestClasses;$OutJar;$compileCp" `
         io.github.xhthc.knoxquest.OfflineWeaveSmokeTest
@@ -148,7 +152,7 @@ if (-not $SkipWeaveTest) {
 if ($TestImGuiIsolation) {
     Write-Host '=== Native ImGui isolation (hidden GLFW window) ==='
     foreach ($order in @('knox-first', 'viewpoint-first')) {
-        & java --enable-native-access=ALL-UNNAMED "-Djava.io.tmpdir=$BuildDir" "-XX:ErrorFile=$BuildDir/hs_err_pid%p.log" `
+        & java --enable-native-access=ALL-UNNAMED "-Djava.io.tmpdir=$BuildDir" "-Duser.home=$BuildDir" "-XX:ErrorFile=$BuildDir/hs_err_pid%p.log" `
             "-Djava.library.path=$PzInstallDir" "-Dimgui.library.path=$PzInstallDir" -cp "$TestClasses;$OutJar;$compileCp" `
             io.github.xhthc.knoxquest.ImGuiIsolationTest (Join-Path $RepoRoot 'mod\42') $order
         if ($LASTEXITCODE -ne 0) { throw "Native ImGui isolation failed ($order, exit $LASTEXITCODE)" }

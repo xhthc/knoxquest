@@ -1,6 +1,7 @@
 package io.github.xhthc.knoxquest.editor;
 
 import io.github.xhthc.knoxquest.core.ClientPrefs;
+import io.github.xhthc.knoxquest.core.QuestModel.Book;
 import java.util.*;
 import java.util.regex.Pattern;
 
@@ -8,6 +9,7 @@ import java.util.regex.Pattern;
 public final class EditSession {
     private final EditorHistory<Map<String,Object>> history=new EditorHistory<>();
     private Map<String,Object> current, saved, clipboard;
+    private boolean copiedSequence;
     public EditSession(Map<String,Object> original) { current=saved=copy(original); }
     public static Map<String,Object> create(String id,String title,String author,String code,boolean replace,String first,String confirm) {
         PackWriter.id(id);
@@ -139,18 +141,28 @@ public final class EditSession {
         return pack.substring(0,Math.min(17,pack.length()))+"_"+prefix.substring(0,Math.min(13,prefix.length()))
                 +"_"+UUID.randomUUID().toString().replace("-","");
     }
-    public void copyQuest(Map<String,Object> chapter,String id) { clipboard=copy(find(chapter,"quests",id)); }
+    public void copyQuest(Map<String,Object> chapter,String id) {
+        clipboard=copy(find(chapter,"quests",id));
+        copiedSequence=(boolean)chapter.getOrDefault("sequentialTasks",false);
+    }
     public boolean copied() { return clipboard!=null; }
     public String paste(Map<String,Object> data,Map<String,Object> chapter,float x,float y,boolean detached,boolean link) {
+        return paste(data,chapter,x,y,detached,link,null);
+    }
+    public String paste(Map<String,Object> data,Map<String,Object> chapter,float x,float y,boolean detached,boolean link,Book preview) {
         if (!copied()) throw new IllegalArgumentException("Empty clipboard");
         String original=(String)clipboard.get("id");
+        var q=link?new LinkedHashMap<String,Object>():copy(clipboard);
+        q.put("x",x); q.put("y",y);
+        if (link) q.put("questId",original);
+        PackTransfer.placeQuest(data,chapter,q,Set.of(original),preview);
         if (link) {
-            rows(chapter,"quest_links").add(new LinkedHashMap<>(Map.of("questId",original,"x",x,"y",y)));
+            rows(chapter,"quest_links").add(q);
             return original;
         }
-        var q=copy(clipboard);
+        if (copiedSequence!=(boolean)chapter.getOrDefault("sequentialTasks",false)) q.putIfAbsent("sequentialTasks",copiedSequence);
         String id=fresh(data,"quest");
-        q.put("id",id); q.put("chapterId",chapter.get("id")); q.put("x",x); q.put("y",y);
+        q.put("id",id); q.put("chapterId",chapter.get("id"));
         if (detached) { q.remove("dependencies"); q.remove("minRequiredDependencies"); }
         for (String field:List.of("titleKey","subtitleKey","descKey")) if (q.get(field) instanceof String key) {
             for (String locale:languages(data)) {

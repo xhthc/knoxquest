@@ -174,7 +174,7 @@ final class AtlasEditor {
     }
     void pasteCode(String text) throws IOException {
         if (!allowed() || busy()) throw new IOException(ui("Conflict"));
-        apply(PackTransfer.paste(session.draft(),chapter,text)); resetSelection(); a.fit=true;
+        apply(PackTransfer.paste(session.draft(),chapter,text,preview)); resetSelection(); a.fit=true;
         status=ui("Imported");
     }
     private void save(String action) throws IOException {
@@ -240,7 +240,15 @@ final class AtlasEditor {
                     a.packs=new PackDialog(a,store,false); a.packs.transfer();
                 }
                 case "ExportZip" -> PackDialog.export(a,store,session.draft(),false);
-                case "Code" -> { KnoxQuestOverlay.copyText(PackTransfer.share(session.draft(),kind,id)); a.toast(ui("Copied")); }
+                case "Code" -> {
+                    String code;
+                    try { code=PackTransfer.share(session.draft(),kind,id); }
+                    catch (PackTransfer.ShareTooLargeException large) { code=null; }
+                    if (code==null || code.length()>=org.lwjgl.system.MemoryStack.stackGet().getPointer()) {
+                        status=ui("CodeTooLarge"); open("","","ExportZip","Cancel"); return;
+                    }
+                    KnoxQuestOverlay.copyText(code); a.toast(ui("Copied"));
+                }
                 case "Publish" -> {
                     if (!token.isEmpty() && !session.dirty() && store.ready() && revision==store.packRevision()) {
                         store.action("editor_publish",pack+":"+revision+":"+token); status=ui("Pending");
@@ -275,7 +283,7 @@ final class AtlasEditor {
             case "Copy" -> { session.copyQuest(ch,id); status=ui("Copy")+": "+id; return; }
             case "Duplicate","Paste","Detached","Link" -> {
                 if (action.equals("Duplicate")) { session.copyQuest(ch,id); worldX+=1.5f; }
-                String added=session.paste(data,ch,worldX,worldY,action.equals("Detached"),action.equals("Link"));
+                String added=session.paste(data,ch,worldX,worldY,action.equals("Detached"),action.equals("Link"),preview);
                 apply(data); selection.clear(); selection.add(added); return;
             }
             case "NewQuest","Header","Zone","NewGroup","NewChapter" -> {

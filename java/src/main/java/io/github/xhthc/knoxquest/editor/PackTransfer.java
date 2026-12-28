@@ -17,6 +17,9 @@ import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 public final class PackTransfer {
     private PackTransfer() {}
     private static final int ENTRY=2*1024*1024, TOTAL=8*ENTRY, COUNT=256;
+    public static final class ShareTooLargeException extends IOException {
+        private ShareTooLargeException() { super("Code too large for the clipboard. Export the pack as ZIP."); }
+    }
     private static final String MOD="42/media/data/knoxquest_packs/";
     private static final Pattern ROOT=Pattern.compile("(?:(?:([a-zA-Z0-9_]{1,96}/)?("+MOD+"))?([a-z0-9_]{1,64})/)?pack\\.json");
     private static final Pattern DATA=Pattern.compile("(?:pack|chapter_groups|emergency_items|(?:chapters|reward_tables)/[a-z0-9_]{1,64}|lang/[A-Z]{2,6})\\.json");
@@ -156,6 +159,7 @@ public final class PackTransfer {
         var parent=chapter?find(doc,"chapters",id):rows(doc,"chapters").stream()
                 .filter(c->rows(c,"quests").stream().anyMatch(q->id.equals(q.get("id")))).findFirst().orElseThrow();
         var part=copy(chapter?parent:find(parent,"quests",id));
+        if (!chapter) part.putIfAbsent("sequentialTasks",parent.getOrDefault("sequentialTasks",false));
         var quests=chapter?rows(part,"quests"):List.of(part);
         var local=new HashSet<String>();
         for (var q:quests) local.add(PackWriter.id(q.get("id")));
@@ -187,10 +191,13 @@ public final class PackTransfer {
         var payload=new TreeMap<String,Object>(Map.of("version",1,"kind",kind,"data",part,"tables",rewards,"lang",translations));
         payload.put("crc32",crc(MiniJsonWriter.compact(payload).getBytes(UTF_8)));
         var bytes=MiniJsonWriter.compact(payload).getBytes(UTF_8);
-        require(bytes.length<=ENTRY,"Share limit exceeded");
+        if (bytes.length>ENTRY) throw new ShareTooLargeException();
         var out=new ByteArrayOutputStream();
         try (var gzip=new GZIPOutputStream(out)) { gzip.write(bytes); }
-        return "KXQ1:"+Base64.getEncoder().encodeToString(out.toByteArray());
+        String code="KXQ1:"+Base64.getEncoder().encodeToString(out.toByteArray());
+        // ASCII only. Leave room for the terminator and other allocations on LWJGL's default 64 KiB stack.
+        if (code.length()>60*1024) throw new ShareTooLargeException();
+        return code;
     }
     private static Map<String,Object> decode(String text) throws IOException {
         require(text.length()<=3*1024*1024,"Clipboard too large");
@@ -226,6 +233,9 @@ public final class PackTransfer {
         });
     }
     public static Map<String,Object> paste(Map<String,Object> original,String chapterId,String text) throws IOException {
+        return paste(original,chapterId,text,null);
+    }
+    public static Map<String,Object> paste(Map<String,Object> original,String chapterId,String text,QuestModel.Book preview) throws IOException {
         var payload=decode(text); var doc=copy(original);
         var target=find(doc,"chapters",chapterId);
         boolean wrapped=payload.containsKey("version");
@@ -262,6 +272,70 @@ public final class PackTransfer {
         }
         translate(part,names); translate(tables,names);
         PackSchema.validate(doc);
+        if (!chapter) placeQuest(doc,target,part,questIds.keySet(),preview);
         return doc;
+    }
+
+    private static float scale(Map<String,Object> doc,Map<String,Object> chapter,Map<String,Object> quest) {
+        if (quest.get("size") instanceof Number n) return n.floatValue();
+        if (quest.get("nodePreset") instanceof String name) {
+            var presets=object(chapter.getOrDefault("nodePresets",Map.of()));
+            var defaults=object(object(doc.get("pack")).getOrDefault("nodePresets",Map.of()));
+            if (object(presets.getOrDefault(name,defaults.get(name))).get("size") instanceof Number n) return n.floatValue();
+        }
+        float size=((Number)chapter.getOrDefault("defaultSize",1)).floatValue();
+        return size*("key".equals(quest.get("tier"))?1.24f:"milestone".equals(quest.get("tier"))?1.14f:1);
+    }
+    private record Obstacle(float x,float y,float gap) {
+        boolean overlaps(float px,float py) { return Math.abs(px-x)<gap && Math.abs(py-y)<gap; }
+    }
+    static void placeQuest(Map<String,Object> doc,Map<String,Object> target,Map<String,Object> part,Set<String> sources,QuestModel.Book preview) {
+        var nodes=preview==null?List.<QuestModel.Node>of():preview.chapters().stream()
+                .filter(c->c.id().equals(target.get("id"))).findFirst().orElseThrow().nodes();
+        if (!part.containsKey("x")) {
+            // A copy in the same chapter starts from its rendered position. Other imports keep automatic placement.
+            var origin=nodes.stream().filter(n->!n.link() && sources.contains(n.quest().id())).findFirst().orElse(null);
+            if (origin==null) return;
+            part.put("x",origin.x()); part.put("y",origin.y());
+        }
+        float x=((Number)part.get("x")).floatValue(),y=((Number)part.get("y")).floatValue();
+        float size;
+        if (part.containsKey("questId")) {
+            var linked=preview==null?null:preview.quests().get(part.get("questId"));
+            size=linked==null?3*1.24f:linked.scale();
+        } else size=scale(doc,target,part);
+        var obstacles=new ArrayList<Obstacle>();
+        if (preview!=null) {
+            float diameter=preview.theme().baseNodeSizePx();
+            float max=Math.max(1,size);
+            for (var n:nodes) max=Math.max(max,n.quest().scale());
+            var automatic=new HashSet<String>();
+            for (var q:rows(target,"quests")) if (!q.containsKey("x")) automatic.add((String)q.get("id"));
+            for (var n:nodes) {
+                // Reserve the layout step so a new fixed node cannot displace an automatic one.
+                float gap=automatic.contains(n.quest().id())?DagLayout.spacing(max,diameter):
+                        (size+n.quest().scale())*diameter/(2*GraphCamera.WORLD_UNIT_PX);
+                obstacles.add(new Obstacle(n.x(),n.y(),gap));
+            }
+        } else {
+            // Detached imports use the largest supported diameter. Pass the editor preview for actual automatic positions.
+            for (String field:List.of("quests","quest_links")) {
+                if (!target.containsKey(field)) continue;
+                for (var q:rows(target,field)) if (q!=part) {
+                    float other=field.equals("quests")?scale(doc,target,q):3*1.24f;
+                    float gap=q.containsKey("x")?(size+other)*96/(2*GraphCamera.WORLD_UNIT_PX):DagLayout.spacing(Math.max(size,other),96);
+                    obstacles.add(new Obstacle(((Number)q.getOrDefault("x",0)).floatValue(),((Number)q.getOrDefault("y",0)).floatValue(),gap));
+                }
+            }
+        }
+        if (obstacles.stream().noneMatch(n->n.overlaps(x,y))) return;
+        float px=(float)(Math.ceil(x*2d)/2),py=(float)(Math.rint(y*2d)/2);
+        // Sweep right along the snapped row, skipping every occupied interval once.
+        obstacles.sort(Comparator.comparingDouble(n->n.x-(double)n.gap));
+        for (var n:obstacles) if (n.overlaps(px,py)) {
+            px=(float)(Math.ceil((n.x+(double)n.gap)*2)/2);
+            require(!n.overlaps(px,py),"Cannot place quest at this coordinate");
+        }
+        part.put("x",px); part.put("y",py);
     }
 }

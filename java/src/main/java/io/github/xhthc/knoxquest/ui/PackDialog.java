@@ -108,8 +108,9 @@ final class PackDialog {
                 if (a.editor!=null && a.editor.dirty()) throw new IOException(ui("SaveFirst"));
                 var doc=PackTransfer.read(file);
                 String key=PackWriter.id(((Map<?,?>)doc.get("pack")).get("id"));
-                if (!mp && store.user(key) || Files.exists(PackWriter.authoringRoot(store.cache(),mp).resolve(key),LinkOption.NOFOLLOW_LINKS)) {
-                    conflict=doc; error="";
+                boolean owned=store.modOwned(key);
+                if (owned || !mp && store.user(key) || Files.exists(PackWriter.authoringRoot(store.cache(),mp).resolve(key),LinkOption.NOFOLLOW_LINKS)) {
+                    conflict=doc; rename=owned; fields[0]=""; error="";
                 } else install(doc,false);
                 return;
             }

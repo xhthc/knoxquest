@@ -29,6 +29,10 @@ public final class DagLayout {
         return List.copyOf(ids);
     }
 
+    public static float spacing(float maxScale, float diameter) {
+        return Math.max(2, maxScale * diameter / GraphCamera.WORLD_UNIT_PX + .9f);
+    }
+
     public static List<Node> place(List<Node> nodes, float diameter) {
         if (nodes.stream().noneMatch(n -> Float.isNaN(n.x()))) return List.copyOf(nodes);
         var layers = new TreeMap<Integer,List<Node>>();
@@ -45,7 +49,7 @@ public final class DagLayout {
             else placed.put(q.id(), n);
             max = Math.max(max, q.scale());
         }
-        float step = Math.max(2, max * diameter / GraphCamera.WORLD_UNIT_PX + .9f);
+        float step = spacing(max, diameter);
         for (var layer : layers.entrySet()) {
             var row = layer.getValue();
             row.sort(Comparator.comparingDouble((Node n) -> n.quest().dependencies().stream()

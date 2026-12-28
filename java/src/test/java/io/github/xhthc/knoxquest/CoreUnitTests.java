@@ -79,6 +79,8 @@ public final class CoreUnitTests {
         eq(TaskType.CHECKMARK,store.getSnapshot().book().quests().values().iterator().next().tasks().getFirst().type());
         eq(List.of("DE","EN"),languages(store.document("camp")));
         eq(true,PackWriter.writable(cache,dir)); eq(false,PackWriter.writable(cache,store.directory("vanilla_b42")));
+        eq(true,store.modOwned("vanilla_b42")); eq(false,store.modOwned("camp")); eq(false,store.modOwned("unknown"));
+        reject(()->store.installUser(store.document("vanilla_b42"),true)); passed++;
         var dev=Files.createDirectories(cache.resolve("mods/Local/42/media/data/knoxquest_packs/camp"));
         Files.copy(dir.resolve("pack.json"),dev.resolve("pack.json")); eq(true,PackWriter.writable(cache,dev));
         var workshop=Files.createDirectories(cache.resolve("mods/SteamApps/Workshop/Content/108600/1/42/media/data/knoxquest_packs/camp"));
@@ -344,6 +346,10 @@ public final class CoreUnitTests {
         index.add(()->new RecipeInfo("bad",List.of(tool),List.of(new OutputInfo(List.of("Base.Pen"),"",Float.NaN,1,false)),List.of(),false,false,"",""));
         eq(3,index.skippedRecipes()); eq(List.of(),index.recipes("Base.Pen")); eq(List.of(recipe),index.uses("Base.Saw"));
         eq(256,RecipeIndex.matches(List.of(),java.util.stream.IntStream.range(0,400).mapToObj(i->"Base.T"+i).toList()).size()); passed++;
+        var cotton=java.util.stream.IntStream.range(0,482).mapToObj(i->"Base.T"+i).toList();
+        var clothing=new IngredientInfo(cotton,"Cotton",1,1,false,false,false);
+        index.add(()->new RecipeInfo("Rip",List.of(clothing),List.of(out),List.of(),false,false,"",""));
+        eq(482,index.uses("Base.T481").getFirst().inputs().getFirst().items().size()); passed++;
         eq("Garage",new LootSpotInfo("GarageTools",3).location(k->k));
         eq("Mechanic",new LootSpotInfo("CrateMechanics",2).location(k->k));
         eq("Vehicle",new LootSpotInfo("Vehicle:Trunk",1).location(k->k));
@@ -647,13 +653,24 @@ public final class CoreUnitTests {
         store.receive("reward_claimed","c:ex_welcome:r1=1"); store.drain(); eq(CLAIMED,store.getSnapshot().state("ex_welcome"));
         store.receive("snapshot","d:ex_welcome=1;t:ex_tools:t0=1;d:ex_tools=1"); store.drain();
         eq(3,store.getSnapshot().claimable());
+        var currentChapter=store.getSnapshot().book().chapters().getFirst();
+        store.claimAll(currentChapter);
+        var intent=store.poll(); eq(true,intent.startsWith("claim_chapter:"));
+        eq(currentChapter.id(),store.getSnapshot().book().quests().get(intent.substring(14)).chapterId());
+        eq(null,store.poll()); passed++;
         store.claimReward("ex_welcome","r1"); eq("claim_reward:ex_welcome:r1",store.poll()); eq(null,store.poll());
         store.claimReward("ex_tools","r_choice_tool"); eq(null,store.poll()); passed++;
         store.claim("ex_tools"); eq(null,store.poll()); store.choose("ex_tools","r_choice_tool",0); store.claim("ex_tools");
         eq("claim_reward:ex_tools:r_choice_tool:1",store.poll());
         store.reloadFromDisk(ROOT,Set.of()); store.claimReward("ex_tools","r_choice_tool");
         eq(null,store.poll()); eq(Map.of(),store.getSnapshot().choices()); passed++;
+        var camera=new Camera(3,5,1.5f);
+        store.pin("ex_welcome"); store.remember("getting_started",camera); store.reload();
+        store.receive("snapshot","d:ex_welcome=1;"); store.drain();
+        eq(List.of("ex_welcome"),store.getSnapshot().pinnedQuestIds());
+        eq(camera,store.getSnapshot().cameras().get("getting_started"));
         store.claimAll(); store.disconnect(); store.drain(); eq(null,store.poll());
+        eq(List.of(),store.getSnapshot().pinnedQuestIds()); eq(Map.of(),store.getSnapshot().cameras()); passed++;
         eq(false,store.active()); eq(AVAILABLE,store.getSnapshot().state("ex_welcome")); passed++;
 
         store.receive("reward_delivered","Base.Stale=1"); store.drain();
@@ -991,7 +1008,8 @@ public final class CoreUnitTests {
             for (int color:p.values()) eq(255,color>>>24);
             double bar=luminance(p.get("text_secondary"))/luminance(p.get("border_subtle"));
             eq(true,Math.max(bar,1/bar)>=3);
-            for (String bg:List.of("canvas_bg","panel_bg","panel_elevated","slot_bg"))
+            eq(true,p.containsKey("iconWellBg") && !p.get("slot_bg").equals(p.get("iconWellBg")));
+            for (String bg:List.of("canvas_bg","panel_bg","panel_elevated","slot_bg","iconWellBg"))
                 for (String key:List.of("text_primary","text_secondary","text_muted","accent_primary","state_locked",
                         "state_completed","state_available","state_in_progress","border_strong")) {
                     double ratio=luminance(p.get(key))/luminance(p.get(bg));

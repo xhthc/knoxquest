@@ -40,7 +40,7 @@
         "edge_unlocked",
         "edge_completed"
       ],
-      "properties": {"dependencyRequiresColor":{"$ref":"pack.schema.json#/$defs/rgb"}, "dependencyRequiredForColor":{"$ref":"pack.schema.json#/$defs/rgb"}},
+      "properties": {"iconWellBg":{"$ref":"pack.schema.json#/$defs/rgb"}, "dependencyRequiresColor":{"$ref":"pack.schema.json#/$defs/rgb"}, "dependencyRequiredForColor":{"$ref":"pack.schema.json#/$defs/rgb"}},
       "additionalProperties": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$" }
     },
     "typography": {
@@ -82,7 +82,7 @@
     }
   },
   "$defs":{
-    "overrides":{"type":"object","properties":{"dependencyRequiresColor":{"$ref":"pack.schema.json#/$defs/rgb"},"dependencyRequiredForColor":{"$ref":"pack.schema.json#/$defs/rgb"}},"additionalProperties":{"$ref":"pack.schema.json#/$defs/color"}},
+    "overrides":{"type":"object","properties":{"iconWellBg":{"$ref":"pack.schema.json#/$defs/rgb"},"dependencyRequiresColor":{"$ref":"pack.schema.json#/$defs/rgb"},"dependencyRequiredForColor":{"$ref":"pack.schema.json#/$defs/rgb"}},"additionalProperties":{"$ref":"pack.schema.json#/$defs/color"}},
     "ttf":{"type":"string","pattern":"^[A-Za-z0-9_-]+\\.ttf$"},
     "fonts":{"type":"object","required":["heading_file","font_file","bold_file"],"additionalProperties":false,
       "properties":{"heading_file":{"$ref":"#/$defs/ttf"},"font_file":{"$ref":"#/$defs/ttf"},"bold_file":{"$ref":"#/$defs/ttf"}}}
