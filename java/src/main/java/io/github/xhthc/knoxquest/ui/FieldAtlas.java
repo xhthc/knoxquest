@@ -290,7 +290,9 @@ final class FieldAtlas {
         session=live.generation();
         inspector.reset();
         chapter=null; selected=jump=null; navigation=new Navigation();
-        camera.reset(0,0); goal=null; dragging=searching=filtering=false;
+        camera.reset(0,0); goal=null; dragging=sidebarDrag=false;
+        editHud=moving=settingsLanguage.open=false;
+        searching=filtering=false; chapterQuery=""; railScroll=0;
         queued=context=false; inspectKey=0; KnoxQuestOverlay.discardClicks();
         sheet=Panel.NONE; collectFrame=null; collectQuest=null; chapterOnly=false;
         items=Map.of(); perks=List.of(); editor=null; packs=null;

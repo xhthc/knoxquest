@@ -71,9 +71,9 @@ The table covers the `v1.0.2` build in `build/release/`. Use the checksums for t
 
 | v1.0.2 file | SHA-256 |
 | --- | --- |
-| `KnoxQuest-client-v1.0.2.zip` | `8fbb87ab93ea22decb9df8ed411852174989a0b96e58d21694cc386fd357fc48` |
+| `KnoxQuest-client-v1.0.2.zip` | `349f7d4c213042160871b1117f9822439ac524ae3cd3c9ab5c74af62bc92ae84` |
 | `KnoxQuest-server-lua-only-v1.0.2.zip` | `1bb5e3fe8f6890ff7bcd4bfc814eec31189490b3fa7346159e7e669085dc9e9c` |
-| `KnoxQuest_Client.jar` | `fd2e651e28d77dd77e5158f6ac3bac7f1efd14b59eacb343e9cd1833aa462807` |
+| `KnoxQuest_Client.jar` | `9d835104e1ccdc4282a7d173748595ad3c96fa20824729d01a04f9d8da56d78e` |
 
 Run `Get-FileHash -Algorithm SHA256 <path>` in PowerShell or `sha256sum <path>` on Linux. Replace `<path>` with the file you want to check.
 

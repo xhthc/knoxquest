@@ -24,7 +24,25 @@ public final class ItemInspectorTest {
         new ItemInspectorTest().exercise(root,true);
         new ItemInspectorTest().synchronization(root);
         new ItemInspectorTest().closedBook(root);
+        new ItemInspectorTest().moveHud(root);
         System.out.println("[PASS] Native item inspector: Esc, stale scroll and teammate presses dropped, fresh claims delivered");
+        System.out.println("[PASS] Session reset: closed-book toast, Move HUD and fresh search click");
+    }
+
+    private void moveHud(Path root) {
+        ImGui.getIO().setDisplaySize(1366,768);
+        store.reloadFromDisk(root,Set.of());
+        atlas.inGame=true;
+        store.receive("snapshot","f:user=Alex;"); atlas.drainUpdates();
+        store.pin("v_first_page"); frame(0);
+        atlas.press(1347,704); frame(0); // Settings at 1366 x 768 without editor access.
+        atlas.press(1080,601); frame(0);
+        if (atlas.canPan() || atlas.typing()) throw new AssertionError("Expected Move HUD mode");
+        store.disconnect(); store.receive("snapshot","f:user=Alex;"); atlas.drainUpdates();
+        frame(0);
+        if (!atlas.canPan()) throw new AssertionError("Move HUD blocked the new world's graph without pins");
+        atlas.press(1347,110); frame(0);
+        if (!atlas.searching) throw new AssertionError("Search click blocked after disconnect");
     }
 
     private void closedBook(Path root) {

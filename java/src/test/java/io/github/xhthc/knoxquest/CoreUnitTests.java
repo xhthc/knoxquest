@@ -669,7 +669,11 @@ public final class CoreUnitTests {
         store.receive("snapshot","d:ex_welcome=1;"); store.drain();
         eq(List.of("ex_welcome"),store.getSnapshot().pinnedQuestIds());
         eq(camera,store.getSnapshot().cameras().get("getting_started"));
+        store.search(Filter.READY,"ex_welcome");
+        eq(List.of("ex_welcome"),store.getSnapshot().results());
         store.claimAll(); store.disconnect(); store.drain(); eq(null,store.poll());
+        eq(Filter.ALL,store.getSnapshot().filter()); eq("",store.getSnapshot().query());
+        eq(store.getSnapshot().visible(),Set.copyOf(store.getSnapshot().results())); passed++;
         eq(List.of(),store.getSnapshot().pinnedQuestIds()); eq(Map.of(),store.getSnapshot().cameras()); passed++;
         eq(false,store.active()); eq(AVAILABLE,store.getSnapshot().state("ex_welcome")); passed++;
 

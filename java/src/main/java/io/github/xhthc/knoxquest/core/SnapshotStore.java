@@ -63,7 +63,7 @@ public class SnapshotStore implements ProgressStore {
         return new PackLoader(mods,roots).publications(overrides).users(users,indexed).preview(book.root(),source,id);
     }
     public RenderSnapshot reload() { return reloadFromDisk(book.root(),mods,roots); }
-    void clearView() { pins.clear(); cameras.clear(); }
+    void clearView() { pins.clear(); cameras.clear(); filter=Filter.ALL; query=""; }
     void resetCatalog() {
         publishedPacks.clear();
         if (book==null) return;
