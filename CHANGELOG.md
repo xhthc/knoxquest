@@ -2,6 +2,15 @@
 
 All notable changes to **KnoxQuest** are documented in this file.
 
+## [1.0.2] - 2026-12-28
+
+- [LIVE-VERIFIED] A dedicated server reported a Lua error when the crafting tracker called `getCraftCount` on a Java history entry.
+- [OFFLINE-VERIFIED] The tracker now checks the result of the recipe itself. A successful craft counts once and can match secondary products. Building checks placement. Generic farming tasks count verified compost deposits, and driver arrival checks the vehicle and game hours.
+- [OFFLINE-VERIFIED] Collect rewards from the current chapter or all visible chapters. Both actions leave choices for you. Filled containers show the fluid and volume. The four themes have separate icon backgrounds. Long prerequisites and follow-up titles can use two lines.
+- [OFFLINE-VERIFIED] The editor offers ZIP export for large clipboard codes and a new ID when an installed mod owns the import ID. Paste keeps the selected chapter, avoids overlapping nodes and preserves task order. Properties explains manual ID entry when catalogs are empty and flags Cyrillic text in English fields.
+- [OFFLINE-VERIFIED] The book applies saved settings before drawing, restores input after window replacement and refreshes label caches on a language change or Ctrl+R. Pins and camera positions reset between sessions.
+- [UNVERIFIED] Update clients and server together. Retest crafting and chapter claims in a dedicated world with the active mods before rollout.
+
 ## [1.0.1] - 2026-12-28
 
 - [OFFLINE-VERIFIED] Empty a reward container and unequip it before opening it. A refused attempt keeps the crate and its contents. Hand-ins skip equipped items. The receipt includes generators placed on the ground. Generators cannot serve as physical reward crates.

@@ -18,7 +18,7 @@ Minecraft's FTB Quests inspired the chapter maps. KnoxQuest is an independent cl
 | Game | Project Zomboid Build 42.23.0 |
 | Client requirement | ZombieBuddy 2.3.4+ |
 | Server requirement | Pure Lua. No ZombieBuddy required. |
-| Latest release | [v1.0.1](https://github.com/xhthc/knoxquest/releases/tag/v1.0.1) · [Downloads and checksums](#downloads-and-checksums) · [MIT](LICENSE) |
+| Source version | `v1.0.2` · [Changelog](CHANGELOG.md) · [Downloads and checksums](#downloads-and-checksums) · [MIT](LICENSE) |
 
 ## Screenshots
 
@@ -40,6 +40,7 @@ Offline captures from `v1.0.1` at 1920 × 1080. The examples use `vanilla_b42`, 
 
 - **Vanilla B42 Survival Guide.** Follow 97 quests across 12 chapters in English or Russian. Three optional tasks consume supplies when you submit them. Check the description before handing anything in.
 - **Quest maps.** Pan and zoom, follow links between chapters and pin tasks to the HUD. Choose from four themes or turn on **Reduce motion**.
+- **Collect rewards.** Click the gift and choose **Current Chapter** or **All Chapters**. The button below the list collects rewards in that scope. Pick each choice reward separately. Hover over a filled container to see the fluid and volume.
 - **Item Inspector.** Hover over an item to preview ingredients and loot sources. Compare alternative quantities, fluids and container weights. Generator floor locations appear separately.
 - **Teams.** Invite an online player or everyone in your safehouse. Teammates share progress and stages. Everyone gets a separate reward by default. With `teamReward: true`, only the first player to claim gets the reward.
 - **Editor.** Click the pencil in the book to link quests across chapters and choose from [20 task types and 11 reward types](docs/PACK_FORMAT.md). In a loaded world you can also import items from your inventory. Undo up to 100 edits.
@@ -76,7 +77,7 @@ Run `Get-FileHash -Algorithm SHA256 <path>` in PowerShell or `sha256sum <path>` 
 
 ## Installation
 
-Back up existing saves. Update the server and clients together: `v1.0.1` changes transfer and progress messages. See the [changelog](CHANGELOG.md).
+Back up existing saves. Update the server and clients together. The **Current Chapter** button needs the `v1.0.2` server Lua. See the [changelog](CHANGELOG.md).
 
 ### Players
 
@@ -142,17 +143,11 @@ If you install directly from `mod/42/`, remove `media/java/client/` and the `ZBV
 - **Server.** Lua validates hand-ins, tracks teams, saves drafts and grants rewards. World `ModData` holds player records by username. Clients wait for the server's pack catalog before submitting actions.
 - **Packs.** The client reads quest graphs, chapter groups, rewards, translations and `theme.json` from external JSON. Keep quest and reward IDs stable to preserve progress and claim history.
 
-## Known issues and v1.1 roadmap
+## Known issues and testing
 
 [OFFLINE-VERIFIED] Tests cover B42 script objects, the Kahlua server with two simulated clients, four ZombieBuddy patch targets and both ImGui initialization orders. [UNVERIFIED] Live SP, a dedicated server with two players, save/reconnect, the full mod list and GTX 1060 performance still need testing.
 
-Still open for v1.1:
-
-- Craft tasks can miss secondary products. Use explicit `COMPOST` tasks. Driver arrival checks can ignore time and vehicle filters.
-- Large clipboard codes can exceed the native buffer. Use ZIP for large transfers. Check the destination chapter, placement and task order after pasting. The main menu item picker can be empty.
-- Importing a pack whose ID belongs to an installed mod can fail without offering **Rename**. Give the copy a unique ID before importing it.
-- If the game recreates its GLFW window, text input, scrolling and clicks can stop working. The first menu frame can show the default theme before your settings load.
-- Long prerequisite names can be cut short at high UI scale. Game item names may stay in the previous language until reconnect. Pins and camera positions can carry over between worlds with matching IDs. A reward preview can omit a bottle's contents.
+The book uses the translations supplied by each pack. If you see Russian text in English mode, check the pack's `lang/EN.json` and [fallback language](docs/PACK_FORMAT.md#languages-offline-verified). Item and recipe names follow the game. Press **Ctrl+R** to refresh the book after changing game data.
 
 ## Documentation
 

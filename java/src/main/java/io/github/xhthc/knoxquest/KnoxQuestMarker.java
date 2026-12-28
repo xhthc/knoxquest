@@ -6,7 +6,7 @@ package io.github.xhthc.knoxquest;
 public final class KnoxQuestMarker {
     public static final String MOD_ID = "KnoxQuest";
     public static final String PACKAGE_NAME = "io.github.xhthc.knoxquest";
-    public static final String VERSION = "1.0.1";
+    public static final String VERSION = "1.0.2";
 
     private KnoxQuestMarker() {
     }

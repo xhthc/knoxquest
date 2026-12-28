@@ -15,7 +15,9 @@
 
 [UNVERIFIED] To supply missing CJK glyphs, place a licensed `fallback_cjk.ttf` in `media/fonts/`. The optional merge uses kana and characters from the dictionaries present when the atlas is built. Restart after adding translations. Unseen characters in live input, item names and later publications may need additional glyphs.
 
-Use the accent for selected controls, links, emphasized spans and unclaimed rewards. The renderer maps pack color markup to this accent. Chapter and zone tint fields remain readable for pack compatibility. Completion uses a check and calm green. Available and locked quests use a chevron and a lock in different neutral tones. The team color picker displays the actual roster colors. Core tests check 4.5:1 text and 3:1 control borders on the four opaque surfaces of each preset.
+Use the accent for selected controls, links, emphasized spans and unclaimed rewards. The renderer maps pack color markup to this accent. Chapter and zone tint fields remain readable for pack compatibility. Completion uses a check and calm green. Available and locked quests use a chevron and a lock in different neutral tones. The team color picker displays the actual roster colors.
+
+[OFFLINE-VERIFIED] `iconWellBg` fills quest nodes, the quest emblem, task and reward slots and inspector icons. In preset order the values are `#1E2228`, `#32363B`, `#FFF7E4` and `#2B3C4B`. Older themes fall back to `slot_bg`, which still fills text fields. Use a one-physical-pixel border on slots. Minimum text and strong-border contrast across five surfaces and four presets is 5.19:1 and 3.25:1. On icon wells alone the minima are 6.12:1 and 4.08:1. These measurements cover the palette, not the pixels of individual game sprites.
 
 ## Layout and navigation [OFFLINE-VERIFIED]
 
@@ -37,7 +39,7 @@ Right-click a node or blank space for actions. Drag nodes by their centers, zone
 
 An all-optional task list shows **Complete 1 of N** in the heading and drops the optional note from each row. Automatic captions include action verbs, item filters and time windows even when a recipe name is available. Preserve specific instructions supplied by the author. A disabled crate menu entry tells the player to empty and unequip the crate first.
 
-The centered window measures up to 804 px across. Prerequisites and follow-up quests sit flush against the sides and scroll independently. Empty lists occupy no hit area. The header shows the emblem, title, state, subtitle or chapter, repeat interval or countdown, Pin and Close. `VISIT` and `DRIVE` show Map only with coordinates. Descriptions scroll independently and support [inline formatting and links](PACK_FORMAT.md#phase-26-extensions-offline-verified).
+The centered window measures up to 804 px across. Prerequisites and follow-up quests sit flush against the sides and scroll independently. Each side can use up to 248 px. Below 200 px, omit the sprite and use the label face. A long title takes the second line in place of its chapter. Hover for both full names. At 1366 × 768 and 125%, each side has 152 logical pixels, including 108 for the title. Empty lists occupy no hit area. The header shows the emblem, title, state, subtitle or chapter, repeat interval or countdown, Pin and Close. `VISIT` and `DRIVE` show Map only with coordinates. Descriptions scroll independently and support [inline formatting and links](PACK_FORMAT.md#phase-26-extensions-offline-verified).
 
 Tasks use 48 px square wells. Partial progress has a thin bar. Optional steps show the bonus on the same line. Item rewards use 52 px square slots. Fit the trimmed sprite inside the central 44 px square. Keep its aspect ratio. Draw counts above one over the bottom right corner with a one-pixel dark outline. XP appears beside the skill. Choose one entry per choice group. An accent outline, check and Selected label confirm the selection. Hover a table for entries and relative weights. Click it to browse the individual rewards. Claims require a handshake and update on server replies.
 
@@ -51,7 +53,7 @@ Properties has one language selector, a plain completion percentage and an Add l
 
 ## Settings [OFFLINE-VERIFIED]
 
-The gift count includes outstanding choices and bonuses. Open it to claim one reward, pick a choice, or collect everything that needs no choice. Long reward tables scroll with the wheel while their tooltip is open. The Guide explains states, controls, optional tasks, team rules and rewards.
+The gift count includes outstanding choices and bonuses across visible packs. **All Chapters** is the initial scope. **Current Chapter** filters both the list and the bulk action. Keep the selection until the session ends. Clear queued presses and scroll to the top when switching scope. Bulk claims leave choices in the list. A filled item shows the fluid and volume per container in its tooltip and reward list. Long reward tables scroll with the wheel while their tooltip is open.
 
 `<cache>/KnoxQuest/prefs.json` stores `themePreset`, `uiScale` (0.85, 1, 1.15 or 1.25), `sidebarPinned`, `collapsedGroups`, `showLabelsMode` (`hover` by default, `auto`, `always`), `edgeStyle` (`orthogonal`, `chevron`, `bezier`, `straight`), `reducedMotion`, `lang` (`AUTO` by default, or an installed code), `allowInMainMenu` (default `true`), `autoPinLimit` (default 5) and `pinnedHudPos` (normalized `x`, `y`). Pins, history, cameras and choices last for the session.
 
