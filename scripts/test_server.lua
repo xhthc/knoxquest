@@ -128,6 +128,8 @@ local function player(name)
     function p:getXP() return self.xp end
     function p:getPerkLevel() return self.level or 0 end
     function p:getHoursSurvived() return 0 end
+    function p:getPlayerCraftHistory() return self end
+    function p:getCraftHistoryFor() return historyEntry end
     return p
 end
 local function load(name) loadModule("media/lua/"..name..".lua")() end
@@ -441,6 +443,32 @@ assert(#p:getInventory().items==0 and KnoxQuestServer.context(p).state.done.ex_w
 local S,D=KnoxQuestServer,KnoxQuestData
 do
     mp=true
+    local who=player('chapter_claims')
+    local c=S.context(who)
+    c.done.ex_welcome,c.done.triage,c.done.clean=true,true,true
+    c.progress['triage:spare']=1
+    local function send(cmd,id,revision)
+        Events.OnClientCommand.fire('KnoxQuest',cmd,who,{questId=id,revision=revision or S.editor.revision,
+            chapterId='getting_started',rewardId='r0',choiceIndex=1})
+    end
+    local function count() return #who:getInventory().items end
+    send('claim_chapter')
+    for _,id in ipairs({'','invalid','first_aid',123,{}}) do time=time+150; send('claim_chapter',id) end
+    time=time+150; send('claim_chapter','triage',S.editor.revision+1)
+    assert(count()==0 and who.xp==0,'invalid, missing or stale chapter representative')
+    time=time+150; send('claim_chapter','triage'); send('claim_all')
+    assert(count()==1 and who.xp==50 and c.claims['clean:r0'] and c.claims['triage:aid_xp']
+        and not c.claims['triage:r0'] and not c.claims['ex_welcome:r0'],'chapter scope, choices or shared limit')
+    time=time+150; send('claim_chapter','clean')
+    assert(count()==1 and who.xp==50,'chapter replay')
+    time=time+150; send('claim_chapter','ex_welcome')
+    assert(count()==4 and c.claims['ex_welcome:r0'] and c.claims['ex_welcome:r1'],'second chapter')
+    time=time+150; send('claim_all')
+    assert(count()==4 and who.xp==50 and not c.claims['triage:r0'],'bulk replay or auto-choice')
+    mp=false
+end
+do
+    mp=true
     local a,b=player('delta_one'),player('delta_two')
     local shared={data='t:fixture=1'}
     S.snapshot(a,S.context(a)); local base=packets.snapshot.sequence
@@ -462,18 +490,20 @@ function p:getX() return self.x or 0 end
 function p:getY() return 0 end
 function p:getZ() return 0 end
 function p:getVehicle() return self.vehicle end
-function p:getPlayerCraftHistory() return self end
-function p:getCraftHistoryFor() return self end
-function p:getCraftCount() return self.crafted or 0 end
-ISHandcraftAction={performRecipe=function(a) if a.success then a.character.crafted=1 end end}
 ISPickupFishAction={PickupFishUpdate=function(a) a.fishInInv=true end}
 ISFixGenerator={complete=function(a) a.generator.condition=50; return true end}
 ISFeedAnimalFromHand={complete=function(a) return true end}
 ISBarricadeAction={complete=function(a) return true end}
 ISBuildIsoEntity={create=function(a)
-    a.character.crafted=a.character.crafted+1
-    if a.square then ISBuildIsoEntity.setInfo(a,a.square) end
+    if a.invalid then return false end
+    if a.noMaterials then return end
+    local square=a.square or {objects=list({}),getObjects=function(self) return self.objects end}
+    for i=1,a.tiles or 1 do ISBuildIsoEntity.setInfo(a,square) end
 end,setInfo=function(a,square)
+    if a.objectInfo:getScript():getOnCreate()~='BuildRecipeCode.barricade.OnCreate' then
+        if not a.noPlacement then square.objects[1]={class='IsoThumpable'} end
+        return
+    end
     local temporary={getSquare=function() return square end,hasModData=function() return false end}
     BuildRecipeCode.barricade.OnCreate({character=a.character,thumpable=temporary,craftRecipeData=a.craftRecipe,facing='n'})
 end}
@@ -491,6 +521,38 @@ ISKillAnimal={complete=function(a) return true end}
 ISDropVehicleItemAction={complete=function(a) a.character:getInventory():Remove(a.item); return true end}
 ISDropWorldItemAction={complete=ISDropVehicleItemAction.complete}
 ISBaseTimedAction={derive=function() return {} end}
+loadModule('vanilla/shared/Entity/TimedActions/ISHandcraftAction')()
+loadModule('vanilla/shared/TimedActions/ISCraftAction')()
+do
+    local perform=ISHandcraftAction.performRecipe
+    function ISHandcraftAction:performRecipe()
+        if self.inspect then self.observed=self.logic:getRecipeData() end
+        if self.cancel then return false end
+        return perform(self)
+    end
+end
+ISBaseTimedAction.perform=function() end
+ISInventoryPage={dirtyUI=function() end}
+ArrayList={new=function() return list({}) end}
+RecipeManager={}
+local function handcraft(who,success,products)
+    local logic={calls=0,created=list({})}
+    function logic:performCurrentRecipe()
+        self.calls=self.calls+1
+        if success then self.created=list(products or {}) end
+        return success
+    end
+    function logic:getCreatedOutputItems(items)
+        for _,item in ipairs(self.created) do items[#items+1]=item end
+    end
+    function logic:getRecipeData() return self end
+    function logic:getAllCreatedItems() return self.created end
+    function logic:getAllConsumedItems() return list({}) end
+    function logic:luaCallOnCreate() end
+    function logic:processDestroyAndUsedItems() end
+    return setmetatable({character=who,logic=logic,eatPercentage=0,craftRecipe={getName=function() return 'SawLogs' end}},
+        {__index=ISHandcraftAction})
+end
 loadModule('vanilla/server/BuildRecipeCode/buildRecipeCode')()
 loadModule('vanilla/server/Farming/farmingCommands')()
 loadModule('vanilla/shared/Farming/TimedActions/ISWaterPlantAction')()
@@ -515,14 +577,103 @@ local function corpse()
 end
 load('server/KnoxQuest_Trackers')
 Events.OnGameStart.fire()
+do
+    mp=true
+    local order,quests=D.order,D.quests
+    local q={id='craft',tasks={
+        {id='any',type='CRAFT',count=20},{id='saw',type='CRAFT',target='SawLogs',count=20},
+        {id='jar',type='CRAFT',item='Base.EmptyJar',count=20},{id='lid',type='CRAFT',target='Base.JarLid',count=20},
+        {id='both',type='CRAFT',items={'Base.EmptyJar','Base.JarLid'},count=20},
+        {id='recipe',type='CRAFT',target='OpenBoxOfJars',item='Base.JarLid',count=20},
+        {id='old',type='CRAFT',item='Base.Pen',count=20},{id='build',type='BUILD',action='ENTITY',count=20}}}
+    D.order,D.quests={q},{craft=q}
+    local who=player('dedicated_craft')
+    assert(type(who:getPlayerCraftHistory():getCraftHistoryFor('SawLogs'))=='userdata','real B42 craft history entry required')
+    local c=S.context(who)
+    local action=handcraft(who,true,{instanceItem('Base.Plank')})
+    local log,warning=print,nil
+    print=function(message) if string.find(message,'Tracker skipped',1,true) then warning=message end end
+    local result=action:complete()
+    print=log
+    assert(not warning,tostring(warning))
+    assert(result and action.logic.calls==1 and c.progress['craft:saw']==1,'dedicated handcraft')
+    local function expect(id,n)
+        local value=c.progress['craft:'..id] or 0
+        assert(value==n,'craft '..id..': expected '..n..', got '..value)
+    end
+    local function jars() return {instanceItem('Base.EmptyJar'),instanceItem('Base.JarLid'),instanceItem('Base.JarLid')} end
+    local recipe={getName=function() return 'OpenBoxOfJars' end}
+    recipe.getOriginalname=recipe.getName
+    local function products(n)
+        expect('jar',n); expect('lid',n); expect('both',n); expect('recipe',n); expect('old',0)
+    end
+    for _,server in ipairs({true,false}) do
+        mp=server
+        local n=server and 0 or 1
+        local failed=handcraft(who,false)
+        failed.logic.created=list(jars())
+        if not server then failed:perform() end
+        assert(failed:complete() and failed.logic.calls==1)
+        expect('any',1+n); products(n)
+        local batch=handcraft(who,true,jars())
+        local logic=batch.logic
+        batch.craftRecipe,batch.inspect=recipe,true
+        if not server then batch:perform() end
+        assert(batch:complete() and batch.logic==logic and batch.observed==logic and logic.calls==1)
+        products(n+1); expect('any',2+n)
+        batch:performRecipe()
+        products(n+1); expect('any',2+n)
+    end
+    mp=true
+    local broken=handcraft(who,true)
+    local logic=broken.logic
+    broken.cancel=true
+    assert(broken:performRecipe()==false and broken.logic==logic and logic.calls==0)
+    broken.cancel=nil
+    function logic:performCurrentRecipe() error('craft engine exception') end
+    local ok,err=pcall(broken.complete,broken)
+    assert(not ok and string.find(tostring(err),'craft engine exception',1,true) and broken.logic==logic)
+    expect('any',3)
+    local floor=container()
+    function floor:getType() return 'floor' end
+    function who:getCurrentSquare() return {AddWorldInventoryItem=function() end} end
+    function who:getX() return 0 end
+    who.getY,who.getZ=who.getX,who.getX
+    who:getInventory().getType=function() return 'inventory' end
+    local oldRand=ZombRandFloat
+    ZombRandFloat=function() return 0.1 end
+    -- B42.23 ItemRecipe.perform returns null. Exercise the vanilla Lua delivery branches with supplied products.
+    RecipeManager.PerformMakeItem=function() return list(jars()) end
+    local legacy={character=who,recipe=recipe,container=who:getInventory()}
+    assert(ISCraftAction.complete(legacy)); products(3); expect('any',4)
+    floor:AddItem(instanceItem('Base.Pen'))
+    for i=1,3 do floor:AddItem(instanceItem('Base.BoxOfJars')) end
+    legacy={character=who,recipe=recipe,container=floor}
+    RecipeManager.PerformMakeItem=function()
+        for i=1,3 do floor:Remove(floor.items[2]) end
+        return list(jars())
+    end
+    assert(ISCraftAction.complete(legacy) and #floor.items==4); products(4); expect('any',5)
+    RecipeManager.PerformMakeItem=function() end
+    assert(ISCraftAction.complete({character=who,recipe=recipe,container=floor})); products(4); expect('any',5)
+    ZombRandFloat=oldRand
+    local build={character=who,objectInfo={getScript=function() return {getName=recipe.getName,getOnCreate=function() end} end},
+        square={objects=list({{}}),getObjects=function(self) return self.objects end},tiles=2}
+    for _,key in ipairs({'invalid','noMaterials','noPlacement'}) do
+        build[key]=true; ISBuildIsoEntity.create(build); build[key]=nil; expect('build',0)
+    end
+    ISBuildIsoEntity.create(build); expect('build',1)
+    ISBuildIsoEntity.create(build); expect('build',2)
+    D.order,D.quests,mp=order,quests,false
+end
 command('submit_task','bench','t0')
 local tracker=S.context(p).state
 assert(tracker.claims['bench:r0'] and #p:getInventory().items==10,'client toggle failed to resume automatic grants')
-local make={character=p,craftRecipe={getName=function() return 'SawLogs' end}}
-ISHandcraftAction.performRecipe(make)
+local make=handcraft(p,false)
+make:perform()
 assert(not tracker.done.sawing)
-make.success=true
-ISHandcraftAction.performRecipe(make)
+make=handcraft(p,true)
+make:perform()
 assert(tracker.done.sawing and not tracker.done.joinery)
 p.level=2
 Events.AddXP.fire(p,'Woodwork',1)
@@ -955,8 +1106,7 @@ local function dedicated()
     assert(#a:getInventory().items==0 and not b.log['progress_delta:h:tool:t=1'])
     a:getInventory():AddItem(instanceItem('Base.WaterBottle')).fluid=fluid; fluid.amount=1
     submit('drink'); completed('drink')
-    a.getPlayerCraftHistory,a.getCraftHistoryFor,a.getCraftCount=make.character.getPlayerCraftHistory,make.character.getCraftHistoryFor,make.character.getCraftCount
-    ISHandcraftAction.performRecipe({character=a,craftRecipe=make.craftRecipe,success=true}); completed('saw')
+    handcraft(a,true):complete(); completed('saw')
     a.level=2; Events.AddXP.fire(a,'Woodwork',1); completed('train','2')
     claim(a,'unlock'); completed('camp')
     claim(a,'mine'); claim(a,'mine'); assert(not b.log['reward_claimed:c:hunt:mine=1'])
@@ -1129,7 +1279,7 @@ local function filters()
         {id='tools',type='ITEM',item='Base.Saw',items={'Base.Saw','Base.Pencil'},count=2},
         {id='meal',type='EAT',item='Base.Apple',items={'Base.Apple','Base.Pear'}},
         {id='wood',type='BUILD',targets={'shelf','crate'}},
-        {id='drive',type='DRIVE',action='ARRIVE',x=15,y=0,z=1,radius=1},
+        {id='drive',type='DRIVE',action='ARRIVE',target='Base.Car',window='20-4',x=15,y=0,z=1,radius=1},
         {id='night',type='KILL',window='20-4'}, {id='low',type='KILL',target='CRAWLER'},
         {id='plow',type='FARM',action='PLOW'}, {id='fert',type='FARM',action='FERTILIZE'},
         {id='cure',type='FARM',action='CURE'}}}
@@ -1152,7 +1302,12 @@ local function filters()
     ISFertilizeAction.complete(farm); ISCurePlantAction.complete(farm); ISPlowAction.complete(farm)
     p.x=15; time=time+2100; Events.OnTick.fire()
     assert(not has('drive'),'wrong elevation counted for driver arrival')
-    q.tasks[4].z=0; p.x=14; time=time+2100; Events.OnTick.fire()
+    local failures={}
+    q.tasks[4].z=0; q.tasks[4].target='Base.Van'; p.x=14; time=time+2100; Events.OnTick.fire()
+    if has('drive') then failures[#failures+1]='029 wrong vehicle' end
+    q.tasks[4].target='Base.Car'; hour=4; p.x=15; time=time+2100; Events.OnTick.fire()
+    if has('drive') then failures[#failures+1]='029 outside window' end
+    hour=3; p.x=14; time=time+2100; Events.OnTick.fire()
     ISBuildIsoEntity.create({character=p,craftRecipe=crateScript,objectInfo={getScript=function() return crateScript end}})
     ISEatFoodAction.complete({character=p,item=instanceItem('Base.Pear'),percentage=1})
     p:getInventory():AddItem(instanceItem('Base.Pencil')); command('check_inventory','filters')
@@ -1178,6 +1333,16 @@ local function filters()
     put(apple); assert(ctx.progress['deposit:t']==1,'missing compost deposit or duplicate credit')
     bin:Remove(apple); p:getInventory():AddItem(apple); put(apple); assert(not ctx.done.deposit)
     put(p:getInventory():AddItem(instanceItem('Base.Pear'))); assert(ctx.done.deposit)
+    local generic={id='generic',tasks={{id='any',type='FARM'},{id='seed',type='FARM',action='SEED'}}}
+    local order=D.order
+    D.order={generic}; D.quests.generic=generic
+    S.refresh(p,ctx)
+    if not ctx.trackLoot then failures[#failures+1]='028 generic FARM transfer disabled' end
+    put(p:getInventory():AddItem(instanceItem('Base.Apple')))
+    if ctx.progress['generic:any']~=1 then failures[#failures+1]='028 standalone generic FARM missed compost' end
+    assert(not ctx.progress['generic:seed'] and not ctx.trackLoot,'028 SEED counted compost or kept transfers enabled')
+    D.order,D.quests.generic=order,nil
+    assert(#failures==0,table.concat(failures,', '))
 end
 filters()
 local total=0
@@ -1778,13 +1943,17 @@ local function editor()
     sendClientCommand=validateCmd
     local wire={}
     local relay=sendClientCommand
-    function sendClientCommand(from,module,cmd,args) wire[cmd]=args.revision end
+    function sendClientCommand(from,module,cmd,args)
+        wire[cmd]=args.revision
+        if cmd=='claim_chapter' then wire.representative=args.questId end
+    end
     function KnoxQuestBridge.installedRevision() return '2' end
-    incoming={'submit_task:first:t','rev:1:claim_reward:first:r','rev:2:claim_all','rev:1:editor_complete:first',
+    incoming={'submit_task:first:t','rev:1:claim_reward:first:r','rev:2:claim_all','rev:2:claim_chapter:first','rev:1:editor_complete:first',
         'rev:2:editor_reset:first','rev:1:claim_emergency_item:example_pack:pencil','check_inventory:first','rev:2:team_accept:t1'}
     tick()
     assert(wire.submit_task==0 and wire.claim_reward==1 and wire.claim_all==2 and wire.editor_complete==1 and wire.editor_reset==2
         and wire.claim_emergency_item==1 and wire.check_inventory==0 and wire.team_accept==2,'queued intent acquired a different revision')
+    assert(wire.claim_chapter==2 and wire.representative=='first','chapter bridge framing')
     client=true; KnoxQuestIntent(p,'open_crate',{itemId=1}); assert(wire.open_crate==2)
     function KnoxQuestBridge.installedRevision() return '-1' end
     wire={}
@@ -2244,8 +2413,6 @@ local function successfulActions()
         local got=c.progress['actions:'..id] or 0
         if got~=n then failures[#failures+1]=reason..' '..id..'='..got end
     end
-    who.getPlayerCraftHistory,who.getCraftHistoryFor,who.getCraftCount=make.character.getPlayerCraftHistory,make.character.getCraftHistoryFor,make.character.getCraftCount
-    who.crafted=0
     local square={objects=list({}),special=list({})}
     function square:getObjects() return self.objects end
     function square:getSpecialObjects() return self.special end
@@ -2342,8 +2509,10 @@ local function successfulActions()
     local cigarette=instanceItem('Base.CigaretteSingle'); cigarette.tag=ItemTag.SMOKABLE
     ISEatFoodAction.complete({character=who,item=cigarette,percentage=1})
     expect('food',0,'026 generic'); expect('smoke',1,'026 explicit'); expect('apple',0,'026 explicit alternatives')
+    ISEatFoodAction.complete({character=who,item=instanceItem('Base.Pear'),percentage=1})
+    expect('food',1,'025 wildcard'); expect('apple',0,'025 list only')
     ISEatFoodAction.complete({character=who,item=instanceItem('Base.Apple'),percentage=1})
-    expect('food',1,'026 food'); expect('apple',1,'026 food alternatives')
+    expect('food',2,'026 food'); expect('apple',1,'025 list match')
     assert(#failures==0,table.concat(failures,', '))
 end
 successfulActions()
@@ -2593,7 +2762,7 @@ local function vanilla()
     S.handle(author,'editor_publish',{value=savedKey(admin.messages.editor_saved,'camp')})
     assert(not D.ids.camp and author.messages.editor_result=='unknown pack','Questmaster cannot add a pack')
     S.handle(admin,'editor_publish',{value=savedKey(admin.messages.editor_saved,'camp')})
-    assert(D.quests.camp_q and packets.snapshot.revision==2,'missing user publication')
+    assert(D.quests.camp_q.chapterId=='camp_ch' and packets.snapshot.revision==2,'missing chapter on user publication')
     saved,private=copySave(saved),copySave(private); Events.OnInitGlobalModData.fire()
     assert(D.quests.camp_q and #D.order==total+1,'user publication lost on restart')
     local disabled=string.gsub(localPack,'"priority":0','"priority":0,"requiresMods":["MissingMod"]')
@@ -2637,4 +2806,4 @@ do
     for i=1,2 do S.handle(reader,'claim_reward',{questId='st_box',rewardId='tool',choiceIndex=i}) end
     assert(#bag.items==3 and bag.items[3].name=='Base.Hammer','starter choice replay')
 end
-return true,summary..', starter_pack=7, B42 action hooks, bulk transfers, receipts, sequenced bridge, 13 loot files, 55 roots'
+return true,summary..', starter_pack=7, B42 action hooks, SP/MP craft, chapter claims, bulk transfers, receipts, sequenced bridge, 13 loot files, 55 roots'

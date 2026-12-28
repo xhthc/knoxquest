@@ -185,6 +185,14 @@ local function dispatch(p,cmd,a,c)
         elseif c.state.titles[a.title] then c.state.activeTitle=a.title
         else return end
         S.snapshot(p,c)
+    elseif cmd=='claim_chapter' then
+        local representative=K.packId(a.questId) and D.quests[a.questId]
+        if not representative or not K.packId(representative.chapterId) then return end
+        local quests={}
+        for _,q in ipairs(D.order) do
+            if q.chapterId==representative.chapterId then quests[#quests+1]=q end
+        end
+        S.claim(p,c,quests)
     elseif cmd=='claim_all' then
         local quests=D.order
         if a.excludePacks~=nil then
@@ -250,9 +258,10 @@ Events.OnClientCommand.Add(function(module,cmd,p,args)
         end
         return
     end
-    if cmd=='request_sync' or cmd=='team_online' or cmd=='check_inventory' or cmd=='claim_all' then
-        if limit[cmd] and now-limit[cmd]<150 then return end
-        limit[cmd]=now
+    local bucket=cmd=='claim_chapter' and 'claim_all' or cmd
+    if bucket=='request_sync' or bucket=='team_online' or bucket=='check_inventory' or bucket=='claim_all' then
+        if limit[bucket] and now-limit[bucket]<150 then return end
+        limit[bucket]=now
     end
     local ok,err=pcall(S.handle,p,cmd,args or {})
     if not ok then print('[KnoxQuest] Sync unavailable: '..tostring(err)) end

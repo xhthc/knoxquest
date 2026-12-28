@@ -23,6 +23,12 @@ local function inWindow(window)
 end
 
 local function matchesTarget(t,target,item,action,crawler)
+    if t.type=='CRAFT' then
+        if t.target and t.target~=target then return item[t.target] and S.matchesItem(t,t.target) end
+        for name in pairs(item) do if S.matchesItem(t,name) then return true end end
+        return S.matchesItem(t,nil)
+    end
+    if not S.matchesItem(t,item) then return false end
     if t.type=='BUILD' and t.targets then
         if not target then return false end
         local name=string.lower(target)
@@ -43,7 +49,7 @@ local function event(p,kind,action,target,item,amount,crawler,steps)
     steps=steps or {}
     for _,e in ipairs(list) do
         local t=e.t
-        if (not t.action or t.action==action) and S.matchesItem(t,item)
+        if (not t.action or t.action==action)
             and (action~='SMOKE' or t.item or t.items or t.target==item)
             and matchesTarget(t,target,item,action,crawler) and inWindow(t.window)
             and (not t.animalType or t.animalType==target) then
@@ -121,11 +127,13 @@ local function travel(p)
         if last and last.vehicle==v and now>=last.time and now-last.time<=6000 then
             local distance=math.sqrt((x-last.x)^2+(y-last.y)^2)
             if distance>0 and distance<=(now-last.time)*0.1+2 then
-                event(p,'DRIVE',nil,v:getScriptName(),nil,distance,nil,steps)
+                local vehicle=v:getScriptName()
+                event(p,'DRIVE',nil,vehicle,nil,distance,nil,steps)
                 for _,e in ipairs(index.DRIVE) do
                     local t=e.t
                     if t.action=='ARRIVE' and t.x and t.y and (not t.z or t.z==math.floor(p:getZ()))
-                        and (x-t.x)^2+(y-t.y)^2<=(t.radius or 1)^2 then
+                        and (x-t.x)^2+(y-t.y)^2<=(t.radius or 1)^2
+                        and matchesTarget(t,vehicle) and inWindow(t.window) then
                         S.advance(p,c,e.q,t,K.target(t),steps)
                     end
                 end
@@ -279,8 +287,10 @@ function S.transfer(p,c,cmd,a)
     end
 end
 
-local function history(a)
-    return a.character:getPlayerCraftHistory():getCraftHistoryFor(a.craftRecipe:getName()):getCraftCount()
+local function identities(list)
+    local seen={}
+    for i=0,list:size()-1 do seen[list:get(i)]=true end
+    return seen
 end
 local function plantValue(a,action)
     local plant=SFarmingSystem.instance:getLuaObjectAt(a.plant.x,a.plant.y,a.plant.z)
@@ -306,17 +316,22 @@ local function before(a,kind,action,arg)
     if a.knoxQuestCounted then return end
     local c=S.context(a.character)
     if not c or not S.index(c)[kind] then return end
-    if kind=='BUILD' then
-        if not a.objectInfo then return strength(a.item:getBarricadeForCharacter(a.character)) end
+    if action=='ENTITY' then
         local script=a.objectInfo:getScript()
-        if script:getOnCreate()=='BuildRecipeCode.barricade.OnCreate' then
-            -- Craft history changes before setInfo, even when placement fails.
-            if action=='BARRICADE' then return {square=arg,n=boards(arg),target=script:getName()} end
-            return
-        end
-        if action=='BARRICADE' then return end
+        a.knoxQuestBuild={target=script:getName(),barricade=script:getOnCreate()=='BuildRecipeCode.barricade.OnCreate'}
+        return a.knoxQuestBuild
     end
-    if kind=='CRAFT' or action=='ENTITY' then return history(a) end
+    if action=='TILE' then
+        local build=a.knoxQuestBuild
+        if not build or build.placed then return end
+        if build.barricade then return {square=arg,n=boards(arg)} end
+        return {square=arg,seen=identities(arg:getObjects())}
+    end
+    if action=='BARRICADE' then return strength(a.item:getBarricadeForCharacter(a.character)) end
+    if action=='LEGACY' then
+        local floor=a.container:getType()=='floor' and a.container:getItems()
+        return {actor=a.character,seen=floor and identities(floor)}
+    end
     if kind=='REPAIR' then return a.generator:getCondition() end
     if kind=='FISH' then return not a.fishInInv end
     if action=='MILK' then return a.animal:getData():getMilkQuantity() end
@@ -350,19 +365,23 @@ end
 local function after(a,kind,action,prior,result)
     local p=a.character
     local target,item
-    if kind=='CRAFT' or action=='ENTITY' then
-        if history(a)<=prior then return end
-        target=a.craftRecipe:getName()
-        if kind=='BUILD' then target=a.objectInfo:getScript():getName()
-        elseif a.logic then
-            local product=a.logic:getRecipeData():getFirstCreatedItem()
-            item=product and product:getFullType()
+    if action=='ENTITY' then
+        a.knoxQuestBuild=nil
+        if result==false or not prior.placed then return end
+        action=prior.barricade and 'BARRICADE' or 'ENTITY'
+        target=prior.target
+    elseif action=='TILE' then
+        if result==false then return end
+        if prior.n then a.knoxQuestBuild.placed=boards(prior.square)>prior.n
+        else
+            local objects=prior.square:getObjects()
+            for i=0,objects:size()-1 do
+                if not prior.seen[objects:get(i)] then a.knoxQuestBuild.placed=true; break end
+            end
         end
+        return
     elseif action=='BARRICADE' then
-        if a.objectInfo then
-            if boards(prior.square)<=prior.n then return end
-            target=prior.target
-        elseif not result or strength(a.item:getBarricadeForCharacter(p))<=prior then return end
+        if not result or strength(a.item:getBarricadeForCharacter(p))<=prior then return end
     elseif kind=='FISH' then
         if not a.fishInInv or not a.item:getModData().fishing_FishSize or a.item:getContainer()~=p:getInventory() then return end
         item=a.item:getFullType()
@@ -478,26 +497,67 @@ local function petHook()
     end
 end
 
+local function crafted(a,items,logic)
+    local list=logic and logic:getRecipeData():getAllCreatedItems() or items.seen and a.container:getItems()
+    if list then
+        for i=0,list:size()-1 do
+            local item=list:get(i)
+            if not items.seen or not items.seen[item] then items[#items+1]=item end
+        end
+    end
+    if not logic and #items==0 then return end
+    local products={}
+    for _,item in ipairs(items) do products[item:getFullType()]=true end
+    local recipe=logic and a.craftRecipe:getName() or a.recipe:getOriginalname()
+    a.knoxQuestCounted=true
+    event(a.character,'CRAFT',nil,recipe,products)
+end
+
+local function handcraft()
+    local perform=ISHandcraftAction and ISHandcraftAction.performRecipe
+    if not perform then return end
+    ISHandcraftAction.performRecipe=function(a,...)
+        local logic,success=a.logic
+        if not logic or not safe(before,a,'CRAFT') then return perform(a,...) end
+        -- B42 complete() always returns true. Observe the one Java call and restore the receiver before it runs.
+        local probe={}
+        function probe:performCurrentRecipe()
+            a.logic=logic
+            success=logic:performCurrentRecipe()
+            return success
+        end
+        -- Earlier wrappers may inspect the logic before delegating to vanilla.
+        local function lookup(_,key)
+            local method=logic[key]
+            if type(method)~='function' then return method end
+            local function forward(_,...) return method(logic,...) end
+            return forward
+        end
+        a.logic=setmetatable(probe,{__index=lookup})
+        local ok,result,trace=pcall(perform,a,...)
+        if a.logic==probe then a.logic=logic end
+        if not ok then error(result,trace) end
+        if success==true and result~=false then safe(crafted,a,{},logic) end
+        return result
+    end
+end
+
 local function legacy()
     if not ISCraftAction or not Actions then return end
     local add,complete=Actions.addOrDropItem,ISCraftAction.complete
-    local crafting,product
+    local crafting
     Actions.addOrDropItem=function(p,item)
         local result=add(p,item)
-        if crafting==p then product=item end
+        if crafting and crafting.actor==p then crafting[#crafting+1]=item end
         return result
     end
-    ISCraftAction.complete=function(a)
-        local floor=a.container:getType()=='floor' and a.container:getItems()
-        local size=floor and floor:size()
-        crafting,product=a.character,nil
-        local ok,result=pcall(complete,a)
-        crafting=nil
-        local made=product
-        product=nil
-        if not ok then error(result) end
-        if floor and floor:size()>size then made=floor:get(floor:size()-1) end
-        if made and result then safe(event,a.character,'CRAFT',nil,a.recipe:getOriginalname(),made:getFullType()) end
+    ISCraftAction.complete=function(a,...)
+        local outer,items=crafting,safe(before,a,'CRAFT','LEGACY')
+        crafting=items
+        local ok,result,trace=pcall(complete,a,...)
+        crafting=outer
+        if not ok then error(result,trace) end
+        if items and result==true then safe(crafted,a,items) end
         return result
     end
 end
@@ -508,9 +568,9 @@ local function install()
     installed=true
     dropHook(ISDropVehicleItemAction)
     dropHook(ISDropWorldItemAction)
-    hook(ISHandcraftAction,'performRecipe','CRAFT')
+    handcraft()
     hook(ISBuildIsoEntity,'create','BUILD','ENTITY')
-    hook(ISBuildIsoEntity,'setInfo','BUILD','BARRICADE')
+    hook(ISBuildIsoEntity,'setInfo','BUILD','TILE')
     hook(ISBarricadeAction,'complete','BUILD','BARRICADE')
     hook(ISFixGenerator,'complete','REPAIR')
     hook(ISPickupFishAction,'PickupFishUpdate','FISH')

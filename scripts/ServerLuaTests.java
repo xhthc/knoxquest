@@ -22,8 +22,10 @@ class ServerLuaTests {
         KahluaUtil.setupLibraryText(env, vm, Path.of(args[0], "stdlib.lua").toFile());
         Path root = Path.of("mod/42");
         var files = platform.newTable();
+        env.rawset("historyEntry", new zombie.characters.PlayerCraftHistory.CraftHistoryEntry());
         Path vanilla = Path.of(args[0], "media/lua");
         for (String file : new String[]{"server/BuildRecipeCode/buildRecipeCode", "server/Farming/farmingCommands",
+                "shared/Entity/TimedActions/ISHandcraftAction", "shared/TimedActions/ISCraftAction",
                 "shared/TimedActions/Animals/ISPetAnimal", "shared/TimedActions/Animals/ISButcherAnimal",
                 "shared/TimedActions/Animals/ISRemoveMeatFromAnimal", "shared/Farming/TimedActions/ISWaterPlantAction"})
             files.rawset("vanilla/" + file, Files.readString(vanilla.resolve(file + ".lua")));

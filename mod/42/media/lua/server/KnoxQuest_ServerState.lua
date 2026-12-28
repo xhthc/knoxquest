@@ -214,7 +214,7 @@ function S.index(c)
                     local list=active[t.type] or {}
                     list[#list+1]={q=q,t=t,key=key}
                     active[t.type]=list
-                    if t.type=='FARM' and t.action=='COMPOST' then active.compost=true end
+                    if t.type=='FARM' and (not t.action or t.action=='COMPOST') then active.compost=true end
                     if q.sequentialTasks and not t.optional then break end
                 end
             end

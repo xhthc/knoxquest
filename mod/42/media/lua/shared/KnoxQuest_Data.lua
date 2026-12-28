@@ -192,6 +192,7 @@ local function build(extra,published,strict,userIds)
             for _,q in ipairs(ch.quests) do
                 register(all,q.id,true)
                 q.packId=pack.id
+                q.chapterId=ch.id
                 if q.sequentialTasks==nil then q.sequentialTasks=ch.sequentialTasks end
                 checkQuest(q,localTables)
                 localQuests[q.id]=q
