@@ -63,15 +63,17 @@ KnoxQuest — книга заданий для Project Zomboid. Играть м�
 
 ## Скачивание и контрольные суммы
 
-[Последний релиз](https://github.com/xhthc/knoxquest/releases/latest) · [Контрольные суммы v1.0.1](https://github.com/xhthc/knoxquest/releases/download/v1.0.1/SHA256SUMS.txt)
+[Опубликованные версии](https://github.com/xhthc/knoxquest/releases) · [Контрольные суммы v1.0.1](https://github.com/xhthc/knoxquest/releases/download/v1.0.1/SHA256SUMS.txt)
 
 Выберите архив для клиента или сервера. В `SHA256SUMS.txt` указаны суммы обоих ZIP. Перед тем как нажать **Approve** в ZombieBuddy, отдельно проверьте распакованный JAR. Если хотя бы одна сумма не совпала, остановите установку.
 
-| Файл v1.0.1 | SHA-256 |
+В таблице приведены суммы для сборки `v1.0.2` из `build/release/`. Сверяйте файлы с суммами той версии, которую скачали.
+
+| Файл v1.0.2 | SHA-256 |
 | --- | --- |
-| [KnoxQuest-client-v1.0.1.zip](https://github.com/xhthc/knoxquest/releases/download/v1.0.1/KnoxQuest-client-v1.0.1.zip) | `68e49e4230c47a8d0fbeb082b4cf6be992933b3b536f319e893f86c88a0d6ef6` |
-| [KnoxQuest-server-lua-only-v1.0.1.zip](https://github.com/xhthc/knoxquest/releases/download/v1.0.1/KnoxQuest-server-lua-only-v1.0.1.zip) | `40d7ba9fd1914c3f01d8aa1b21e3b3ff323b723a383a405bede920cd525527d1` |
-| `KnoxQuest_Client.jar` | `55afc18886b7932f12b7f4115440765a219ade023bc2291aa591e3a8f545479d` |
+| `KnoxQuest-client-v1.0.2.zip` | `8fbb87ab93ea22decb9df8ed411852174989a0b96e58d21694cc386fd357fc48` |
+| `KnoxQuest-server-lua-only-v1.0.2.zip` | `1bb5e3fe8f6890ff7bcd4bfc814eec31189490b3fa7346159e7e669085dc9e9c` |
+| `KnoxQuest_Client.jar` | `fd2e651e28d77dd77e5158f6ac3bac7f1efd14b59eacb343e9cd1833aa462807` |
 
 В PowerShell выполните `Get-FileHash -Algorithm SHA256 <path>`, в Linux используйте `sha256sum <path>`. Вместо `<path>` укажите путь к файлу.
 
