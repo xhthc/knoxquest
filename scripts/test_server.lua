@@ -465,6 +465,18 @@ do
     assert(count()==4 and c.claims['ex_welcome:r0'] and c.claims['ex_welcome:r1'],'second chapter')
     time=time+150; send('claim_all')
     assert(count()==4 and who.xp==50 and not c.claims['triage:r0'],'bulk replay or auto-choice')
+    for _,first in ipairs({'claim_all','claim_chapter'}) do
+        who=player('boundary_'..first)
+        c=S.context(who)
+        local second=first=='claim_all' and 'claim_chapter' or 'claim_all'
+        send('check_inventory')
+        time=time+999; send(first,'triage')
+        c.done.ex_welcome=true
+        time=time+1; send(second,'ex_welcome')
+        assert(count()==0,'bulk cooldown crossed a second: '..first)
+        time=time+149; send(second,'ex_welcome')
+        assert(count()==3,'bulk cooldown did not expire: '..first)
+    end
     mp=false
 end
 do

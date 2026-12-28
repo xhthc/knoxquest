@@ -910,7 +910,7 @@ final class EditorInspector {
             case "REPAIR" -> option(m,"target",List.of("GENERATOR"),ui("Any"));
             case "DRIVE" -> {
                 option(m,"action",List.of("ARRIVE"),ui("Default")); coords(m,true);
-                if (!"ARRIVE".equals(m.get("action"))) field(m,"target");
+                field(m,"target");
             }
             case "HEAL" -> { option(m,"action",List.of("BANDAGE","DISINFECT","STITCH"),ui("Any")); browse(m,"item"); }
             case "STAGE" -> field(m,"stage");
@@ -918,7 +918,7 @@ final class EditorInspector {
         switch (type) {
             case "ITEM","FLUID" -> toggle(m,"consume");
             case "CHECKMARK","SKILL","SURVIVE","STAGE","VISIT" -> { }
-            default -> { if (!"ARRIVE".equals(m.get("action"))) field(m,"window"); }
+            default -> field(m,"window");
         }
         toggle(m,"optional"); children(m,"bonusRewards");
         browse(m,"icon"); section("Keys"); field(m,"labelKey"); field(m,"hintKey");

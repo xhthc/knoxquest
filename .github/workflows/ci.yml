@@ -45,6 +45,8 @@ jobs:
             java/src/main/java/io/github/xhthc/knoxquest/runtime/RecipeIndex.java \
             java/src/main/java/io/github/xhthc/knoxquest/ui/fx/{FxDraw,IconGlyphs,QuestFxLayer,SpringMotion}.java \
             java/src/test/java/io/github/xhthc/knoxquest/MotionFxTests.java \
+            java/src/test/java/io/github/xhthc/knoxquest/EditorBacklogTests.java \
             java/src/test/java/io/github/xhthc/knoxquest/CoreUnitTests.java
           java -Dknoxquest.mod.dir=mod/42 -cp java/build/ci-core io.github.xhthc.knoxquest.CoreUnitTests
+          java -Dknoxquest.mod.dir=mod/42 -cp java/build/ci-core io.github.xhthc.knoxquest.EditorBacklogTests
           java -cp java/build/ci-core io.github.xhthc.knoxquest.MotionFxTests

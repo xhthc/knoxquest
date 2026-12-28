@@ -249,7 +249,12 @@ Events.OnClientCommand.Add(function(module,cmd,p,args)
     local name,now=p:getUsername(),getTimestampMs()
     if not name then return end
     local limit=limits[name]
-    if not limit or now<limit.start or now-limit.start>=1000 then limit={start=now,count=0}; limits[name]=limit end
+    if not limit or now<limit.start then
+        limit={start=now,count=0}; limits[name]=limit
+    elseif now-limit.start>=1000 then
+        -- Per-command cooldowns can span two request windows.
+        limit.start,limit.count,limit.notified=now,0,nil
+    end
     limit.count=limit.count+1
     if limit.count>64 then
         if not limit.notified and cmd=='editor_save_draft' and type(args)=='table' and K.transferId(args.transfer) then

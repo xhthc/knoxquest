@@ -241,7 +241,7 @@ public final class KnoxQuestOverlay {
             STORE.multiplayer(state.client);
             if (STORE.needsBook()) reloadData();
             loadPrefs();
-            if (STORE.pending()) STORE.drain();
+            ATLAS.drainUpdates();
             pollHotkeys(window);
             if (!open) {
                 presses.clear();

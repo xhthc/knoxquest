@@ -23,7 +23,28 @@ public final class ItemInspectorTest {
         new ItemInspectorTest().exercise(root,false);
         new ItemInspectorTest().exercise(root,true);
         new ItemInspectorTest().synchronization(root);
+        new ItemInspectorTest().closedBook(root);
         System.out.println("[PASS] Native item inspector: Esc, stale scroll and teammate presses dropped, fresh claims delivered");
+    }
+
+    private void closedBook(Path root) {
+        store.reloadFromDisk(root,Set.of());
+        atlas.inGame=true;
+        frame(0);
+        atlas.chapter=atlas.book.chapters().stream().filter(c->c.id().equals("v_first_aid")).findFirst().orElseThrow();
+        atlas.camera.set(1300,999,1.3f);
+        var data=store.document("vanilla_b42");
+        var aid=find(data,"chapters","v_first_aid");
+        aid.put("hideUntilUnlocked",true);
+        find(aid,"quests","v_medicine").put("dependencies",List.of("v_first_page"));
+        store.disconnect();
+        store.receive("snapshot","f:user=Alex;"); store.receive("editor_access","true:1:1");
+        store.receive("pack_published","vanilla_b42:1:"+MiniJsonWriter.write(data));
+        store.receive("reward_delivered","Base.Nails=1"); atlas.drainUpdates();
+        var snap=store.getSnapshot();
+        if (!atlas.hasOverlay(snap) || snap.visible().contains("v_medicine")) throw new AssertionError("Expected toast and hidden chapter");
+        ImGui.newFrame(); atlas.overlay(snap,false); ImGui.render(); ImGui.freeDrawData(ImGui.getDrawData());
+        if (!store.getSnapshot().cameras().isEmpty()) throw new AssertionError("Toast restored the previous world's camera");
     }
 
     private void synchronization(Path root) {

@@ -283,6 +283,19 @@ final class FieldAtlas {
         }
     }
 
+    void drainUpdates() {
+        if (!(store instanceof LiveProgressStore live) || !live.pending()) return;
+        live.drain();
+        if (session==live.generation()) return;
+        session=live.generation();
+        inspector.reset();
+        chapter=null; selected=jump=null; navigation=new Navigation();
+        camera.reset(0,0); goal=null; dragging=searching=filtering=false;
+        queued=context=false; inspectKey=0; KnoxQuestOverlay.discardClicks();
+        sheet=Panel.NONE; collectFrame=null; collectQuest=null; chapterOnly=false;
+        items=Map.of(); perks=List.of(); editor=null; packs=null;
+    }
+
     private boolean questMoved(RenderSnapshot snap,boolean diagnostics) {
         if (selected==null || s==null || inspector.modal() || sheet!=Panel.NONE) return false;
         if (dev!=diagnostics) return true;
@@ -298,13 +311,6 @@ final class FieldAtlas {
                 queued=context=false; inspectKey=0; KnoxQuestOverlay.discardClicks();
             }
             catalogReady=live.ready();
-            if (session!=live.generation()) {
-                inspector.reset();
-                chapter=null; selected=jump=null; navigation=new Navigation();
-                queued=context=false; KnoxQuestOverlay.discardClicks();
-                sheet=Panel.NONE; collectFrame=null; collectQuest=null; chapterOnly=false;
-                session=live.generation(); items=Map.of(); perks=List.of(); editor=null; packs=null;
-            }
             if (packs!=null && !packs.allowed()) { packs=null; queued=context=false; KnoxQuestOverlay.discardClicks(); }
             if (editor!=null && !editor.allowed()) {
                 editor=null; packs=null; fit=true; queued=context=false; inspector.reset(); KnoxQuestOverlay.discardClicks();
