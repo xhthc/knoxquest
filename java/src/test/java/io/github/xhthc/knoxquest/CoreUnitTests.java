@@ -92,6 +92,9 @@ public final class CoreUnitTests {
                 float edge=radius*NodeShape.rim(shape,x,y,radius);
                 if (side/2/Math.max(Math.abs(x),Math.abs(y))+1>edge)
                     throw new AssertionError("Sprite crosses "+shape+" rim at "+i);
+                float outer=(radius+5)*NodeShape.rim(shape,x,y,radius+5);
+                if (Math.abs(x)*outer+.7f>=dx-7 && Math.abs(y)*outer+.7f>=radius-7)
+                    throw new AssertionError("Corner mark clips selected "+shape+" at "+i);
             }
         }
         passed++;

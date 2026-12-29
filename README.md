@@ -138,10 +138,10 @@ For a manual Lua-only server build from `mod/42/`, remove `media/java/client/` a
 
 | v1.0.4 file | Size | SHA-256 |
 |---|---|---|
-| [Client ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-client-v1.0.4.zip) | `1,993,855 B` | `478fa615275ec4be92f7e2851ef70e3fc5b7673cbce40d7389dc1a7a7de9628d` |
+| [Client ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-client-v1.0.4.zip) | `1,993,915 B` | `6d5c95e6555230261bc8c57cd1d72a4e19af1aaff6d9747feaa552134975e70e` |
 | [Server ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-server-lua-only-v1.0.4.zip) | `119,193 B` | `455c87a1989ecaf075ab41d7840d034853dcb838437591008ab2aa01e5e340ff` |
-| `KnoxQuest_Client.jar` (`3842c281c4`) | `370,837 B` | `3842c281c42444b3598380d53ff726328f04830e66917579255c4015478eaef4` |
-| [SHA256SUMS.txt](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/SHA256SUMS.txt) | `197 B` | `730c3079aedc7fbee1c8a49bfd06b27caa98b4d16de303c8c0670b3e5dd75e3d` |
+| `KnoxQuest_Client.jar` (`6774f72a5f`) | `370,894 B` | `6774f72a5f150cc97973f2d8ea3c01f05c68a4499fc16a6ad8857d8daabaf205` |
+| [SHA256SUMS.txt](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/SHA256SUMS.txt) | `197 B` | `72da20168dc0c33bc849599c55e2c37aac4e3ffdc127d337c19c37865f4e7423` |
 
 [All releases](https://github.com/xhthc/knoxquest/releases) · [v1.0.3 checksums](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/SHA256SUMS.txt)
 

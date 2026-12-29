@@ -40,7 +40,10 @@ public final class NodeShape {
     }
     public static float cornerX(String shape,float radius) {
         // Keep the 14 px backing outside the 5 px selection rim, even when zoomed out.
-        float gap=shape.equals("square") || shape.equals("rsquare")?13:clamp(17-radius*.3f,10f,13f);
+        float gap=switch (shape) {
+            case "square", "rsquare", "heart" -> 13;
+            default -> clamp(17-radius*.3f,10f,13f);
+        };
         return radius+gap;
     }
     public static float rim(String shape,float dx,float dy,float radius) {
