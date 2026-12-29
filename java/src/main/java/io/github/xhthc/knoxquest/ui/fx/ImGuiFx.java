@@ -17,7 +17,8 @@ public final class ImGuiFx implements FxDraw {
 
     @Override
     public void line(float x1, float y1, float x2, float y2, int color, float thickness) {
-        target.addLine(x1, y1, x2, y2, color, thickness);
+        // AddLine adds half a logical pixel internally. Paths and fills use the supplied coordinates.
+        target.addLine(x1-.5f, y1-.5f, x2-.5f, y2-.5f, color, thickness);
     }
 
     @Override

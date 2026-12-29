@@ -24,6 +24,25 @@ public final class NodeShape {
         }
     }
     public static List<Point> path(String shape) { return paths.get(shape); }
+    /** Half-side of the centered square that clears the diagonals (or the heart's notch). */
+    public static float iconSize(String shape,float radius,float scale,float stroke) {
+        float limit=switch (shape) {
+            case "none" -> 1;
+            case "square", "rsquare" -> .98f;
+            case "diamond" -> .5f;
+            case "pentagon" -> .579f;
+            case "hexagon" -> .633f;
+            case "heart" -> .4375f;
+            case "gear" -> .56f;
+            default -> .707f;
+        };
+        return 2*min(radius*scale,shape.equals("none")?radius:max(1,radius*limit-stroke/2-1));
+    }
+    public static float cornerX(String shape,float radius) {
+        // Keep the 14 px backing outside the 5 px selection rim, even when zoomed out.
+        float gap=shape.equals("square") || shape.equals("rsquare")?13:clamp(17-radius*.3f,10f,13f);
+        return radius+gap;
+    }
     public static float rim(String shape,float dx,float dy,float radius) {
         if (shape.equals("circle")) return 1;
         var path=path(shape);

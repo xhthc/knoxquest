@@ -21,6 +21,10 @@ Use the accent for selected controls, links, emphasized spans and unclaimed rewa
 
 ## Layout and navigation [OFFLINE-VERIFIED]
 
+The first time you open the book, one page explains the current hotkey, quests, item lookup, teams and editing. **Open quest book** and Esc both save `welcomeSeen` in `KnoxQuest/prefs.json` under the game cache. Guide and Settings can reopen the page. A closed book still shows the usual HUD and notifications.
+
+Each node limits its item to a centered square inside the silhouette. The heart's notch sets its upper bound. The link sits at the upper left, the lock or check at the upper right and the gift at the lower right. All three use a 16 px glyph and the same horizontal clearance on each side.
+
 The book consumes the Escape press that closes it until release. A wheel event or a changed offset cancels queued emergency item presses. In solo play the Chat setting shows toasts and preserves the multiplayer preference. Render U+2192 in pack translations as `>` so the text fits the standard font ranges.
 
 `FieldAtlas` draws in logical pixels through the isolated ImGui host. The canvas spans the viewport height. The right rail reserves 38 px for Collect rewards, Smart Pin and HUD visibility, Search, Teams, Filter and Guide. Emergency items, Settings, Edit and Close sit at the bottom. The main menu offers a local editor. In a world, the pencil appears after the server confirms edit access, including in SP. Until the handshake completes, SP and MP show distinct read-only warnings above the quest window's dim backdrop. Teams shows invitations, members and personal titles after sync. Only the owner can invite or remove members. Disbanding requires confirmation.

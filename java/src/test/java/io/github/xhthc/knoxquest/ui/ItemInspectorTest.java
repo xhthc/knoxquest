@@ -1,6 +1,7 @@
 package io.github.xhthc.knoxquest.ui;
 
 import imgui.ImGui;
+import io.github.xhthc.knoxquest.core.ClientPrefs;
 import io.github.xhthc.knoxquest.core.LiveProgressStore;
 import io.github.xhthc.knoxquest.editor.MiniJsonWriter;
 import io.github.xhthc.knoxquest.runtime.ItemTextureCache;
@@ -20,6 +21,7 @@ public final class ItemInspectorTest {
     }
 
     public static void run(Path root) {
+        new ItemInspectorTest().welcome(root);
         new ItemInspectorTest().exercise(root,false);
         new ItemInspectorTest().exercise(root,true);
         new ItemInspectorTest().synchronization(root);
@@ -27,6 +29,31 @@ public final class ItemInspectorTest {
         new ItemInspectorTest().moveHud(root);
         System.out.println("[PASS] Native item inspector: Esc, stale scroll and teammate presses dropped, fresh claims delivered");
         System.out.println("[PASS] Session reset: closed-book toast, Move HUD and fresh search click");
+    }
+
+    private void welcome(Path root) {
+        try {
+            var file=java.nio.file.Files.createTempDirectory("welcome").resolve("KnoxQuest/prefs.json");
+            store.reloadFromDisk(root,Set.of());
+            atlas.inGame=true;
+            ImGui.getIO().setDisplaySize(1366,768);
+            atlas.loadPrefs(file);
+            if (java.nio.file.Files.exists(file)) throw new AssertionError("Welcome saved before opening");
+            frame(0); atlas.press(1347,112); frame(0); atlas.find();
+            if (atlas.searching || atlas.canPan() || !atlas.escape() || atlas.escape() || !ClientPrefs.load(file).welcomeSeen)
+                throw new AssertionError("Welcome must intercept input and consume one Esc");
+            atlas.loadPrefs(file); frame(0);
+            if (!atlas.canPan()) throw new AssertionError("Welcome repeated");
+            for (float[] point:new float[][]{{233,870,140},{704,1180,302}}) {
+                atlas.press(1347,point[0]); frame(0);
+                atlas.press(point[1],point[2]); frame(0); frame(0);
+                atlas.press(1347,112); frame(0);
+                if (atlas.searching || atlas.canPan()) throw new AssertionError("Welcome missing at "+point[0]);
+                atlas.press(980,616); frame(0);
+                if (!atlas.canPan() || atlas.escape()) throw new AssertionError("Welcome button did not return to book");
+            }
+            System.out.println("[PASS] Welcome: first opening, Esc, saved preference, Guide and Settings");
+        } catch (java.io.IOException e) { throw new AssertionError(e); }
     }
 
     private void moveHud(Path root) {

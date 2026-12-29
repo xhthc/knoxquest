@@ -3,6 +3,7 @@ package io.github.xhthc.knoxquest;
 import io.github.xhthc.knoxquest.core.*;
 import io.github.xhthc.knoxquest.editor.*;
 import io.github.xhthc.knoxquest.runtime.RecipeIndex;
+import io.github.xhthc.knoxquest.ui.fx.IconGlyphs;
 import io.github.xhthc.knoxquest.runtime.RecipeIndex.*;
 import static io.github.xhthc.knoxquest.editor.EditSession.*;
 import io.github.xhthc.knoxquest.core.QuestModel.*;
@@ -29,6 +30,8 @@ public final class CoreUnitTests {
             try (var files=Files.walk(tests.resolve("packs"))) {
                 for (var p:files.toList()) Files.copy(p,ROOT.resolve("media/data").resolve(tests.relativize(p)));
             }
+            alignment();
+            welcome();
             orderedDeltas();
             polish();
             run();
@@ -44,6 +47,54 @@ public final class CoreUnitTests {
                 for (var p:paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(p);
             }
         }
+    }
+
+    private static void welcome() throws IOException {
+        var file=ROOT.resolve("welcome/KnoxQuest/prefs.json");
+        var prefs=ClientPrefs.load(file);
+        eq(false,prefs.welcomeSeen);
+        prefs.openWelcome(false);
+        eq(true,prefs.welcomeOpen); eq(true,prefs.dismissWelcome()); eq(false,prefs.dismissWelcome());
+        prefs.save(file); prefs=ClientPrefs.load(file);
+        eq(true,prefs.welcomeSeen); prefs.openWelcome(false); eq(false,prefs.welcomeOpen); passed++;
+        for (String lang:List.of("EN","RU")) {
+            var strings=MiniJson.parseObject(Files.readString(ROOT.resolve("media/lua/shared/Translate/"+lang+"/IG_UI.json")));
+            prefs.openWelcome(true); eq(true,prefs.welcomeOpen); eq(true,prefs.welcomeSeen);
+            for (String key:ClientPrefs.TOGGLE_KEYS) {
+                prefs.toggleKey=key;
+                String text=prefs.withToggleKey((String)strings.get("IGUI_KnoxQuest_WelcomeNavigationText"));
+                eq(true,text.startsWith(key+" ")); eq(false,text.contains("{key}"));
+            }
+            eq(true,prefs.dismissWelcome()); eq(false,prefs.dismissWelcome()); passed++;
+        }
+    }
+
+    private static void alignment() {
+        var sink=new MotionFxTests.RecordingDraw();
+        for (float scale:ClientPrefs.SCALES) for (int base:List.of(16,20,24,32)) {
+            for (var glyph:IconGlyphs.Glyph.values()) {
+                sink.reset();
+                float size=base;
+                IconGlyphs.draw(sink,glyph,80,60,size,-1,1/scale);
+                if (Math.abs(sink.maxX+sink.minX-160)>.05f || Math.abs(sink.maxY+sink.minY-120)>.05f
+                        || sink.maxX-sink.minX>size || sink.maxY-sink.minY>size)
+                    throw new AssertionError("Off-center glyph: "+glyph+" at "+size+" x "+scale);
+            }
+        }
+        passed++;
+        for (String shape:QuestModel.SHAPES) for (float size:List.of(.75f,1f,1.5f,2f)) {
+            float radius=34*size, side=NodeShape.iconSize(shape,radius,.68f,2);
+            float dx=NodeShape.cornerX(shape,radius);
+            eq(true,dx-7>radius && dx+7<=radius+20 && side>0 && side<=1.36f*radius);
+            if (shape.equals("none")) continue;
+            for (int i=0;i<360;i++) {
+                float x=(float)Math.cos(Math.toRadians(i)),y=(float)Math.sin(Math.toRadians(i));
+                float edge=radius*NodeShape.rim(shape,x,y,radius);
+                if (side/2/Math.max(Math.abs(x),Math.abs(y))+1>edge)
+                    throw new AssertionError("Sprite crosses "+shape+" rim at "+i);
+            }
+        }
+        passed++;
     }
 
     private static void orderedDeltas() {

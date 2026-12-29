@@ -303,7 +303,7 @@ final class EditorInspector {
         if (a.hit(x,top,end-x,bottom-top)) scroll=clamp(scroll-a.wheel*52,0,limit);
         y=top-scroll;
         a.blocked=a.my<top || a.my>=bottom;
-        a.d.pushClipRect(x,top,end,bottom,true);
+        a.d.pushClipRect(x,top,end+a.pixel,bottom,true);
         try {
             switch (page) {
                 case "text" -> questText();
@@ -461,7 +461,7 @@ final class EditorInspector {
         offset=clamp(offset-a.wheel*row,0,extent);
         String detail=ui("PickHint");
         if (matches.isEmpty()) a.text(left,top+14,a.sub,ui("NoResults"));
-        a.d.pushClipRect(left,top,right,bottom,true);
+        a.d.pushClipRect(left,top,right+a.pixel,bottom,true);
         try {
             for (int i=(int)(offset/row)*cols;i<matches.size();i++) {
                 float py=top+(i/cols)*row-offset, px=left+(i%cols)*step;
@@ -470,11 +470,12 @@ final class EditorInspector {
                 boolean selected=id.equals(current), hover=a.my>=top && a.my<bottom && a.hit(px,py,step-10,row-6);
                 a.box(px,py,step-10,row-6,hover || selected?a.card:a.panel,selected?a.brass:hover?a.ink:a.rim);
                 float tx=px+10;
-                if (sprites) { slot(id,px+5,py+5,48); tx=px+63; }
+                float mid=py+(row-6)/2;
+                if (sprites) { slot(id,px+5,mid-24,48); tx=px+63; }
                 if (shapes) { shape(id,px+26,py+26); tx=px+53; }
                 float space=step-30-(tx-px);
-                a.write(a.bold,tx,py+(sprites?7:4),selected?a.brass:a.ink,a.shorten(a.bold,name,space));
-                a.small(tx,py+(sprites?32:27),a.sub,a.shorten(a.label,id,space));
+                a.write(a.bold,tx,mid-21,selected?a.brass:a.ink,a.shorten(a.bold,name,space));
+                a.small(tx,mid+4,a.sub,a.shorten(a.label,id,space));
                 if (hover) detail=name+"   /   "+id;
                 if (a.pressed(hover)) { choose(id); return; }
             }
@@ -783,7 +784,7 @@ final class EditorInspector {
             return;
         }
         if (count==0) { a.text(left+width+28,top+8,a.sub,ui("Empty")); return; }
-        a.d.pushClipRect(left,first,left+width,last,true);
+        a.d.pushClipRect(left,first,left+width+a.pixel,last,true);
         try {
             for (int i=(int)(listScroll/56);i<count;i++) {
                 float py=first+i*56-listScroll;

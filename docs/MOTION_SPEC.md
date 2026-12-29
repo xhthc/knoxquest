@@ -8,7 +8,7 @@ Status: `[OFFLINE-VERIFIED]` (unit tests and native Intel Arc B580 OpenGL captur
 | --- | --- | --- |
 | `SpringMotion` | Exact closed-form critically damped springs (`Spring1D`, `Spring2D`), `damp`, easing curves, `dt` clamp (`0..0.05s`) | 0 allocations/frame |
 | `QuestFxLayer` | Fixed 32-slot Struct-of-Arrays ring buffer: shape-matched completion pulses + ticks, claim slot confirm flash, node unlock reveal, capped edge chain flow, toast motion + 2 px hairline timer | 0 allocations/frame |
-| `IconGlyphs` | 25 pixel-snapped (`floor(x) + 0.5`) vector glyphs (`1.5 px` optical stroke at `20 px`, scales `85%..125%`) | 0 allocations/frame |
+| `IconGlyphs` | [OFFLINE-VERIFIED] 25 vector glyphs with paired edges snapped around the same center (`1.5 px` stroke at `20 px`, scales `85%..125%`) | 0 allocations/frame |
 | `FxDraw` / `ImGuiFx` | Primitive drawing sink + single reusable `ImDrawList` adapter (`fxDraw.bind(d)`) | 0 allocations/frame |
 
 ## 2. Hard Invariants
@@ -38,7 +38,7 @@ railWidth = railSpring.step(expand ? RAIL : TAB, dt, reduced);
 ### C. Vector glyphs
 ```java
 var g = IconGlyphs.fromToolName(name);
-if (g != null) IconGlyphs.draw(fxDraw.bind(d), g, x, y, 20f, c);
+if (g != null) IconGlyphs.draw(fxDraw.bind(d), g, x, y, 20f, c, pixel);
 ```
 
 ### D. Graph edge flow, unlock scale & world-space pulses (`FieldAtlas.java:graph()` / `edge()` / `drawNode()`)

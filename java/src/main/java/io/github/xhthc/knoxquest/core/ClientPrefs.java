@@ -12,6 +12,14 @@ public final class ClientPrefs {
     public static final List<String> PATTERNS=List.of("none","grid","tile");
     public static final List<String> TOGGLE_KEYS=List.of("F9","K","J","F8","Home");
     public String toggleKey="F9";
+    public boolean welcomeSeen, welcomeOpen;
+    public void openWelcome(boolean manual) { welcomeOpen=manual || !welcomeSeen; }
+    public boolean dismissWelcome() {
+        if (!welcomeOpen) return false;
+        welcomeOpen=false; welcomeSeen=true;
+        return true;
+    }
+    public String withToggleKey(String text) { return text.replace("{key}",toggleKey); }
     public boolean showReplacedPacks, hideVanilla, allowInMainMenu=true;
     public static final List<String> NOTIFICATIONS=List.of("toast","chat","off"), HUD_MODES=List.of("full","titles_only","hidden");
     public String themePreset=THEMES.getFirst(), showLabelsMode="hover", edgeStyle="orthogonal", lang="AUTO";
@@ -39,6 +47,7 @@ public final class ClientPrefs {
         try {
             var m=MiniJson.parseObject(Files.readString(file));
             var p=new ClientPrefs();
+            p.welcomeSeen=Boolean.TRUE.equals(m.get("welcomeSeen"));
             if (m.get("toggleKey") instanceof String key && TOGGLE_KEYS.contains(key)) p.toggleKey=key;
             p.showReplacedPacks=Boolean.TRUE.equals(m.get("showReplacedPacks"));
             p.hideVanilla=Boolean.TRUE.equals(m.get("hideVanilla"));
@@ -93,9 +102,9 @@ public final class ClientPrefs {
                  "showLabelsMode":"%s","edgeStyle":"%s","reducedMotion":%s,"lang":"%s","autoPinLimit":%s,
                  "canvasPattern":"%s","canvasOpacity":%s,"toggleKey":"%s","showReplacedPacks":%s,"hideVanilla":%s,
                  "pinnedHudPos":{"x":%s,"y":%s},"pinnedHudMode":"%s","pinnedHudScale":%s,"notificationStyle":"%s",
-                 "pauseInSingleplayer":%s,"suppressAllAutoclaim":%s,"allowInMainMenu":%s}
+                 "pauseInSingleplayer":%s,"suppressAllAutoclaim":%s,"allowInMainMenu":%s,"welcomeSeen":%s}
                 """.formatted(themePreset,uiScale,sidebarPinned,groups,showLabelsMode,edgeStyle,reducedMotion,lang,autoPinLimit,
-                        canvasPattern,canvasOpacity,toggleKey,showReplacedPacks,hideVanilla,x,y,pinnedHudMode,pinnedHudScale,notificationStyle,pauseInSingleplayer,suppressAllAutoclaim,allowInMainMenu);
+                        canvasPattern,canvasOpacity,toggleKey,showReplacedPacks,hideVanilla,x,y,pinnedHudMode,pinnedHudScale,notificationStyle,pauseInSingleplayer,suppressAllAutoclaim,allowInMainMenu,welcomeSeen);
         Files.createDirectories(file.getParent());
         Path tmp=Files.createTempFile(file.getParent(),"prefs-",".tmp");
         try {

@@ -438,12 +438,15 @@ final class AtlasEditor {
         a.box(a.right,0,a.w-a.right,a.h,a.panel,a.rim);
         float x=a.left+9;
         var actions=mp || offline?List.of("Undo","Redo","Validate","Save","Publish","Log","More"):List.of("Undo","Redo","Validate","Save","Log","More");
-        float spare=a.right-x-83;
+        float spare=a.right-x-83,labels=0;
+        for (String name:actions) labels+=a.width(name.equals("Save") && session.dirty()?a.bold:a.font,ui(name));
+        float padding=min(27,(spare-labels)/actions.size());
         for (String name:actions) {
-            String text=ui(name); float width=min(spare/(actions.size()-actions.indexOf(name)),a.width(text)+27);
+            boolean active=name.equals("Save") && session.dirty();
+            String text=ui(name); float width=padding<13?spare/(actions.size()-actions.indexOf(name)):a.width(active?a.bold:a.font,text)+padding;
             boolean enabled=!disabled(name) && !loading && (pending==null || !name.equals("Save")) && (!name.equals("Publish") || !token.isEmpty() && !session.dirty());
             if (disabled(name) && a.hit(x,10,width-5,34)) a.worldHint();
-            if (a.button(x,10,width-5,34,text,name.equals("Save") && session.dirty(),enabled)) {
+            if (a.button(x,10,width-5,34,text,active,enabled)) {
                 if (name.equals("More")) {
                     if (mp) open("","","Load","Packs","Transfer","SaveCopy","Export","Exit");
                     else if (offline) open("","","Packs","Transfer","SaveCopy","Export","Grant","Revoke","Inspect","Exit");

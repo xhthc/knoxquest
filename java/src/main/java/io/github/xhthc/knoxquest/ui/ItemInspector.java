@@ -273,7 +273,7 @@ final class ItemInspector {
                 if (output==null && recipe.outputs().stream().anyMatch(o->o.mapping()==Mapping.UNKNOWN)) result=ui("UnknownResult");
                 if (output!=null && output.mapping()==Mapping.DEFAULT) result+=" ("+ui("DefaultResult")+")";
                 a.small(x+46,row+26,a.muted,a.shorten(a.label,result,width-84));
-                a.text(end-20,row+13,a.sub,">"); a.rule(x,row+48,end);
+                a.glyph("Forward",end-16,row+23,a.sub); a.rule(x,row+48,end);
                 if (a.pressed(hot && hover==null)) {
                     nav.open(p.item,p.hint,1); nav.page().detail=true; nav.page().recipe=source.indexOf(recipe);
                 }

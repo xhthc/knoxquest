@@ -5,8 +5,7 @@ package io.github.xhthc.knoxquest.ui.fx;
  *
  * <p>All 25 glyphs are authored on a canonical {@code 24x24} optical grid with a {@code 1.5px}
  * nominal stroke at {@code 20px} size, scaling cleanly across {@code uiScale 85%..125%} and icon
- * sizes {@code 16px..32px}. Horizontal and vertical strokes snap to physical pixel centers
- * ({@code Math.floor(v) + 0.5f}) for razor-sharp rendering at 1366x768, 1920x1080, and 2560x1440.
+ * sizes {@code 16px..32px}. Snap paired edges by their distance from a common center.
  * Zero emoji, zero font fallbacks, and zero per-frame heap allocations.
  */
 public final class IconGlyphs {
@@ -97,68 +96,65 @@ public final class IconGlyphs {
         return Math.max(1.25f, Math.min(2.6f, w));
     }
 
-    /** Snaps a stroke coordinate to a physical pixel center ({@code floor(v) + 0.5f}). */
-    public static float snap(float v) {
-        return (float) Math.floor(v) + 0.5f;
-    }
-
-    private static float snapEdge(float v) {
-        return Math.round(v);
+    private static float span(float v,float pixel) {
+        return Math.round(v/pixel)*pixel;
     }
 
     /**
      * Draws {@code glyph} centered at {@code (cx, cy)} within a {@code size x size} bounding box.
      */
     public static void draw(FxDraw d, Glyph glyph, float cx, float cy, float size, int color) {
-        if (d == null || glyph == null || !Float.isFinite(cx) || !Float.isFinite(cy) || !Float.isFinite(size) || size <= 2.0f) {
+        draw(d,glyph,cx,cy,size,color,1);
+    }
+
+    public static void draw(FxDraw d, Glyph glyph, float cx, float cy, float size, int color, float pixel) {
+        if (d == null || glyph == null || !Float.isFinite(cx) || !Float.isFinite(cy) || !Float.isFinite(size) || size <= 2.0f
+                || !Float.isFinite(pixel) || pixel<=0) {
             return;
         }
         float u = size / BASE_VIEWBOX;
-        float t = strokeWeight(size);
+        float t = strokeWeight(size/pixel)*pixel;
         switch (glyph) {
-            case GIFT -> drawGift(d, cx, cy, u, t, color);
+            case GIFT -> drawGift(d, cx, cy, u, t, color, pixel);
             case PIN -> drawPin(d, cx, cy, u, t, color, false);
             case PIN_FILLED -> drawPin(d, cx, cy, u, t, color, true);
             case SEARCH -> drawSearch(d, cx, cy, u, t, color);
             case TEAMS -> drawTeams(d, cx, cy, u, t, color);
-            case FILTER -> drawFilter(d, cx, cy, u, t, color);
+            case FILTER -> drawFilter(d, cx, cy, u, t, color, pixel);
             case INFO -> drawInfo(d, cx, cy, u, t, color);
-            case EMERGENCY -> drawEmergency(d, cx, cy, u, t, color);
+            case EMERGENCY -> drawEmergency(d, cx, cy, u, t, color, pixel);
             case SETTINGS -> drawSettings(d, cx, cy, u, t, color);
             case PENCIL -> drawPencil(d, cx, cy, u, t, color);
             case CLOSE -> drawClose(d, cx, cy, u, t, color);
             case CHEVRON_LEFT -> drawChevron(d, cx, cy, u, t, color, -1.0f);
             case CHEVRON_RIGHT -> drawChevron(d, cx, cy, u, t, color, 1.0f);
-            case LOCK -> drawLock(d, cx, cy, u, t, color);
+            case LOCK -> drawLock(d, cx, cy, u, t, color, pixel);
             case CHECK -> drawCheck(d, cx, cy, u, t, color);
             case LINK -> drawLink(d, cx, cy, u, t, color);
             case UNDO -> drawHistoryArrow(d, cx, cy, u, t, color, -1.0f);
             case REDO -> drawHistoryArrow(d, cx, cy, u, t, color, 1.0f);
-            case SAVE -> drawSave(d, cx, cy, u, t, color);
-            case FOLDER -> drawFolder(d, cx, cy, u, t, color);
-            case EXPORT_ICON -> drawTransfer(d, cx, cy, u, t, color, true);
-            case IMPORT_ICON -> drawTransfer(d, cx, cy, u, t, color, false);
+            case SAVE -> drawSave(d, cx, cy, u, t, color, pixel);
+            case FOLDER -> drawFolder(d, cx, cy, u, t, color, pixel);
+            case EXPORT_ICON -> drawTransfer(d, cx, cy, u, t, color, true, pixel);
+            case IMPORT_ICON -> drawTransfer(d, cx, cy, u, t, color, false, pixel);
             case MAP_PIN -> drawMapPin(d, cx, cy, u, t, color);
-            case RECIPE_BOOK -> drawRecipeBook(d, cx, cy, u, t, color);
+            case RECIPE_BOOK -> drawRecipeBook(d, cx, cy, u, t, color, pixel);
             case COMPASS -> drawCompass(d, cx, cy, u, t, color);
         }
     }
 
-    private static void drawGift(FxDraw d, float cx, float cy, float u, float t, int c) {
-        float xMid = snap(cx);
-        float lidTop = snap(cy - 4.0f * u);
-        float lidBot = snap(cy - 0.5f * u);
-        float bodyBot = snap(cy + 8.5f * u);
-        // Lid and lower gift box.
-        d.rect(snap(cx - 8.5f * u), lidTop, snap(cx + 8.5f * u), lidBot, c, 0.0f, t);
-        d.rect(snap(cx - 7.0f * u), lidBot, snap(cx + 7.0f * u), bodyBot, c, 0.0f, t);
-        // Vertical ribbon.
-        d.line(xMid, lidTop, xMid, bodyBot, c, t);
-        // Symmetrical geometric bow loops.
-        float bowR = Math.max(2.0f, 2.5f * u);
-        float bowY = lidTop - bowR * 0.85f;
-        d.circle(xMid - bowR * 1.05f, bowY, bowR, c, 14, t * 0.9f);
-        d.circle(xMid + bowR * 1.05f, bowY, bowR, c, 14, t * 0.9f);
+    private static void drawGift(FxDraw d, float cx, float cy, float u, float t, int c, float pixel) {
+        float lid=span(8.5f*u,pixel), body=span(7*u,pixel), top=cy-span(4*u,pixel);
+        float bow=2.65f*u;
+        d.circle(cx-bow,cy-lid+bow,bow,c,16,t*.9f);
+        d.circle(cx+bow,cy-lid+bow,bow,c,16,t*.9f);
+        d.rect(cx-lid,top,cx+lid,cy+.5f,c,0,t);
+        d.pathLineTo(cx-body,cy);
+        d.pathLineTo(cx-body,cy+lid);
+        d.pathLineTo(cx+body,cy+lid);
+        d.pathLineTo(cx+body,cy);
+        d.pathStroke(c,false,t);
+        d.line(cx,top,cx,cy+lid,c,t);
     }
 
     private static void drawPin(FxDraw d, float cx, float cy, float u, float t, int c, boolean filled) {
@@ -192,49 +188,41 @@ public final class IconGlyphs {
     }
 
     private static void drawSearch(FxDraw d, float cx, float cy, float u, float t, int c) {
-        float gx = cx - 1.8f * u;
-        float gy = cy - 1.8f * u;
+        float gx = cx - 2.0f * u;
+        float gy = cy - 2.0f * u;
         float r = 6.0f * u;
         d.circle(gx, gy, r, c, 24, t);
         float join = r * 0.7071f;
-        d.line(gx + join, gy + join, cx + 8.2f * u, cy + 8.2f * u, c, t * 1.15f);
+        d.line(gx + join-.5f, gy + join-.5f, cx + 8*u, cy + 8*u, c, t * 1.15f);
     }
 
     private static void drawTeams(FxDraw d, float cx, float cy, float u, float t, int c) {
         // Primary member (left-center)
-        float lx = snap(cx - 2.6f * u);
-        float ly = cy - 3.6f * u;
-        d.circle(lx, ly, 2.9f * u, c, 18, t);
-        float shTop = snap(cy + 2.0f * u);
-        float shBot = snap(cy + 8.0f * u);
-        d.pathLineTo(snap(lx - 5.4f * u), shBot);
-        d.pathLineTo(snap(lx - 4.8f * u), snap(cy + 3.2f * u));
-        d.pathLineTo(snap(lx - 2.4f * u), shTop);
-        d.pathLineTo(snap(lx + 2.4f * u), shTop);
-        d.pathLineTo(snap(lx + 4.8f * u), snap(cy + 3.2f * u));
-        d.pathLineTo(snap(lx + 5.4f * u), shBot);
+        float lx=cx-3.4f*u, shTop=cy+1.5f*u, shBot=cy+7.5f*u;
+        d.circle(lx,cy-4.3f*u,3.2f*u,c,20,t);
+        d.pathLineTo(lx-5.4f*u,shBot);
+        d.pathLineTo(lx-5.4f*u,cy+3.2f*u);
+        d.pathLineTo(lx-2.4f*u,shTop);
+        d.pathLineTo(lx+2.4f*u,shTop);
+        d.pathLineTo(lx+5.4f*u,cy+3.2f*u);
+        d.pathLineTo(lx+5.4f*u,shBot);
         d.pathStroke(c, false, t);
 
         // Secondary teammate (right-back)
-        float rx = snap(cx + 5.0f * u);
-        float ry = cy - 2.8f * u;
-        d.circle(rx, ry, 2.3f * u, c, 16, t * 0.92f);
-        d.pathLineTo(snap(rx - 0.6f * u), snap(cy + 2.2f * u));
-        d.pathLineTo(snap(rx + 2.4f * u), snap(cy + 2.2f * u));
-        d.pathLineTo(snap(rx + 4.2f * u), snap(cy + 4.0f * u));
-        d.pathLineTo(snap(rx + 4.4f * u), shBot);
+        float rx=cx+4.4f*u;
+        d.circle(rx,cy-3.2f*u,2.7f*u,c,16,t*.92f);
+        d.pathLineTo(rx-.6f*u,cy+1.8f*u);
+        d.pathLineTo(rx+2*u,cy+1.8f*u);
+        d.pathLineTo(rx+4.4f*u,cy+3.6f*u);
+        d.pathLineTo(rx+4.4f*u,shBot);
         d.pathStroke(c, false, t * 0.92f);
     }
 
-    private static void drawFilter(FxDraw d, float cx, float cy, float u, float t, int c) {
-        float topY = snap(cy - 7.5f * u);
-        float neckY = snap(cy + 0.5f * u);
-        float leftTop = snap(cx - 8.5f * u);
-        float rightTop = snap(cx + 8.5f * u);
-        float leftNeck = snap(cx - 2.0f * u);
-        float rightNeck = snap(cx + 2.0f * u);
-        float botLeft = snap(cy + 8.5f * u);
-        float botRight = snap(cy + 6.0f * u);
+    private static void drawFilter(FxDraw d, float cx, float cy, float u, float t, int c, float pixel) {
+        float half=span(8*u,pixel), neck=span(2.2f*u,pixel);
+        float topY=cy-half, neckY=cy+.5f*u;
+        float leftTop=cx-half,rightTop=cx+half,leftNeck=cx-neck,rightNeck=cx+neck;
+        float botLeft=cy+half,botRight=cy+half-2.5f*u;
 
         d.pathLineTo(leftTop, topY);
         d.pathLineTo(rightTop, topY);
@@ -248,28 +236,23 @@ public final class IconGlyphs {
     private static void drawInfo(FxDraw d, float cx, float cy, float u, float t, int c) {
         // Pure-vector outer circle + crisp stem + top dot (zero font dependency).
         d.circle(cx, cy, 8.8f * u, c, 28, t);
-        float x = snap(cx);
-        d.line(x, snap(cy - 0.8f * u), x, snap(cy + 5.0f * u), c, t * 1.15f);
-        float dotHalf = Math.max(0.85f, t * 0.62f);
-        float dotY = snapEdge(cy - 4.0f * u);
-        d.rectFilled(snapEdge(cx) - dotHalf, dotY - dotHalf, snapEdge(cx) + dotHalf, dotY + dotHalf, c, 0.0f);
+        d.line(cx,cy-.8f*u,cx,cy+5*u,c,t*1.15f);
+        float dotHalf=Math.max(.85f,t*.62f),dotY=cy-4*u;
+        d.rectFilled(cx-dotHalf,dotY-dotHalf,cx+dotHalf,dotY+dotHalf,c,0);
     }
 
-    private static void drawEmergency(FxDraw d, float cx, float cy, float u, float t, int c) {
-        float boxTop = snap(cy - 5.0f * u);
-        float boxBot = snap(cy + 8.0f * u);
-        float left = snap(cx - 9.0f * u);
-        float right = snap(cx + 9.0f * u);
+    private static void drawEmergency(FxDraw d, float cx, float cy, float u, float t, int c, float pixel) {
+        float half=span(9*u,pixel),height=span(8*u,pixel),handle=span(3.6f*u,pixel);
+        float boxTop=cy-span(5*u,pixel),boxBot=cy+height,left=cx-half,right=cx+half;
         // Medkit body + top handle.
         d.rect(left, boxTop, right, boxBot, c, 0.0f, t);
-        d.pathLineTo(snap(cx - 3.6f * u), boxTop);
-        d.pathLineTo(snap(cx - 3.6f * u), snap(cy - 8.2f * u));
-        d.pathLineTo(snap(cx + 3.6f * u), snap(cy - 8.2f * u));
-        d.pathLineTo(snap(cx + 3.6f * u), boxTop);
+        d.pathLineTo(cx-handle,boxTop);
+        d.pathLineTo(cx-handle,cy-height);
+        d.pathLineTo(cx+handle,cy-height);
+        d.pathLineTo(cx+handle,boxTop);
         d.pathStroke(c, false, t);
         // Centered tactical medical cross.
-        float midX = snap(cx);
-        float midY = snap(cy + 1.5f * u);
+        float midX=cx, midY=(boxTop+boxBot)/2;
         float arm = 3.6f * u;
         d.line(midX - arm, midY, midX + arm, midY, c, t * 1.15f);
         d.line(midX, midY - arm, midX, midY + arm, c, t * 1.15f);
@@ -323,31 +306,30 @@ public final class IconGlyphs {
         d.pathStroke(c, false, t * 1.08f);
     }
 
-    private static void drawLock(FxDraw d, float cx, float cy, float u, float t, int c) {
-        float bodyTop = snap(cy - 1.0f * u);
-        float bodyBot = snap(cy + 8.5f * u);
-        float left = snap(cx - 7.0f * u);
-        float right = snap(cx + 7.0f * u);
+    private static void drawLock(FxDraw d, float cx, float cy, float u, float t, int c, float pixel) {
+        float half=span(7*u,pixel),height=span(8.5f*u,pixel);
+        float bodyTop=cy-span(u,pixel),bodyBot=cy+height;
         // Shackle arch (clean U-shape polyline).
-        float shR = 4.2f * u;
-        float archY = cy - 4.2f * u;
-        d.pathLineTo(snap(cx - shR), bodyTop);
+        float shR=span(4.2f*u,pixel), archY=cy-height+shR;
+        d.pathLineTo(cx-shR,bodyTop);
         for (int i = 0; i <= 10; i++) {
             double a = Math.PI + (Math.PI * i / 10.0);
             d.pathLineTo(cx + (float) Math.cos(a) * shR, archY + (float) Math.sin(a) * shR);
         }
-        d.pathLineTo(snap(cx + shR), bodyTop);
+        d.pathLineTo(cx+shR,bodyTop);
         d.pathStroke(c, false, t);
         // Padlock body + crisp keyhole stem.
-        d.rect(left, bodyTop, right, bodyBot, c, 0.0f, t);
-        float midX = snap(cx);
-        d.line(midX, snap(cy + 2.2f * u), midX, snap(cy + 5.6f * u), c, t * 1.15f);
+        d.rect(cx-half,bodyTop,cx+half,bodyBot,c,0,t);
+        float mid=(bodyTop+bodyBot)/2;
+        d.line(cx,mid-1.7f*u,cx,mid+1.7f*u,c,t*1.15f);
     }
 
     private static void drawCheck(FxDraw d, float cx, float cy, float u, float t, int c) {
-        d.pathLineTo(cx - 7.4f * u, cy + 0.4f * u);
-        d.pathLineTo(cx - 2.2f * u, cy + 5.8f * u);
-        d.pathLineTo(cx + 7.8f * u, cy - 5.6f * u);
+        d.pathLineTo(cx - 7.6f * u, cy + 0.3f * u);
+        // Bevel the join so its miter cannot extend below the intended baseline.
+        d.pathLineTo(cx - 2.5f * u, cy + 5.7f * u);
+        d.pathLineTo(cx - 1.9f * u, cy + 5.7f * u);
+        d.pathLineTo(cx + 7.6f * u, cy - 5.7f * u);
         d.pathStroke(c, false, t * 1.15f);
     }
 
@@ -380,9 +362,9 @@ public final class IconGlyphs {
 
     private static void drawHistoryArrow(FxDraw d, float cx, float cy, float u, float t, int c, float dir) {
         // dir = -1 for UNDO (points left), dir = +1 for REDO (points right).
-        float topY = snap(cy - 3.6f * u);
-        float botY = snap(cy + 6.4f * u);
-        float headX = cx + dir * 7.6f * u;
+        float topY = cy - 3.1f * u;
+        float botY = cy + 6.9f * u;
+        float headX = cx + dir * 8.0f * u;
         float curveX = cx - dir * 3.0f * u;
         float midY = (topY + botY) * 0.5f;
         float r = (botY - topY) * 0.5f;
@@ -404,11 +386,9 @@ public final class IconGlyphs {
         d.pathStroke(c, false, t);
     }
 
-    private static void drawSave(FxDraw d, float cx, float cy, float u, float t, int c) {
-        float x1 = snap(cx - 8.0f * u);
-        float y1 = snap(cy - 8.0f * u);
-        float x2 = snap(cx + 8.0f * u);
-        float y2 = snap(cy + 8.0f * u);
+    private static void drawSave(FxDraw d, float cx, float cy, float u, float t, int c, float pixel) {
+        float half=span(8*u,pixel),label=span(4.8f*u,pixel);
+        float x1=cx-half,y1=cy-half,x2=cx+half,y2=cy+half;
         float cut = 3.6f * u;
         // Chamfered outer diskette contour.
         d.pathLineTo(x1, y1);
@@ -418,31 +398,26 @@ public final class IconGlyphs {
         d.pathLineTo(x1, y2);
         d.pathStroke(c, true, t);
         // Top metal shutter + bottom label area.
-        d.rect(snap(cx - 4.4f * u), y1, snap(cx + 2.8f * u), snap(cy - 2.6f * u), c, 0.0f, t * 0.9f);
-        d.rect(snap(cx - 4.8f * u), snap(cy + 1.6f * u), snap(cx + 4.8f * u), y2, c, 0.0f, t * 0.9f);
+        d.rect(cx-4.4f*u,y1,cx+2.8f*u,cy-2.6f*u,c,0,t*.9f);
+        d.rect(cx-label,cy+1.6f*u,cx+label,y2,c,0,t*.9f);
     }
 
-    private static void drawFolder(FxDraw d, float cx, float cy, float u, float t, int c) {
-        float x1 = snap(cx - 8.8f * u);
-        float x2 = snap(cx + 8.8f * u);
-        float yTop = snap(cy - 7.0f * u);
-        float yStep = snap(cy - 4.2f * u);
-        float yBot = snap(cy + 7.4f * u);
+    private static void drawFolder(FxDraw d, float cx, float cy, float u, float t, int c, float pixel) {
+        float half=span(8.8f*u,pixel),height=span(7.2f*u,pixel);
+        float x1=cx-half,x2=cx+half,yTop=cy-height,yStep=cy-span(4.2f*u,pixel),yBot=cy+height;
         d.pathLineTo(x1, yTop);
-        d.pathLineTo(snap(cx - 2.2f * u), yTop);
-        d.pathLineTo(snap(cx - 0.2f * u), yStep);
+        d.pathLineTo(cx-2.5f*u,yTop);
+        d.pathLineTo(cx,yStep);
         d.pathLineTo(x2, yStep);
         d.pathLineTo(x2, yBot);
         d.pathLineTo(x1, yBot);
         d.pathStroke(c, true, t);
     }
 
-    private static void drawTransfer(FxDraw d, float cx, float cy, float u, float t, int c, boolean exportUp) {
+    private static void drawTransfer(FxDraw d, float cx, float cy, float u, float t, int c, boolean exportUp, float pixel) {
         // Bottom open U-tray.
-        float x1 = snap(cx - 8.0f * u);
-        float x2 = snap(cx + 8.0f * u);
-        float trayTop = snap(cy + 2.2f * u);
-        float trayBot = snap(cy + 8.2f * u);
+        float half=span(8*u,pixel);
+        float x1=cx-half,x2=cx+half,trayTop=cy+2.2f*u,trayBot=cy+half;
         d.pathLineTo(x1, trayTop);
         d.pathLineTo(x1, trayBot);
         d.pathLineTo(x2, trayBot);
@@ -450,10 +425,9 @@ public final class IconGlyphs {
         d.pathStroke(c, false, t);
 
         // Vertical arrow shaft + directional head.
-        float xMid = snap(cx);
-        float yTop = snap(cy - 8.2f * u);
-        float yBot = snap(cy + 3.2f * u);
+        float xMid=cx,yTop=cy-half,yBot=cy+3.2f*u;
         d.line(xMid, yTop, xMid, yBot, c, t);
+        if (!exportUp) d.line(xMid-t/2,yTop,xMid+t/2,yTop,c,t);
         float wing = 3.8f * u;
         if (exportUp) {
             d.pathLineTo(xMid - wing, yTop + wing);
@@ -475,26 +449,22 @@ public final class IconGlyphs {
             double a = (-Math.PI * 0.18) + (Math.PI * 1.36) * (i / 14.0);
             d.pathLineTo(cx + (float) Math.cos(a) * r, headY - (float) Math.sin(a) * r);
         }
-        d.pathLineTo(cx, cy + 9.0f * u);
+        d.pathLineTo(cx, cy + 8.8f * u);
         d.pathStroke(c, true, t);
         d.circle(cx, headY, 2.3f * u, c, 16, t * 0.92f);
     }
 
-    private static void drawRecipeBook(FxDraw d, float cx, float cy, float u, float t, int c) {
-        float x1 = snap(cx - 7.4f * u);
-        float x2 = snap(cx + 7.4f * u);
-        float y1 = snap(cy - 8.6f * u);
-        float y2 = snap(cy + 8.6f * u);
-        float spine = snap(cx - 4.0f * u);
+    private static void drawRecipeBook(FxDraw d, float cx, float cy, float u, float t, int c, float pixel) {
+        float half=span(7.8f*u,pixel),height=span(8.6f*u,pixel);
+        float x1=cx-half,x2=cx+half,y1=cy-height,y2=cy+height;
+        float spine=cx-span(3.9f*u,pixel);
         // Book cover + bound spine line.
         d.rect(x1, y1, x2, y2, c, 0.0f, t);
         d.line(spine, y1, spine, y2, c, t * 0.95f);
         // Top-right bookmark tab + two ruled text lines.
-        float markL = snap(cx + 2.2f * u);
-        float markR = snap(cx + 5.2f * u);
-        d.rectFilled(markL, y1, markR, snap(cy - 3.6f * u), c, 0.0f);
-        d.line(snap(cx - 1.4f * u), snap(cy + 0.6f * u), snap(cx + 4.8f * u), snap(cy + 0.6f * u), c, t * 0.85f);
-        d.line(snap(cx - 1.4f * u), snap(cy + 4.0f * u), snap(cx + 3.2f * u), snap(cy + 4.0f * u), c, t * 0.85f);
+        d.rectFilled(cx+1.6f*u,y1,cx+4.4f*u,cy-3.6f*u,c,0);
+        d.line(cx-u,cy+.6f*u,cx+4.8f*u,cy+.6f*u,c,t*.85f);
+        d.line(cx-u,cy+4*u,cx+3.2f*u,cy+4*u,c,t*.85f);
     }
 
     private static void drawCompass(FxDraw d, float cx, float cy, float u, float t, int c) {
@@ -502,8 +472,7 @@ public final class IconGlyphs {
         d.circle(cx, cy, r, c, 28, t);
         // Crisp 4 cardinal calibration ticks on the inner bezel.
         float tickIn = r - 1.8f * u;
-        float xMid = snap(cx);
-        float yMid = snap(cy);
+        float xMid=cx, yMid=cy;
         d.line(xMid, cy - r, xMid, cy - tickIn, c, t * 0.85f);
         d.line(xMid, cy + r, xMid, cy + tickIn, c, t * 0.85f);
         d.line(cx - r, yMid, cx - tickIn, yMid, c, t * 0.85f);

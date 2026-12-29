@@ -320,7 +320,7 @@ public final class MotionFxTests {
         }
     }
 
-    private static final class RecordingDraw implements FxDraw {
+    static final class RecordingDraw implements FxDraw {
         int primitives;
         boolean allFinite = true;
         float minX = Float.POSITIVE_INFINITY;
