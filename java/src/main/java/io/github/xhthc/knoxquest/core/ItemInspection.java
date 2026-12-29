@@ -54,6 +54,11 @@ public final class ItemInspection {
         }
         return places.isEmpty() && !spots.isEmpty()?unknown:String.join(", ",places);
     }
+    public static List<LootSpotInfo> visibleSpots(List<LootSpotInfo> spots,Function<LootSpotInfo,String> location,String unknown,boolean details) {
+        if (details || spots.size()<2) return spots;
+        var named=spots.stream().filter(s->!unknown.equals(location.apply(s))).toList();
+        return named.isEmpty()?spots:named;
+    }
     public static float anchor(float cursor,float size,float screen) {
         float pos=cursor+14;
         if (pos+size>screen-8) pos=cursor-14-size;
@@ -97,8 +102,12 @@ public final class ItemInspection {
 
     public static String fitTitle(String title,float max,ToDoubleFunction<String> width,BiFunction<String,Float,String> shorten) {
         int split=title.lastIndexOf(" (+");
-        if (split<0 || !title.endsWith(")")) return shorten.apply(title,max);
+        if (split<0) return shorten.apply(title,max);
+        int end=title.indexOf(')',split+3);
+        if (end<0) return shorten.apply(title,max);
         String suffix=title.substring(split);
+        // Keep trailing conditions when they fit. The full title remains available on hover.
+        if (end+1<title.length() && width.applyAsDouble(suffix)>=max) suffix=title.substring(split,end+1);
         return shorten.apply(title.substring(0,split),max-(float)width.applyAsDouble(suffix))+suffix;
     }
 

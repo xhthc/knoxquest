@@ -366,6 +366,13 @@ public final class CoreUnitTests {
             eq(false,shop.isBlank() || repair.isBlank() || place.apply("Parcel_ExtraSmall").isBlank() || place.apply("Present_ExtraSmall").isBlank());
             eq(shop+", "+repair,ItemInspection.previewPlaces(true,List.of(unknown,shop,unknown,repair),s->s,unknown));
             eq(unknown,ItemInspection.previewPlaces(false,List.of(unknown),s->s,unknown)); passed++;
+            var bank=new LootSpotInfo("BankDeposit",10);
+            var parcel=new LootSpotInfo("Parcel_ExtraSmall",10);
+            var mixed=List.of(bank,parcel);
+            eq(unknown,ItemInspection.location(bank,place));
+            eq(List.of(parcel),ItemInspection.visibleSpots(mixed,s->ItemInspection.location(s,place),unknown,false));
+            eq(mixed,ItemInspection.visibleSpots(mixed,s->ItemInspection.location(s,place),unknown,true));
+            eq(mixed,ItemInspection.visibleSpots(mixed,s->unknown,unknown,false)); passed++;
             var soap=new HashSet<String>();
             for (String key:List.of("GasStoreToiletries","GigamartBathing","GigamartToiletries","BathroomCounterMotel",
                     "SpaCounter","Bag_SurvivorBag","ChangeroomCounters","ClassroomMisc","ClassroomSecondaryMisc","DaycareCounter")) {
@@ -410,6 +417,15 @@ public final class CoreUnitTests {
         String title=ItemInspection.title(watch,book,k->book.optional(k,"EN"),id->"Gold wrist watch","");
         eq("Gold wrist watch (+15)",title);
         eq("Gold… (+15)",ItemInspection.fitTitle(title,11,String::length,(text,n)->text.substring(0,n.intValue()-1)+"…")); passed++;
+        var timed=new TaskSpec("snack",TaskType.EAT,"","","",1,false,false,List.of(),
+                Map.of("item","Base.Apple","items",List.of("Base.Pear","Base.Plum"),"window","20-4"));
+        String snack=ItemInspection.title(timed,book,k->book.optional(k,"EN"),id->"Very long localized fruit name","");
+        eq(true,snack.contains("20:00–4:00"));
+        for (int limit:List.of(14,32)) {
+            String row=ItemInspection.fitTitle(snack,limit,String::length,(text,n)->text.length()<=n?text:text.substring(0,n.intValue()-1)+"…");
+            eq(true,row.length()<=limit && row.contains("(+2)"));
+            if (limit==32) eq(true,row.contains("20:00–4:00"));
+        } passed++;
         task.put("labelKey","Tool");
         var custom=new PackLoader(Set.of()).load(ROOT,Map.of("example_pack",draft));
         eq("Prize",ItemInspection.title(custom.quests().get("ex_welcome").tasks().getFirst(),custom,k->custom.optional(k,"RU"),id->id,"")); passed++;

@@ -46,6 +46,7 @@ final class FieldAtlas {
         return null;
     }
     boolean menuEdit() { return prefs.menuEdit(inGame,multiplayer); }
+    private boolean canSubmit() { return store.active() && (store.previewOnly() || catalogReady); }
     boolean mayEdit(LiveProgressStore live) { return menuEdit() || inGame && live.canEdit() && live.ready(); }
     void worldHint() { hint=ui("EditorWorldOnly"); }
     Map<String,String> items=Map.of();
@@ -746,7 +747,7 @@ final class FieldAtlas {
             case GUIDE -> guide(x,y,width);
             case TEAMS -> teams(x,y,width,height-70);
             case EMERGENCY -> {
-                boolean live=store.active() && !s.profile().user().isEmpty();
+                boolean live=canSubmit() && !s.profile().user().isEmpty();
                 var items=book.emergency(); int previousOffset=emergencyOffset;
                 emergencyOffset=(int)clamp(emergencyOffset-wheel,0,max(0,items.size()-rows));
                 if (!Navigation.canTake(live,wheel,previousOffset,emergencyOffset)) {
@@ -840,7 +841,7 @@ final class FieldAtlas {
                         float tx=x+(choice?20:86);
                         text(tx,y+(choice?8:16),sub,shorten(name,end-152-tx));
                         if (hit(tx,y,end-152-tx,34)) hint=name+(r.teamReward()?"\n"+ui("TeamReward"):"");
-                        if (button(end-135,y+(choice?0:9),124,34,ui("Take"),false,store.active() && (!choice || selected>=0))) {
+                        if (button(end-135,y+(choice?0:9),124,34,ui("Take"),false,canSubmit() && (!choice || selected>=0))) {
                             if (!reduced) {
                                 int cols=(int)((width-30)/60);
                                 collectQuest=q; collectReward=r;
@@ -863,7 +864,7 @@ final class FieldAtlas {
         if (y==start) text(x+12,top+16,sub,ui("EmptyRewards"));
         rule(x,bottom+4,end);
         small(x,bottom+24,sub,shorten(label,ui("CollectTip"),width-246));
-        if (button(end-236,bottom+17,236,40,ui(chapterOnly?"SafeChapter":"Safe"),true,store.active() && safe))
+        if (button(end-236,bottom+17,236,40,ui(chapterOnly?"SafeChapter":"Safe"),true,canSubmit() && safe))
             store.claimAll(chapterOnly?chapter:null);
     }
     private void submitTeam(String command) {
@@ -1800,7 +1801,7 @@ final class FieldAtlas {
             case SKILL, STAGE, SURVIVE, VISIT -> q.repeatable();
             default -> false;
         };
-        boolean enabled=store.active() && !state.blocked() && (store.previewOnly()?check && state!=CLAIMED:manual && !done);
+        boolean enabled=canSubmit() && !state.blocked() && (store.previewOnly()?check && state!=CLAIMED:manual && !done);
         float end=x+width;
         boolean action=manual && (!done || enabled), stacked=action && width<380;
         if (action) {
@@ -1840,7 +1841,7 @@ final class FieldAtlas {
         else rule(x,y+66,x+width);
     }
     private float rewards(Quest q,float x,float y,float width,float bottom) {
-        var state=s.state(q.id()); boolean eligible=store.active() && state==COMPLETE_UNCLAIMED;
+        var state=s.state(q.id()); boolean eligible=canSubmit() && state==COMPLETE_UNCLAIMED;
         int cols=max(1,(int)((width+10)/62)),slot=0;
         for (var r:s.rewards(q)) {
             if (r.type()==RewardType.CHOICE) {

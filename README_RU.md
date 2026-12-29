@@ -136,10 +136,10 @@ powershell -ExecutionPolicy Bypass -File scripts/package_release.ps1 -FontsDir <
 
 | Файл v1.0.3 | SHA-256 |
 |---|---|
-| [ZIP для клиента](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/KnoxQuest-client-v1.0.3.zip) | `3268f275b3e4cccbe7860906dc918e520ac55fd69fc2cd7d4691521d8d55420c` |
+| [ZIP для клиента](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/KnoxQuest-client-v1.0.3.zip) | `0b858da9c33561a8a310874f65e447dce1737ee19671ccbff318f86152a6eea1` |
 | [ZIP для сервера](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/KnoxQuest-server-lua-only-v1.0.3.zip) | `3a782fa9d76e89fa8bc87cae41871b3bdf5457e330140697d10b22ace0a0f1b2` |
-| `KnoxQuest_Client.jar` | `a4797698cb5235ebe8b1cd43a5a95e4ea1328db902f29ef87f38e9c9734e1e05` |
-| [SHA256SUMS.txt](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/SHA256SUMS.txt) | `1b106a00e2bc00e67b63f29c6650a29251ced346ce08f14e66daf4228aa84ea6` |
+| `KnoxQuest_Client.jar` | `fa497f9f51d907b550ce4600c537b8f99e4af38f33ecba75ab48bea6d1489cc0` |
+| [SHA256SUMS.txt](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/SHA256SUMS.txt) | `b1f835a00f95603203d21f7eb6438ee5c8f3f562bf324a40a7197a5df4b65c39` |
 
 [Все версии](https://github.com/xhthc/knoxquest/releases) · [Контрольные суммы v1.0.2](https://github.com/xhthc/knoxquest/releases/download/v1.0.2/SHA256SUMS.txt)
 
@@ -150,8 +150,8 @@ powershell -ExecutionPolicy Bypass -File scripts/package_release.ps1 -FontsDir <
 | Нужен ли серверу ZombieBuddy? | Нет. Выделенному серверу достаточно архива с Lua. Каждому игроку нужны ZombieBuddy и клиентский ZIP. |
 | Можно ли добавить мод в старое сохранение или посреди вайпа? | На действующем сервере это ещё не проверяли. Сделайте резервную копию и испытайте мод на копии мира. Получите награду, сохраните мир, перезапустите сервер и проверьте прогресс после входа. |
 | Придётся ли снова одобрять JAR после правки заданий? | Нет. Задания хранятся в отдельных JSON. ZombieBuddy может снова запросить подтверждение при обновлении самого JAR. |
-| Работает ли мод с Project Viewpoint? | На обоих ПК книга загрузилась вместе с Viewpoint. В игре ещё нужно проверить клавиатуру, мышь, управление камерой и генерацию кадров. |
-| Как скрыть или заменить справочник из 97 заданий? | В настройках выберите «Скрыть встроенный справочник». Снимите флажок, чтобы вернуть справочник, даже если книга пуста. Авторы паков могут добавить `"replacesPacks": ["vanilla_b42"]` в `pack.json` или запустить `new_pack.py` с `--replace-vanilla`. Флажок «Показать заменённые пакеты» отменяет только автоматическую замену. |
+| Работает ли мод с Project Viewpoint? | На обоих ПК книга загрузилась вместе с Viewpoint. В игре ещё нужно проверить окно настроек Viewpoint, клавиатуру, мышь, управление камерой, генерацию кадров и производительность видеокарты. |
+| Как скрыть или заменить справочник из 97 заданий? | В настройках выберите «Скрыть встроенный справочник». Чтобы вернуть его, снимите флажок. Если справочник заменяет другой пак, включите ещё и «Показать заменённые пакеты». Авторы паков могут добавить `"replacesPacks": ["vanilla_b42"]` в `pack.json` или запустить `new_pack.py` с `--replace-vanilla`. |
 | Сохранится ли прогресс после смерти персонажа? | Да, если вернуться в тот же мир под тем же именем пользователя. Сервер помнит выполненные задания и уже выданные награды. Это проверили в симуляции сетевой игры. |
 
 ## Архитектура, известные проблемы и документация

@@ -136,10 +136,10 @@ If you install directly from `mod/42/`, remove `media/java/client/` and the `ZBV
 
 | v1.0.3 file | SHA-256 |
 |---|---|
-| [Client ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/KnoxQuest-client-v1.0.3.zip) | `3268f275b3e4cccbe7860906dc918e520ac55fd69fc2cd7d4691521d8d55420c` |
+| [Client ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/KnoxQuest-client-v1.0.3.zip) | `0b858da9c33561a8a310874f65e447dce1737ee19671ccbff318f86152a6eea1` |
 | [Server ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/KnoxQuest-server-lua-only-v1.0.3.zip) | `3a782fa9d76e89fa8bc87cae41871b3bdf5457e330140697d10b22ace0a0f1b2` |
-| `KnoxQuest_Client.jar` | `a4797698cb5235ebe8b1cd43a5a95e4ea1328db902f29ef87f38e9c9734e1e05` |
-| [SHA256SUMS.txt](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/SHA256SUMS.txt) | `1b106a00e2bc00e67b63f29c6650a29251ced346ce08f14e66daf4228aa84ea6` |
+| `KnoxQuest_Client.jar` | `fa497f9f51d907b550ce4600c537b8f99e4af38f33ecba75ab48bea6d1489cc0` |
+| [SHA256SUMS.txt](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/SHA256SUMS.txt) | `b1f835a00f95603203d21f7eb6438ee5c8f3f562bf324a40a7197a5df4b65c39` |
 
 [All releases](https://github.com/xhthc/knoxquest/releases) · [v1.0.2 checksums](https://github.com/xhthc/knoxquest/releases/download/v1.0.2/SHA256SUMS.txt)
 
@@ -150,8 +150,8 @@ If you install directly from `mod/42/`, remove `media/java/client/` and the `ZBV
 | Does the server need ZombieBuddy? | No. Use the Lua-only ZIP on the dedicated server. Each player needs ZombieBuddy and the client ZIP. |
 | Is it safe to add mid-wipe or to an existing save? | Live testing on existing worlds is pending. Back up the save and try a copy first. Check rewards, save, restart and reconnect before updating the live world. |
 | Will editing quests trigger another approval prompt? | No. Quest JSON lives outside the JAR. A new client JAR can require approval again. |
-| Does it work with Project Viewpoint? | Both clients loaded the book with Viewpoint. Input, camera control and Frame Generation still need in-game checks. |
-| How do I hide or replace the 97-quest guide? | Select **Hide built-in field guide** in Settings. Clear it to restore the guide, even if the book is empty. Pack authors can set `"replacesPacks": ["vanilla_b42"]` in `pack.json` or use `new_pack.py --replace-vanilla`. **Show replaced packs** only overrides automatic replacements. |
+| Does it work with Project Viewpoint? | Both clients loaded the book with Viewpoint. Its Settings window, input, camera control, Frame Generation and GPU performance still need in-game checks. |
+| How do I hide or replace the 97-quest guide? | Select **Hide built-in field guide** in Settings. To restore the guide, clear that checkbox. If another pack replaces the guide, also enable **Show replaced packs**. Pack authors can set `"replacesPacks": ["vanilla_b42"]` in `pack.json` or use `new_pack.py --replace-vanilla`. |
 | Does progress survive character death? | Yes, for the same username in the same world. The server keeps completions and reward claims across respawns. This passed a simulated multiplayer test. |
 
 ## Architecture, known issues and docs

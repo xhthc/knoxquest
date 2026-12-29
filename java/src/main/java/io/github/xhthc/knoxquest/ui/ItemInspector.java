@@ -196,7 +196,8 @@ final class ItemInspector {
         if (a.hit(x,y+15,44,44)) slot(p.item,1,"",p.hint,"",false);
         var lookup=ItemLookup.current;
         lookup.requestRecipes();
-        var index=lookup.index(); List<LootSpotInfo> spots=a.inGame?lookup.spots(p.item):List.of();
+        var index=lookup.index();
+        List<LootSpotInfo> spots=a.inGame?ItemInspection.visibleSpots(lookup.spots(p.item),this::location,ui("Place_Unknown"),a.details()):List.of();
         List<RecipeInfo> recipes=index==null?List.of():index.recipes(p.item),uses=index==null?List.of():index.uses(p.item);
         if (p.tab<0 && index!=null) p.tab=recipes.isEmpty()?2:0;
         float cell=(width-12)/3;

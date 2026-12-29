@@ -70,7 +70,7 @@ The MP draft limit is 1,048,576 UTF-16 code units including translations. MP use
 
 Run `python scripts/verify_vanilla.py PZ_INSTALL_DIR` with the path to the local game installation. It checks direct rewards, vanilla item names in both locales, and resource references with relative source paths and line numbers. Run `python scripts/test_validate.py` to check the language dictionaries and fixture separation without the game.
 
-Checked against the local 42.23.0 installation: 131 item and icon IDs under `media/scripts/generated/items/`, 13 crafting recipes under `recipes/`, 15 entities under `entities/`, `Water` and `Petrol` in `fluids.txt` and `base:outdoorsman` in `characters/character_traits.txt`. The 17 perk identifiers occur in `media/lua/shared/RadioCom/ISRadioInteractions.lua:109–145`. The animal definitions are in `Definitions/animal/CowDefinitions.lua:177` and `SheepDefinitions.lua:206`. The 538 keys in each language cover every pack reference.
+Checked against the local 42.23.0 installation: 132 item and icon IDs under `media/scripts/generated/items/`, 13 crafting recipes under `recipes/`, 15 entities under `entities/`, `Water` and `Petrol` in `fluids.txt` and `base:outdoorsman` in `characters/character_traits.txt`. The 17 perk identifiers occur in `media/lua/shared/RadioCom/ISRadioInteractions.lua:109–145`. The animal definitions are in `Definitions/animal/CowDefinitions.lua:177` and `SheepDefinitions.lua:206`. The guide has 541 keys in each language.
 
 Visit and reward centers match the town labels in `media/maps/Muldraugh, KY/worldmap-annotations.lua`. These are map coordinates. They make no promise about spawned loot, enemies or safe paths.
 
@@ -101,7 +101,7 @@ Example manifest for a separate, normally disabled demo directory `optional_demo
 
 `replacesPacks` is optional. List unique pack IDs. A pack cannot name itself. Only a pack with enabled quests can hide another pack. The client ignores missing targets. If the combined rules would hide every playable pack, the book shows them all. Priority still controls sort order.
 
-With two or more loaded packs, **Settings → Show replaced packs** restores packs hidden by `replacesPacks`. **Hide built-in field guide** takes precedence even when `vanilla_b42` is the only pack. Clear that checkbox to see the guide again. Both preferences are local to the client. Hidden packs stay in the server registry. Their IDs must remain unique, their progress and claims persist, and trackers and automatic grants still run. Bulk collection excludes hidden packs. Show the pack before editing it.
+**Settings → Hide built-in field guide** takes precedence even when `vanilla_b42` is the only pack. To restore the guide, clear that checkbox. If another pack replaces the guide, also enable **Show replaced packs**. Both preferences are local to the client. Hidden packs stay in the server registry. Their IDs must remain unique, their progress and claims persist, and trackers and automatic grants still run. Bulk collection excludes hidden packs. Show the pack before editing it.
 
 ### Linux release check [OFFLINE-VERIFIED]
 
