@@ -62,8 +62,9 @@ public final class RecipeIndex {
                 if (lower.startsWith(prefix)) return translate.apply(category.getKey());
             return humanize(key);
         }
+        private static final java.util.regex.Pattern HUMANIZE_SPLIT=java.util.regex.Pattern.compile("(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])");
         public static String humanize(String key) {
-            return key.replaceAll("(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])"," ").replace('_',' ').replace(":"," / ");
+            return HUMANIZE_SPLIT.matcher(key).replaceAll(" ").replace('_',' ').replace(":"," / ");
         }
     }
 
@@ -126,17 +127,22 @@ public final class RecipeIndex {
     private record View(RecipeInfo recipe,Set<String> uses,Set<String> results) {}
 
     // Join co-products by actual input assignments, never by row number or a product of independent maps.
+    @SuppressWarnings("unchecked")
     private static void project(RecipeInfo recipe,Set<String> inputs,Set<String> outputs,List<View> views) {
         var rows=new LinkedHashMap<Map<Integer,String>,Map<Integer,Set<String>>>();
         var partial=new HashMap<Integer,Set<Map<Integer,String>>>();
+        Set<String>[] inputSets=new Set[recipe.inputs.size()];
         int budget=16384;
         for (int i=0;i<recipe.outputs.size();i++) {
             var mapper=recipe.outputs.get(i).mapper;
             if (mapper==null) continue;
+            for (int slot:mapper.slots) {
+                if (inputSets[slot]==null) inputSets[slot]=new HashSet<>(recipe.inputs.get(slot).items);
+            }
             for (var rule:mapper.rules) {
                 if (rule.pattern.size()>mapper.slots.size() || rule.pattern.isEmpty()) continue;
                 var matches=new LinkedHashSet<Map<Integer,String>>();
-                budget=match(recipe.inputs,mapper.slots,rule.pattern,new HashMap<>(),matches,budget);
+                budget=match(inputSets,mapper.slots,rule.pattern,new HashMap<>(),matches,budget);
                 if (rule.pattern.size()<mapper.slots.size()) partial.computeIfAbsent(i,k->new LinkedHashSet<>()).addAll(matches);
                 for (var choice:matches) rows.computeIfAbsent(choice,k->new HashMap<>())
                         .computeIfAbsent(i,k->new LinkedHashSet<>()).add(rule.result);
@@ -230,16 +236,16 @@ public final class RecipeIndex {
     }
 
     // A pattern consumes distinct slots. Bound work even for malformed, heavily overlapping declarations.
-    private static int match(List<IngredientInfo> inputs,List<Integer> slots,List<String> pattern,Map<Integer,String> choice,
+    private static int match(Set<String>[] inputSets,List<Integer> slots,List<String> pattern,Map<Integer,String> choice,
                              Set<Map<Integer,String>> matches,int budget) {
         if (choice.size()==pattern.size()) { matches.add(Map.copyOf(choice)); return budget; }
         if (choice.size()>=64) throw new IllegalArgumentException("Mapper pattern too deep");
         String id=pattern.get(choice.size());
         for (int slot:slots) {
             if (--budget<0) throw new IllegalArgumentException("Ambiguous mapper pattern");
-            if (choice.containsKey(slot) || !inputs.get(slot).items.contains(id)) continue;
+            if (choice.containsKey(slot) || !inputSets[slot].contains(id)) continue;
             choice.put(slot,id);
-            budget=match(inputs,slots,pattern,choice,matches,budget);
+            budget=match(inputSets,slots,pattern,choice,matches,budget);
             choice.remove(slot);
         }
         return budget;

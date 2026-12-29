@@ -102,8 +102,14 @@ function K.packChunks(text)
     return chunks
 end
 
+local reserved={con=true,prn=true,aux=true,nul=true}
+for i=1,9 do reserved['com'..i]=true; reserved['lpt'..i]=true end
+function K.isReservedName(name)
+    return type(name)=='string' and reserved[string.lower(name)]==true
+end
+
 function K.packId(id)
-    return type(id)=='string' and #id<=64 and string.match(id,'^[a-z0-9_]+$')~=nil
+    return type(id)=='string' and #id<=64 and string.match(id,'^[a-z0-9_]+$')~=nil and not K.isReservedName(id)
 end
 
 function K.transferId(id)

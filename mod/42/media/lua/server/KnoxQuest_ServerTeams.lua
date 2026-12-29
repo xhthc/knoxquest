@@ -48,9 +48,18 @@ local function join(p,c,team)
         if not team.completedQuests[id] then team.retainedBy[id]=owner end
     end
     merge(team.completedQuests,user.done)
-    for _,field in ipairs({'stages','seen','claimedTeamRewards','expires'}) do
+    for _,field in ipairs({'stages','claimedTeamRewards','expires'}) do
         merge(team[field],user[field])
         user[field]=nil
+    end
+    if user.seen then
+        local n=0
+        for _ in pairs(team.seen) do n=n+1 end
+        for k,v in pairs(user.seen) do
+            if n>=4096 then break end
+            if not team.seen[k] then team.seen[k]=v; n=n+1 end
+        end
+        user.seen=nil
     end
     if user.nextReset then team.nextReset=math.min(team.nextReset or user.nextReset,user.nextReset) end
     team.members[name],team.playerClaims[name],team.invites[name]=true,user.claims,nil
@@ -84,9 +93,11 @@ local function detach(root,team,name)
     if name~=team.owner then
         for id in pairs(user.done) do user.retainedBy[id]=user.retainedBy[id] or team.id end
     end
-    for _,field in ipairs({'stages','seen','claimedTeamRewards','finished','expires'}) do
+    for _,field in ipairs({'stages','claimedTeamRewards','finished','expires'}) do
         user[field]=merge({},team[field])
     end
+    -- Live items already carry KnoxQuestSeen in item ModData; avoid Nx cloning on disband.
+    user.seen={}
     user.nextReset,user.claims,user.teamId=team.nextReset,team.playerClaims[name],nil
     team.playerClaims[name],team.members[name]=nil,nil
 end
@@ -140,7 +151,7 @@ function S.teamCommand(p,c,cmd,a)
             root.teams[team.id]=nil
         else detach(root,team,name) end
     elseif name~=team.owner then return
-    elseif cmd=='team_rename' and valid(a.name) then team.name=a.name; merge(changed,team.invites)
+    elseif cmd=='team_rename' and valid(a.name) then team.name=a.name
     elseif cmd=='team_color' and type(a.color)=='string' and string.match(a.color,'^#%x%x%x%x%x%x$') then team.color=a.color
     elseif cmd=='team_kick' and a.target~=name and team.members[a.target] then
         local user=root[S.userKey(a.target)]
@@ -157,12 +168,19 @@ function S.teamCommand(p,c,cmd,a)
             end
         end
         if not targets then return end
+        local inviteCount=0
+        for _ in pairs(team.invites) do inviteCount=inviteCount+1 end
         invited={}
+        local added=false
         for target in pairs(targets) do
+            if inviteCount>=16 then break end
             if valid(target) and not team.members[target] and not team.invites[target] then
                 team.invites[target],changed[target],invited[target]=true,true,true
+                inviteCount=inviteCount+1
+                added=true
             end
         end
+        if not added then return end
     else return end
     merge(changed,team.members)
     S.syncGroup(p,c,changed,invited)

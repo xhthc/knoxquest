@@ -16,6 +16,7 @@ import zombie.scripting.objects.*;
 
 /** One session. Only poll() and its callees touch the game's recipe and skill registries. */
 public final class ItemLookup {
+    private static final long BUILD_BUDGET_NS = 4_000_000L;
     public static volatile ItemLookup current=new ItemLookup();
     private final Map<String,String> names=new ConcurrentHashMap<>();
     private final Map<String,List<LootSpotInfo>> loot=new ConcurrentHashMap<>();
@@ -24,6 +25,19 @@ public final class ItemLookup {
     private volatile RecipeIndex recipes;
     private volatile boolean requested;
     private long nextLoot,nextBuild;
+    private RecipeIndex building;
+    private List<CraftRecipe> craftQueue;
+    private List<Recipe> legacyQueue;
+    private Map<ItemTag,List<Item>> tagCache;
+    private int craftPos,legacyPos;
+    private boolean loggedBuildError;
+
+    public ItemLookup() {}
+    private ItemLookup(RecipeIndex existing) { this.recipes=existing; }
+    /** Keep the indexed recipe graph across UI-only reloads when game language did not change. */
+    public static ItemLookup preservingRecipes(ItemLookup previous) {
+        return previous!=null && previous.recipes!=null ? new ItemLookup(previous.recipes) : new ItemLookup();
+    }
 
     public RecipeIndex index() { return recipes; }
     public void requestRecipes() { requested=true; }
@@ -63,17 +77,69 @@ public final class ItemLookup {
         }
         if ((!requested || recipes!=null) && requests.isEmpty()) return null;
         long now=System.nanoTime();
-        if (requested && recipes==null && (nextBuild==0 || now-nextBuild>=0)) {
-            nextBuild=now+1_000_000_000L;
-            try {
-                var scripts=ScriptManager.instance;
-                if (scripts!=null && !scripts.getAllItems().isEmpty()) recipes=build(scripts);
-            } catch (Throwable loading) { /* Try again after script loading. */ }
+        if (requested && recipes==null) {
+            if (building!=null) {
+                stepBuild(BUILD_BUDGET_NS);
+            } else if (nextBuild==0 || now-nextBuild>=0) {
+                try {
+                    var scripts=ScriptManager.instance;
+                    if (scripts!=null && !scripts.getAllItems().isEmpty()) {
+                        startBuild(List.copyOf(scripts.getAllCraftRecipes()),List.copyOf(scripts.getAllRecipes()));
+                        stepBuild(BUILD_BUDGET_NS);
+                    } else {
+                        nextBuild=now+1_000_000_000L;
+                    }
+                } catch (Throwable loading) {
+                    failBuild(now,loading);
+                }
+            }
         }
         if (nextLoot!=0 && now-nextLoot<0) return null;
         String id=requests.poll();
         if (id!=null) nextLoot=now+100_000_000L;
         return id;
+    }
+
+    private void failBuild(long now,Throwable loading) {
+        building=null; craftQueue=null; legacyQueue=null; tagCache=null; craftPos=0; legacyPos=0;
+        nextBuild=now+1_000_000_000L;
+        if (!loggedBuildError) {
+            loggedBuildError=true;
+            System.err.println("[KnoxQuest] Recipe index build failed: "+loading);
+        }
+    }
+
+    void startBuild(List<CraftRecipe> craftRecipes,List<Recipe> legacyRecipes) {
+        building=new RecipeIndex();
+        craftQueue=craftRecipes;
+        legacyQueue=legacyRecipes;
+        tagCache=new HashMap<>();
+        craftPos=0;
+        legacyPos=0;
+    }
+
+    boolean stepBuild(long budgetNs) {
+        if (building==null) return recipes!=null;
+        long deadline=System.nanoTime()+Math.max(0L,budgetNs);
+        int processed=0;
+        try {
+            while (craftPos<craftQueue.size()) {
+                var r=craftQueue.get(craftPos++);
+                building.add(()->craft(r,tagCache));
+                if (++processed>=1 && System.nanoTime()>=deadline) return false;
+            }
+            while (legacyPos<legacyQueue.size()) {
+                var r=legacyQueue.get(legacyPos++);
+                building.add(()->legacy(r));
+                if (++processed>=1 && System.nanoTime()>=deadline) return false;
+            }
+            recipes=building;
+            building=null; craftQueue=null; legacyQueue=null; tagCache=null;
+            return true;
+        } catch (Throwable loading) {
+            failBuild(System.nanoTime(),loading);
+            return false;
+        }
     }
 
     public void receive(String id,String data) {
@@ -93,13 +159,6 @@ public final class ItemLookup {
         pending.remove(id);
     }
 
-    private static RecipeIndex build(ScriptManager scripts) {
-        var index=new RecipeIndex();
-        var tags=new HashMap<ItemTag,List<Item>>();
-        for (var recipe:scripts.getAllCraftRecipes()) index.add(()->craft(recipe,tags));
-        for (var recipe:scripts.getAllRecipes()) index.add(()->legacy(recipe));
-        return index;
-    }
     private static String display(String value,String fallback) { return value==null || value.isBlank()?fallback:value; }
     private static String fluids(List<Fluid> fluids,String fallback) {
         if (fluids==null || fluids.isEmpty()) return fallback;

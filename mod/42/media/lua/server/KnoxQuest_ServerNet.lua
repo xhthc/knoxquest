@@ -80,15 +80,18 @@ end
 
 function S.snapshot(p,c,invitation)
     sequence=sequence+1
+    c.held=nil
     if isServer() then latest[c.name]={serial=sequence,updates=0,loot=0} end
-    local serial,part,data=sequence,1,''
+    local serial,part,parts,len=sequence,1,{},0
     local function add(key,value)
-        if #data>6000 then
-            S.send(p,'sync_part',{data=data,sequence=serial,part=part,revision=S.editor.revision})
-            data,part='',part+1
+        if len>6000 then
+            S.send(p,'sync_part',{data=table.concat(parts),sequence=serial,part=part,revision=S.editor.revision})
+            parts,len,part={},0,part+1
         end
         if type(value)=='string' then value=escape(value) end
-        data=data..key..'='..tostring(value)..';'
+        local entry=key..'='..tostring(value)..';'
+        parts[#parts+1]=entry
+        len=len+#entry
     end
     local function claims(values)
         for key,value in pairs(values) do
@@ -124,7 +127,7 @@ function S.snapshot(p,c,invitation)
         if S.editor.published[pack.id] then count=count+1
         elseif isServer() and D.roots[pack.id].mod=='$user' then add('p:'..pack.id,1) end
     end
-    S.send(p,'snapshot',{data=data,sequence=serial,part=part,serverActive=true,admin=S.admin(p),canEdit=S.canEdit(p,c),revision=S.editor.revision,
+    S.send(p,'snapshot',{data=table.concat(parts),sequence=serial,part=part,serverActive=true,admin=S.admin(p),canEdit=S.canEdit(p,c),revision=S.editor.revision,
         publicationCount=count,trackLoot=c.trackLoot})
 end
 
@@ -140,7 +143,13 @@ local function dispatch(p,cmd,a,c)
     local steps={}
     if string.sub(cmd,1,7)=='editor_' then
         local result=S.editorCommand(p,c,cmd,a)
-        if result=='denied' then S.activity(c,'denied',string.sub(cmd,1,48)) end
+        if result=='denied' then
+            local now=getTimestampMs()
+            if not c.deniedAt or now<c.deniedAt or now-c.deniedAt>=10000 then
+                c.deniedAt=now
+                S.activity(c,'denied',string.sub(cmd,1,48))
+            end
+        end
         if result then editorResult(p,cmd,a,result) end
         return
     end
@@ -170,7 +179,17 @@ local function dispatch(p,cmd,a,c)
         end
         if S.refresh then S.refresh(p,c,steps) end
         S.snapshot(p,c)
-        if cmd=='request_sync' then S.publications(p) end
+        if cmd=='request_sync' then
+            local rev=S.editor.revision
+            local wantPubs=a.needPacks==true or a.haveRevision~=rev
+            if wantPubs then
+                local recent=isServer() and c.pubSentAt and c.pubSentRev==rev and now>=c.pubSentAt and now-c.pubSentAt<5000
+                if not recent then
+                    c.pubSentAt,c.pubSentRev=now,rev
+                    S.publications(p)
+                end
+            end
+        end
     elseif cmd=='suppress_autoclaim' then
         if type(a.enabled)=='boolean' then c.state.suppressAllAutoclaim=a.enabled end
         return
@@ -267,6 +286,11 @@ Events.OnClientCommand.Add(function(module,cmd,p,args)
     if bucket=='request_sync' or bucket=='team_online' or bucket=='check_inventory' or bucket=='claim_all' then
         if limit[bucket] and now-limit[bucket]<150 then return end
         limit[bucket]=now
+    end
+    local teamBucket=cmd=='team_invite_safehouse' and 'team_invite' or cmd
+    if teamBucket=='team_create' or teamBucket=='team_rename' or teamBucket=='team_invite' then
+        if limit[teamBucket] and now-limit[teamBucket]<1500 then return end
+        limit[teamBucket]=now
     end
     local ok,err=pcall(S.handle,p,cmd,args or {})
     if not ok then print('[KnoxQuest] Sync unavailable: '..tostring(err)) end

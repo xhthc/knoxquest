@@ -45,6 +45,15 @@ public final class EditorBacklogTests {
         }
         lang(doc,"EN").replaceAll((key,value)->"a".repeat(50000));
         check(PackTransfer.share(doc,"quest","large").startsWith("KXQ1:"),"Limit applied before compression");
+        // P1-5: reject oversized clipboard text (>256 KiB) and non-canonical Base64 without allocating twice.
+        try {
+            PackTransfer.paste(pack("target"),"target","KXQ1:"+"A".repeat(256*1024));
+            throw new AssertionError("P1-5: accepted >256 KiB KXQ1 payload");
+        } catch (IllegalArgumentException | IOException expected) {}
+        try {
+            PackTransfer.paste(pack("target"),"target","KXQ1:AB==");
+            throw new AssertionError("P1-5: accepted non-canonical Base64");
+        } catch (IllegalArgumentException | IOException expected) {}
     }
     private static void sequential() throws IOException {
         var source=pack("source"); var destination=pack("target");

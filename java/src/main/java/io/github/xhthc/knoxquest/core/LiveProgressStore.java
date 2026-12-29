@@ -102,10 +102,19 @@ public final class LiveProgressStore extends SnapshotStore {
     }
     private volatile Session current=new Session();
     private Session rendered=current;
-    private boolean connected, admin, mainMenu;
+    private boolean connected, admin, mainMenu, menuReset, catalogReloaded;
+    private volatile Boolean suppressAutoclaim;
+    public Boolean suppressAutoclaimState() { return suppressAutoclaim; }
+    public void suppressAutoclaim(boolean value) { suppressAutoclaim=value; }
     public void mainMenu(boolean value) {
-        if (value && !mainMenu) disconnect();
+        if (value==mainMenu) return;
         mainMenu=value;
+        if (value) {
+            menuReset=true;
+            rendered.accepted=-1;
+        } else if (!menuReset && active() && ready()) {
+            rendered.accepted=rendered.processed;
+        }
     }
     public void multiplayer(boolean value) {
         if (value==(serverUsers!=null)) return;
@@ -119,8 +128,16 @@ public final class LiveProgressStore extends SnapshotStore {
         return !intent.equals("request_sync") && !intent.startsWith("local_") && !intent.startsWith("editor_reload:");
     }
     public String poll() {
-        for (String intent;(intent=current.intents.poll())!=null;)
-            if (!needsCatalog(intent) || installedRevision()>=0) return intent;
+        var session=current;
+        if (session.accepted==session.requested) return session.intents.poll();
+        // Hold gameplay clicks while a routine snapshot drains, without blocking catalog-independent intents.
+        for (var it=session.intents.iterator(); it.hasNext();) {
+            String intent=it.next();
+            if (!needsCatalog(intent)) {
+                it.remove();
+                return intent;
+            }
+        }
         return null;
     }
     public void disconnect() { current=new Session(); }
@@ -129,9 +146,13 @@ public final class LiveProgressStore extends SnapshotStore {
         if (type.equals("snapshot") || type.equals("admin_snapshot")) session.requested++;
         session.replies.add(new Reply(type,data));
     }
-    public boolean pending() { return rendered!=current || !current.replies.isEmpty() || resyncAt!=0 && System.nanoTime()>=resyncAt; }
+    public boolean pending() {
+        return rendered!=current || menuReset || !current.replies.isEmpty()
+                || (active() && ready() && rendered.accepted!=rendered.processed)
+                || resyncAt!=0 && System.nanoTime()>=resyncAt;
+    }
     public boolean needsBook() { return !active() && !current.replies.isEmpty(); }
-    @Override public boolean active() { return !mainMenu && connected && rendered==current; }
+    @Override public boolean active() { return !mainMenu && !menuReset && connected && rendered==current; }
     @Override public boolean admin() { return active() && admin; }
 
     private void clearState() {
@@ -189,16 +210,27 @@ public final class LiveProgressStore extends SnapshotStore {
 
     public void drain() {
         boolean dirty=false, notify=false;
+        catalogReloaded=false;
         var delivered=new LinkedHashMap<String,Integer>();
-        if (rendered!=current) {
+        if (rendered!=current || menuReset) {
+            boolean switched=rendered!=current;
+            boolean exitingToMenu=menuReset;
+            menuReset=false;
+            catalogReloaded=true;
             // Lua may have committed the SP save immediately before leaving the world.
             boolean refresh=localSave!=null || !publishedPacks.isEmpty() || cache()!=null;
-            if (localSave!=null && rendered.replies.contains(new Reply("editor_reloaded",localPack+":"+localVersion))) {
+            if (switched && localSave!=null && rendered.replies.contains(new Reply("editor_reloaded",localPack+":"+localVersion))) {
                 localSave.commit(); localSave=null;
             }
             if (serverUsers!=null) serverUsers=Set.of();
             snapshotUsers=incomingUsers=null;
-            rendered=current; clearState(); clearView(); toasts.clear(); dirty=true;
+            rendered=current;
+            if (exitingToMenu && !switched) {
+                // Discard in-flight replies/intents from the world we just left without mutating MainThread's current ref.
+                rendered.replies.clear();
+                rendered.intents.clear();
+            }
+            clearState(); clearView(); toasts.clear(); dirty=true;
             editAccess=false; revision=announced=receiving=0; generation++; editor.clear();
             incoming.clear(); rollback();
             if (refresh && localSave==null) resetCatalog();
@@ -297,8 +329,8 @@ public final class LiveProgressStore extends SnapshotStore {
             rendered.intents.add("request_sync"); resyncAt=System.nanoTime()+5_000_000_000L;
         }
         if (dirty || !delivered.isEmpty()) publish(notify,delivered);
-        // Never replay the old book's commands after a retry, even at the same revision.
-        if (!ready() || rendered.accepted!=rendered.processed) rendered.intents.removeIf(LiveProgressStore::needsCatalog);
+        // Only drop queued gameplay clicks when inactive, not ready, or after an actual catalog change.
+        if (!active() || !ready() || catalogReloaded) rendered.intents.removeIf(LiveProgressStore::needsCatalog);
         rendered.accepted=active() && ready()?rendered.processed:-1;
     }
 
@@ -356,6 +388,7 @@ public final class LiveProgressStore extends SnapshotStore {
         if (!accept(refresh?publishedPacks:incoming,incomingUsers==null?serverUsers:incomingUsers).errors().isEmpty()) {
             notice(new Reply("editor_result","Rejected publication: "+announced)); return;
         }
+        catalogReloaded=true;
         incomingUsers=null;
         if (refresh) return;
         incoming.clear(); revision=announced;
@@ -366,10 +399,13 @@ public final class LiveProgressStore extends SnapshotStore {
         if (!active()) return;
         boolean gameplay=!intent.startsWith("local_") && (!intent.startsWith("editor_")
                 || intent.startsWith("editor_complete:") || intent.startsWith("editor_reset:"));
-        if (needsCatalog(intent) && (!ready() || rendered.processed!=rendered.requested)) return;
+        if (needsCatalog(intent) && !ready()) return;
         rendered.intents.add(gameplay && revision!=0?"rev:"+revision+":"+intent:intent);
     }
-    @Override public void action(String command,String value) { send(command+":"+value); }
+    @Override public void action(String command,String value) {
+        if ("suppress_autoclaim".equals(command)) suppressAutoclaim="true".equals(value);
+        send(command+":"+value);
+    }
     @Override public void toggleCheck(String id,String task) {
         var s=getSnapshot();
         if (!active() || s.state(id).blocked()) return;

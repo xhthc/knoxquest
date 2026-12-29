@@ -47,7 +47,8 @@ end
 
 local array,object=K.isArray,K.isObject
 function K.language(code)
-    return type(code)=='string' and code~='AUTO' and #code>=2 and #code<=6 and string.match(code,'^[A-Z]+$')
+    return type(code)=='string' and code~='AUTO' and #code>=2 and #code<=6
+        and string.match(code,'^[A-Z]+$')~=nil and not K.isReservedName(code)
 end
 local manifest={id=K.packId,nameKey=text,author=text,version=text,priority=integer,requiresMods=strings,replacesPacks=strings,nodePresets=object,defaultLanguage=K.language}
 local preset={shape=shape,size=size,iconScale=iconScale}
