@@ -25,7 +25,7 @@ Visual quest trees, co-op teams, item inspector, and in-game editor for Project 
 | Component | Status | Evidence |
 |---|---|---|
 | Client startup with Viewpoint 0.1.7.2 | **[LIVE-VERIFIED]** | On earlier builds I checked Dear ImGui and Cyrillic fonts in Project Zomboid 42.23.0 on Intel Arc B580 and NVIDIA GTX 1060. |
-| `v1.0.4` automated tests | **[OFFLINE-VERIFIED]** | On Windows I ran 180 `CoreUnitTests` groups, the editor tests and 2,240 motion assertions. I also checked the welcome page in all four themes. |
+| `v1.0.4` automated tests | **[OFFLINE-VERIFIED]** | On Windows I ran 181 `CoreUnitTests` groups, the editor tests and 2,240 motion assertions. I also checked the welcome page in all four themes. |
 | Original crafting error | **[LIVE-VERIFIED]** | A dedicated server logged [`LIVE-CRAFT-001`](docs/API_CONTRACT_ZB_B4223.md#15-version-102) when Lua tried to read `getCraftCount`. |
 | B42 crafting fix (`v1.0.2+`) | **[OFFLINE-VERIFIED]** | The tracker and game history both counted four successful crafts. Two failed attempts left both counts at four. |
 | Lua server and co-op sync | **[OFFLINE-VERIFIED]** | Kahlua ran the scripts from the server ZIP with two simulated clients, covering team updates, respawns, and chapter claims. |

@@ -1375,6 +1375,18 @@ public final class CoreUnitTests {
             eq("Alpha EN",combined.tr(combined.quests().get("a").titleKey(),"EN"));
             eq("Beta EN",combined.tr(combined.quests().get("b").titleKey(),"RU"));
             eq("Claim reward",combined.tr("IGUI_KnoxQuest_Claim","EN")); passed++;
+
+            Path themeFile=root.resolve("media/data/theme.json");
+            var config=new HashMap<>(MiniJson.parseObject(Files.readString(themeFile)));
+            config.remove("edgeStyle"); config.remove("themePreset");
+            Files.writeString(themeFile,MiniJsonWriter.write(config));
+            var defaults=new PackLoader(Set.of()).load(root).theme();
+            eq("ftb_tactile",defaults.themePreset()); eq("bezier",defaults.edgeStyle());
+            config.put("themePreset","knox_native");
+            Files.writeString(themeFile,MiniJsonWriter.write(config));
+            var obsidian=new PackLoader(Set.of()).load(root).theme();
+            eq("knox_native",obsidian.themePreset()); eq("orthogonal",obsidian.edgeStyle());
+            eq(obsidian.presets().get("knox_native"),obsidian.palette()); passed++;
         } finally {
             try (var paths = Files.walk(root)) {
                 for (Path file : paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(file);
