@@ -6,6 +6,7 @@ The Project Zomboid 42.23.0 client reads external JSON at sync, first open and C
 
 - [OFFLINE-VERIFIED] With no player and no MP client, the book allows browsing and editing local files. Turning off `allowInMainMenu` closes it there and blocks the toggle until a world is active. Preserve the separate SP and MP notices inside a world.
 - [OFFLINE-VERIFIED] `lang: "AUTO"` follows the game. A saved manual override survives upgrades. Use a pack's `defaultLanguage`, English and then the first available translation when the active code lacks a key. Search all loaded languages. Shift, Edit Mode or diagnostics reveals item and distribution IDs.
+- [OFFLINE-VERIFIED] New profiles use FTB Tactile (`ftb_tactile`) with `bezier` edges. Settings also offers Obsidian (`knox_native`), Field Manual and Tactical Slate. Keep saved preset IDs and edge choices, including the [Phase 4.5 migration rules](DECISIONS.md#adr-011-book-typography-and-preset-migration-offline-verified).
 
 - Groups contain ordered chapters. A chapter supplies `groupId`, `defaultShape`, `defaultSize`, `quests`, optional `zones` and `quest_links`. `hideUntilUnlocked` hides a chapter until a local quest unlocks. A zone can use `unlockQuestId` and `hideUntilUnlocked` to hide its region and enclosed nodes.
 - Quests have `id`, `titleKey`, `descKey`, `icon`, `tasks`, optional `subtitleKey`, `rewards`, `shape`, `size`, `tier` and a pair of coordinates `x`, `y`. Omit both for automatic placement. Shapes: `circle`, `square`, `rsquare`, `diamond`, `pentagon`, `hexagon`, `octagon`, `heart`, `gear`, `none`.

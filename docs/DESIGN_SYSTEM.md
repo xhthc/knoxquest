@@ -2,14 +2,14 @@
 
 ## The four presets [OFFLINE-VERIFIED]
 
-`FieldAtlas` uses the flat surfaces from Design Lab D and the typography and routing from C by default. [ADR-011](DECISIONS.md) records the font decision and the migration. Keep flat surfaces, sharp contrast, and consistent spacing across the graph, modal windows, settings, guide and HUD.
+FTB Tactile is the default in 1.0.4. Settings also offers Obsidian, Field Manual and Tactical Slate. Switching presets resets the edge style to the value below. Players can then change it independently. [ADR-017](DECISIONS.md#adr-017-default-book-theme-offline-verified) covers existing profiles.
 
 | Preset | Canvas / panel | Accent | Heading / body | Default edges |
 | --- | --- | --- | --- | --- |
-| `knox_native` | `#0E1012` / `#15171A` | `#E5B875` | PT Sans Narrow / IBM Plex Sans | Orthogonal |
-| `ftb_tactile` | `#1B1D20` / `#26292D` | `#FFCB69` | Fira Sans | Bezier |
-| `field_manual` | `#EEE4CD` / `#F7EED9` | `#893811` | PT Serif / PT Sans | Orthogonal |
-| `tactical_slate` | `#18232E` / `#202E3A` | `#FFB345` | PT Sans Narrow / IBM Plex Sans | Orthogonal |
+| FTB Tactile (`ftb_tactile`) | `#1B1D20` / `#26292D` | `#FFCB69` | Fira Sans | Bezier |
+| Obsidian (`knox_native`) | `#0E1012` / `#15171A` | `#E5B875` | PT Sans Narrow / IBM Plex Sans | Orthogonal |
+| Field Manual (`field_manual`) | `#EEE4CD` / `#F7EED9` | `#893811` | PT Serif / PT Sans | Orthogonal |
+| Tactical Slate (`tactical_slate`) | `#18232E` / `#202E3A` | `#FFB345` | PT Sans Narrow / IBM Plex Sans | Orthogonal |
 
 [theme.json](../mod/42/media/data/theme.json) supplies the base palette, color overrides, font assignments, geometry and motion. The renderer bakes headings at 26 px, Regular and Bold or SemiBold at 19 px, and secondary labels at 16 px. Each face uses 3×2 oversampling and horizontal pixel snapping. All faces keep their natural digit widths. Measure counters with the face that draws them and align the right edges. The glyph ranges include Latin Extended-A (U+0100–017F), U+0400–04FF, both forms of Yo, guillemets, em dash and ellipsis. Use the [font and license table](../mod/42/media/fonts/README.md) when packaging. Switch installed presets in Settings. Restart after changing font files or baking parameters.
 
@@ -17,7 +17,7 @@
 
 Use the accent for selected controls, links, emphasized spans and unclaimed rewards. The renderer maps pack color markup to this accent. Chapter and zone tint fields remain readable for pack compatibility. Completion uses a check and calm green. Available and locked quests use a chevron and a lock in different neutral tones. The team color picker displays the actual roster colors.
 
-[OFFLINE-VERIFIED] `iconWellBg` fills quest nodes, the quest emblem, task and reward slots and inspector icons. In preset order the values are `#1E2228`, `#32363B`, `#FFF7E4` and `#2B3C4B`. Older themes fall back to `slot_bg`, which still fills text fields. Use a one-physical-pixel border on slots. Minimum text and strong-border contrast across five surfaces and four presets is 5.19:1 and 3.25:1. On icon wells alone the minima are 6.12:1 and 4.08:1. These measurements cover the palette, not the pixels of individual game sprites.
+[OFFLINE-VERIFIED] `iconWellBg` fills quest nodes, the quest emblem, task and reward slots and inspector icons. In preset order the values are `#32363B`, `#1E2228`, `#FFF7E4` and `#2B3C4B`. Older themes fall back to `slot_bg`, which still fills text fields. Use a one-physical-pixel border on slots. Minimum text and strong-border contrast across five surfaces and four presets is 5.19:1 and 3.25:1. On icon wells alone the minima are 6.12:1 and 4.08:1. These measurements cover the palette only.
 
 ## Layout and navigation [OFFLINE-VERIFIED]
 

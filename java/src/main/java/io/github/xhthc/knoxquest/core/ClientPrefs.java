@@ -6,7 +6,7 @@ import java.util.*;
 
 /** Render-thread settings. The HUD position is a fraction of the free viewport. */
 public final class ClientPrefs {
-    public static final List<String> THEMES=List.of("knox_native","ftb_tactile","field_manual","tactical_slate");
+    public static final List<String> THEMES=List.of("ftb_tactile","knox_native","field_manual","tactical_slate");
     public static final List<Float> SCALES=List.of(.85f,1f,1.15f,1.25f);
     public static final List<String> LABELS=List.of("hover","auto","always"), EDGES=List.of("orthogonal","chevron","bezier","straight");
     public static final List<String> PATTERNS=List.of("none","grid","tile");
@@ -22,7 +22,8 @@ public final class ClientPrefs {
     public String withToggleKey(String text) { return text.replace("{key}",toggleKey); }
     public boolean showReplacedPacks, hideVanilla, allowInMainMenu=true;
     public static final List<String> NOTIFICATIONS=List.of("toast","chat","off"), HUD_MODES=List.of("full","titles_only","hidden");
-    public String themePreset=THEMES.getFirst(), showLabelsMode="hover", edgeStyle="orthogonal", lang="AUTO";
+    public String themePreset=THEMES.getFirst(), showLabelsMode="hover", edgeStyle=defaultEdge(themePreset), lang="AUTO";
+    public static String defaultEdge(String preset) { return preset.equals("ftb_tactile")?"bezier":"orthogonal"; }
     public String language(String game) { return lang.equals("AUTO") ? (validLanguage(game)?game:"EN") : lang; }
     private static final java.util.regex.Pattern LANGUAGE=java.util.regex.Pattern.compile("[A-Z]{2,6}");
     public static boolean validLanguage(String code) { return code!=null && !code.equals("AUTO") && LANGUAGE.matcher(code).matches(); }
@@ -64,17 +65,17 @@ public final class ClientPrefs {
             p.suppressAllAutoclaim=(boolean)m.getOrDefault("suppressAllAutoclaim",false);
             p.sidebarPinned=(boolean)m.getOrDefault("sidebarPinned",true);
             p.reducedMotion=(boolean)m.getOrDefault("reducedMotion",defaults.reducedMotion);
-            String saved=(String)m.getOrDefault("themePreset",p.themePreset);
+            String saved=(String)m.getOrDefault("themePreset",defaults.themePreset);
             p.themePreset=switch(saved) {
                 case "blueprint" -> "tactical_slate";
                 case "ftb_classic", "knox_atlas" -> "knox_native";
-                default -> THEMES.contains(saved)?saved:p.themePreset;
+                default -> THEMES.contains(saved)?saved:defaults.themePreset;
             };
             p.showLabelsMode=(String)m.getOrDefault("showLabelsMode",p.showLabelsMode);
             p.canvasPattern=(String)m.getOrDefault("canvasPattern",p.canvasPattern);
             p.canvasOpacity=Math.clamp(((Number)m.getOrDefault("canvasOpacity",1)).floatValue(),.65f,1f);
-            p.edgeStyle=(String)m.getOrDefault("edgeStyle",p.themePreset.equals("ftb_tactile")?"bezier":defaults.edgeStyle);
-            if (saved.equals("ftb_classic") && p.edgeStyle.equals("bezier")) p.edgeStyle=defaults.edgeStyle;
+            p.edgeStyle=(String)m.getOrDefault("edgeStyle",p.themePreset.equals(defaults.themePreset)?defaults.edgeStyle:defaultEdge(p.themePreset));
+            if (saved.equals("ftb_classic") && p.edgeStyle.equals("bezier")) p.edgeStyle=defaultEdge(p.themePreset);
             p.lang=(String)m.getOrDefault("lang",defaults.lang);
             p.uiScale=((Number)m.getOrDefault("uiScale",1)).floatValue();
             Number limit=(Number)m.getOrDefault("autoPinLimit",5);

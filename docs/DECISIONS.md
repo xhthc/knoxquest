@@ -159,3 +159,9 @@ Extend ADR-013 to allow local authoring with no player, no MP client and menu ac
 Keep private MP imports in `KnoxQuest/drafts/` outside the gameplay index. Apply server-approved disk IDs and published definitions together at one revision. Retain the last valid book during a failed reload within the session. Discard it on disconnect so a local read failure cannot expose the previous server's definitions in the menu.
 
 Use the case-sensitive fallback described in [the storage audit](API_CONTRACT_ZB_B4223.md#13-user-files-on-b42230-offline-verified). Keep the user index separate from mod discovery hints. Reject redirected writes and Workshop paths. Translate archives into validated documents in memory, then let the same pack writer derive the destination file names. A replacement keeps a backup directory; an import publishes its index last. See [the transfer contract](PACK_FORMAT.md#local-packs-and-transfers-offline-verified).
+
+## ADR-017: Default book theme [OFFLINE-VERIFIED]
+
+Version 1.0.4 supersedes ADR-011's default for new profiles. The shipped `theme.json` selects FTB Tactile (`ftb_tactile`) with `bezier` edges. Settings lists it first. Obsidian keeps the ID `knox_native`. Preset names come from `IG_UI.json`. The other three presets still start with `orthogonal` edges.
+
+Use the configured preset when `prefs.json` or its `themePreset` key is missing. Honor a saved edge style independently. Keep ADR-011's three legacy mappings, including the `ftb_classic` and `bezier` pair. A subsequent save writes the current ID so that the migration runs only once.

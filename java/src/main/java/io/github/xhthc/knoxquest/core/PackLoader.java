@@ -453,14 +453,16 @@ public final class PackLoader {
         }
         var n = map(m.getOrDefault("nodes",Map.of()));
         var a = map(m.getOrDefault("motion",Map.of()));
-        String edge = str(m,"edgeStyle","orthogonal");
+        String preset = str(m,"themePreset",ClientPrefs.THEMES.getFirst());
+        require(ClientPrefs.THEMES.contains(preset), "Invalid themePreset");
+        String edge = str(m,"edgeStyle",ClientPrefs.defaultEdge(preset));
         require(ClientPrefs.EDGES.contains(edge), "Invalid edgeStyle");
         var tags=map(m.getOrDefault("tagColors",Map.of()));
         var tagColors=new HashMap<String,Integer>();
         for (String tag:tags.keySet()) tagColors.put(tag,rgb(tags,tag));
         float diameter = number(n,"base_size_px",64);
         require(diameter >= 24 && diameter <= 96, "Invalid node diameter");
-        return new ThemeData(presets.get(ClientPrefs.THEMES.getFirst()),Map.copyOf(fonts),
+        return new ThemeData(preset,Map.copyOf(fonts),
                 Math.clamp(number(t,"base_size_px",17),12f,22f), Math.clamp(number(t,"title_size_px",24),16f,28f), Math.clamp(number(t,"label_size_px",15),12f,18f),
                 shape(n,"default_shape","rsquare"), diameter, number(n,"border_thickness_px",2), number(n,"edge_thickness_px",2),
                 edge, flag(a,"reduced_motion_default"), number(a,"hover_scale",1.06f),Map.copyOf(presets),Map.copyOf(tagColors));

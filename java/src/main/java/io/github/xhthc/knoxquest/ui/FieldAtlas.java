@@ -615,7 +615,6 @@ final class FieldAtlas {
         float top=many?98:50,bottom=h-64;
         float density=clamp((bottom-top)/max(1,book.groups().size()*51+book.chapters().size()*50),.65f,1);
         float headerHeight=round(42*density),rowHeight=round(50*density),gap=(float)floor(9*density);
-        ImFont groupFace=headerHeight<35?bold:display;
         if (many) {
             box(x+10,59,RAIL-20,30,bg,filtering?brass:rim); glyph("Search",x+27,74,muted);
             small(x+44,67,filtering?ink:sub,chapterQuery.isEmpty()&&!filtering?ui("FindChapter"):shorten(label,chapterQuery,RAIL-91)+(filtering?"|":""));
@@ -657,6 +656,7 @@ final class FieldAtlas {
                     if (closed) d.addTriangleFilled(arrow-4,mid-6,arrow+4,mid,arrow-4,mid+6,muted);
                     else d.addTriangleFilled(arrow-6,mid-4,arrow+6,mid-4,arrow,mid+4,muted);
                     String title=tr(group.titleKey());
+                    ImFont groupFace=headerHeight<35 || width(display,title)>RAIL-51?bold:display;
                     write(groupFace,x+14,mid-groupFace.getFontSize()/2,ink,shorten(groupFace,title,RAIL-51));
                     if (hover && width(groupFace,title)>RAIL-51) hint=title;
                     y+=headerHeight; header=true;
@@ -981,9 +981,9 @@ final class FieldAtlas {
     private boolean option(float x,float y,float width,String value,boolean selected) {
         boolean hover=hit(x,y,width,31);
         if (hover || selected) d.addRectFilled(x,y,x+width,y+31,card);
-        if (selected) status(CLAIMED,x+14,y+16,brass);
+        if (selected) status(CLAIMED,x+12,y+16,brass);
         ImFont face=selected?bold:font;
-        write(face,x+29,y+7,selected?brass:ink,shorten(face,value,width-32));
+        write(face,x+24,y+7,selected?brass:ink,shorten(face,value,width-28));
         return pressed(hover);
     }
     private boolean setting(float x,float y,String key,String value) {
@@ -1043,7 +1043,7 @@ final class FieldAtlas {
             String name=ClientPrefs.THEMES.get(i);
             if (option(x+i*196,y,194,ui(name),name.equals(prefs.themePreset)) && !name.equals(prefs.themePreset)) {
                 prefs.themePreset=name;
-                prefs.edgeStyle=name.equals("ftb_tactile")?"bezier":theme.edgeStyle();
+                prefs.edgeStyle=name.equals(theme.themePreset())?theme.edgeStyle():ClientPrefs.defaultEdge(name);
             }
         }
         rule(x,y+42,x+width); y+=15;
@@ -1138,7 +1138,8 @@ final class FieldAtlas {
     void loadPrefs(Path file) {
         prefsFile=file;
         var b=store.getSnapshot().book();
-        prefs.reducedMotion=b.theme().reducedMotionDefault(); prefs.edgeStyle=b.theme().edgeStyle();
+        prefs.themePreset=b.theme().themePreset(); prefs.edgeStyle=b.theme().edgeStyle();
+        prefs.reducedMotion=b.theme().reducedMotionDefault();
         for (var g:b.groups()) if (g.defaultCollapsed()) prefs.collapsedGroups.add(g.id());
         prefs=ClientPrefs.load(file,prefs);
         prefs.openWelcome(false);

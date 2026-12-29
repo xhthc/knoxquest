@@ -8,7 +8,8 @@
   "properties": {
     "schema_version": { "type": "integer", "const": 1 },
     "name": { "type": "string", "minLength": 1 },
-    "edgeStyle": { "enum": ["bezier", "orthogonal", "straight", "chevron"] },
+    "themePreset": { "enum": ["ftb_tactile", "knox_native", "field_manual", "tactical_slate"], "default": "ftb_tactile" },
+    "edgeStyle": { "enum": ["bezier", "orthogonal", "straight", "chevron"], "default": "bezier" },
     "tagColors": {"type":"object", "propertyNames":{"$ref":"pack.schema.json#/$defs/text"}, "additionalProperties":{"$ref":"pack.schema.json#/$defs/rgb"}},
     "presets": {
       "type":"object", "required":["knox_native","ftb_tactile","field_manual","tactical_slate"], "additionalProperties":false,

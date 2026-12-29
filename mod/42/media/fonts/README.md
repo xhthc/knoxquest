@@ -4,8 +4,8 @@ Place the unmodified static TTFs and the full SIL OFL 1.1 texts together in `42/
 
 | Preset | Heading | Body and emphasis | License copies |
 | --- | --- | --- | --- |
-| `knox_native`, `tactical_slate` | `PT_Sans-Narrow-Web-Bold.ttf` | `IBMPlexSans-Regular.ttf`, `IBMPlexSans-SemiBold.ttf` | `ptsansnarrow-OFL.txt`, `ibmplexsans-OFL.txt` |
 | `ftb_tactile` | Fira Sans Bold | `FiraSans-Regular.ttf`, `FiraSans-Bold.ttf` | `firasans-OFL.txt` |
+| `knox_native`, `tactical_slate` | `PT_Sans-Narrow-Web-Bold.ttf` | `IBMPlexSans-Regular.ttf`, `IBMPlexSans-SemiBold.ttf` | `ptsansnarrow-OFL.txt`, `ibmplexsans-OFL.txt` |
 | `field_manual` | `PT_Serif-Web-Bold.ttf` | `PT_Sans-Web-Regular.ttf`, `PT_Sans-Web-Bold.ttf` | `ptserif-OFL.txt`, `ptsans-OFL.txt` |
 
 The first row covers the default book. Install all eight files for all four looks. When packaging from the local Design Lab, check each file against `build/design_lab/fonts/sources.txt` before copying. Upstream sources and credits are in `THIRD_PARTY_NOTICES.md`.

@@ -992,13 +992,17 @@ public final class CoreUnitTests {
         Path dir=Files.createTempDirectory("kq-prefs");
         Path file=dir.resolve("prefs.json");
         try {
-            eq("knox_native",ClientPrefs.load(file).themePreset);
-            eq("orthogonal",ClientPrefs.load(file).edgeStyle);
+            eq("ftb_tactile",ClientPrefs.load(file).themePreset);
+            eq("bezier",ClientPrefs.load(file).edgeStyle);
             eq("hover",ClientPrefs.load(file).showLabelsMode);
             eq("F9",ClientPrefs.load(file).toggleKey);
             Files.writeString(file,"{\"toggleKey\":\"A\",\"lang\":\"RU\"}");
+            eq("ftb_tactile",ClientPrefs.load(file).themePreset);
+            eq("bezier",ClientPrefs.load(file).edgeStyle);
             eq(false,ClientPrefs.load(file).hideVanilla);
             eq("F9",ClientPrefs.load(file).toggleKey); eq("RU",ClientPrefs.load(file).lang);
+            var defaults=new ClientPrefs(); defaults.themePreset="field_manual"; defaults.edgeStyle="straight";
+            eq("field_manual",ClientPrefs.load(file,defaults).themePreset); eq("straight",ClientPrefs.load(file,defaults).edgeStyle);
             for (String key:List.of("F9","K","J","F8","Home")) {
                 var keys=new ClientPrefs(); keys.toggleKey=key; keys.showReplacedPacks=keys.hideVanilla=true; keys.save(file);
                 eq(true,ClientPrefs.load(file).hideVanilla);
@@ -1015,6 +1019,14 @@ public final class CoreUnitTests {
             eq(1.4f,read.pinnedHudScale); eq(true,read.pauseInSingleplayer && read.suppressAllAutoclaim);
             Files.writeString(file,"{\"canvasOpacity\":0,\"pinnedHudScale\":90}");
             eq(.65f,ClientPrefs.load(file).canvasOpacity); eq(1.4f,ClientPrefs.load(file).pinnedHudScale); passed++;
+            for (String preset:ClientPrefs.THEMES) {
+                Files.writeString(file,"{\"themePreset\":\""+preset+"\"}");
+                var saved=ClientPrefs.load(file);
+                eq(preset,saved.themePreset); eq(preset.equals("ftb_tactile")?"bezier":"orthogonal",saved.edgeStyle);
+                saved.edgeStyle="bezier"; saved.save(file);
+                eq(preset,ClientPrefs.load(file).themePreset); eq("bezier",ClientPrefs.load(file).edgeStyle);
+            }
+            passed++;
             for (String legacy:List.of("ftb_classic","knox_atlas","blueprint")) {
                 Files.writeString(file,"{\"themePreset\":\""+legacy+"\",\"edgeStyle\":\"bezier\",\"lang\":\"RU\",\"sidebarPinned\":false}");
                 var migrated=ClientPrefs.load(file);
@@ -1022,6 +1034,7 @@ public final class CoreUnitTests {
                 eq(legacy.equals("ftb_classic")?"orthogonal":"bezier",migrated.edgeStyle);
                 eq("RU",migrated.lang); eq(false,migrated.sidebarPinned);
                 migrated.save(file); eq(migrated.themePreset,ClientPrefs.load(file).themePreset);
+                eq(migrated.edgeStyle,ClientPrefs.load(file).edgeStyle);
             }
             passed++;
             Files.writeString(file,"{\"x\":0.25,\"y\":0.75,\"enabled\":false}");
@@ -1086,8 +1099,13 @@ public final class CoreUnitTests {
         framed.approach(GraphCamera.fit(first.nodes(),first.zones(),first.canvasLabels(),l->200,800,614),1);
         eq(true,framed.worldToScreenY(first.canvasLabels().getFirst().y(),307)>30);
         eq(true,first.edges().stream().anyMatch(e -> e.to().quest().hideDependencyLines())); passed++;
-        eq(List.of("knox_native","ftb_tactile","field_manual","tactical_slate"),ClientPrefs.THEMES);
-        eq(theme.palette(),theme.presets().get("knox_native")); eq("orthogonal",theme.edgeStyle());
+        eq(List.of("ftb_tactile","knox_native","field_manual","tactical_slate"),ClientPrefs.THEMES);
+        eq("ftb_tactile",theme.themePreset()); eq("bezier",theme.edgeStyle());
+        eq(theme.presets().get("ftb_tactile"),theme.palette());
+        eq("FiraSans-Regular.ttf",theme.fonts().get("ftb_tactile").body());
+        eq(0xff3b3632,theme.color("iconWellBg"));
+        eq("Obsidian",book.tr("IGUI_KnoxQuest_knox_native","EN"));
+        eq("\u041e\u0431\u0441\u0438\u0434\u0438\u0430\u043d",book.tr("IGUI_KnoxQuest_knox_native","RU")); passed++;
         eq(4,theme.presets().values().stream().map(p -> p.get("canvas_bg")).distinct().toList().size()); passed++;
         for (var p:theme.presets().values()) {
             eq(p.get("accent_primary"),p.get("state_claimable"));

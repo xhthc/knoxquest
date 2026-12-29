@@ -1,7 +1,8 @@
 {
   "schema_version": 1,
   "name": "KnoxQuest",
-  "edgeStyle": "orthogonal",
+  "themePreset": "ftb_tactile",
+  "edgeStyle": "bezier",
   "tagColors": {"combat":"#F59374", "supplies":"#86CFE7"},
   "palette": {
     "canvas_bg":"#0E1012", "panel_bg":"#15171A", "panel_elevated":"#292C30", "slot_bg":"#0A0C0E",
