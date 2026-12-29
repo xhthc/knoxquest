@@ -12,7 +12,7 @@ public final class ClientPrefs {
     public static final List<String> PATTERNS=List.of("none","grid","tile");
     public static final List<String> TOGGLE_KEYS=List.of("F9","K","J","F8","Home");
     public String toggleKey="F9";
-    public boolean showReplacedPacks, allowInMainMenu=true;
+    public boolean showReplacedPacks, hideVanilla, allowInMainMenu=true;
     public static final List<String> NOTIFICATIONS=List.of("toast","chat","off"), HUD_MODES=List.of("full","titles_only","hidden");
     public String themePreset=THEMES.getFirst(), showLabelsMode="hover", edgeStyle="orthogonal", lang="AUTO";
     public String language(String game) { return lang.equals("AUTO") ? (validLanguage(game)?game:"EN") : lang; }
@@ -41,6 +41,7 @@ public final class ClientPrefs {
             var p=new ClientPrefs();
             if (m.get("toggleKey") instanceof String key && TOGGLE_KEYS.contains(key)) p.toggleKey=key;
             p.showReplacedPacks=Boolean.TRUE.equals(m.get("showReplacedPacks"));
+            p.hideVanilla=Boolean.TRUE.equals(m.get("hideVanilla"));
             p.allowInMainMenu=(boolean)m.getOrDefault("allowInMainMenu",true);
             var pos=m.containsKey("pinnedHudPos") ? (Map<?,?>)m.get("pinnedHudPos") : m;
             if (pos.containsKey("x") || pos.containsKey("y")) {
@@ -90,11 +91,11 @@ public final class ClientPrefs {
         String data="""
                 {"themePreset":"%s","uiScale":%s,"sidebarPinned":%s,"collapsedGroups":[%s],
                  "showLabelsMode":"%s","edgeStyle":"%s","reducedMotion":%s,"lang":"%s","autoPinLimit":%s,
-                 "canvasPattern":"%s","canvasOpacity":%s,"toggleKey":"%s","showReplacedPacks":%s,
+                 "canvasPattern":"%s","canvasOpacity":%s,"toggleKey":"%s","showReplacedPacks":%s,"hideVanilla":%s,
                  "pinnedHudPos":{"x":%s,"y":%s},"pinnedHudMode":"%s","pinnedHudScale":%s,"notificationStyle":"%s",
                  "pauseInSingleplayer":%s,"suppressAllAutoclaim":%s,"allowInMainMenu":%s}
                 """.formatted(themePreset,uiScale,sidebarPinned,groups,showLabelsMode,edgeStyle,reducedMotion,lang,autoPinLimit,
-                        canvasPattern,canvasOpacity,toggleKey,showReplacedPacks,x,y,pinnedHudMode,pinnedHudScale,notificationStyle,pauseInSingleplayer,suppressAllAutoclaim,allowInMainMenu);
+                        canvasPattern,canvasOpacity,toggleKey,showReplacedPacks,hideVanilla,x,y,pinnedHudMode,pinnedHudScale,notificationStyle,pauseInSingleplayer,suppressAllAutoclaim,allowInMainMenu);
         Files.createDirectories(file.getParent());
         Path tmp=Files.createTempFile(file.getParent(),"prefs-",".tmp");
         try {

@@ -101,7 +101,7 @@ Example manifest for a separate, normally disabled demo directory `optional_demo
 
 `replacesPacks` is optional. List unique pack IDs. A pack cannot name itself. Only a pack with enabled quests can hide another pack. The client ignores missing targets. If the combined rules would hide every playable pack, the book shows them all. Priority still controls sort order.
 
-With two or more loaded packs, **Settings → Show replaced packs** restores hidden chapters, search results, rewards and emergency items. The preference is local to the client. Hidden packs stay in the server registry. Their IDs must remain unique, their progress and claims persist, and trackers and automatic grants still run. Bulk collection excludes hidden packs. Show the pack before editing it.
+With two or more loaded packs, **Settings → Show replaced packs** restores packs hidden by `replacesPacks`. **Hide built-in field guide** takes precedence even when `vanilla_b42` is the only pack. Clear that checkbox to see the guide again. Both preferences are local to the client. Hidden packs stay in the server registry. Their IDs must remain unique, their progress and claims persist, and trackers and automatic grants still run. Bulk collection excludes hidden packs. Show the pack before editing it.
 
 ### Linux release check [OFFLINE-VERIFIED]
 

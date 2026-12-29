@@ -384,7 +384,11 @@ final class FieldAtlas {
             d.channelsSetCurrent(0);
             blocked=covered || selected!=null || mx<railWidth || mx>=right;
             if (chapter != null) graph();
-            else text(left+30,30,readable(sub,bg),ui("Empty"));
+            else if (prefs.hideVanilla && book.packs().isEmpty() && store.hasPack("vanilla_b42")) {
+                String message=ui("GuideHidden");
+                d.addRectFilled(left,0,right,h,bg);
+                text(cx-width(message)/2,cy-font.getFontSize()/2,readable(sub,bg),message);
+            } else text(left+30,30,readable(sub,bg),ui("Empty"));
             d.channelsMerge();
             blocked=covered || mx>=right;
             if (selected!=null) modal(book.quests().get(selected));
@@ -472,7 +476,7 @@ final class FieldAtlas {
             if (width(face,text.substring(0,text.offsetByCodePoints(0,mid)))<=max) lo=mid;
             else hi=mid-1;
         }
-        return text.substring(0,text.offsetByCodePoints(0,lo))+suffix;
+        return text.substring(0,text.offsetByCodePoints(0,lo)).stripTrailing()+suffix;
     }
     void write(ImFont face,float x,float y,int col,String value) { d.addText(face,face.getFontSize(),round(x),round(y),col,value); }
     void text(float x,float y,int col,String value) { write(font,x,y,col,value); }
@@ -486,13 +490,20 @@ final class FieldAtlas {
         d.addRectFilled(x+pixel,y+pixel,right-pixel,bottom-pixel,fill);
     }
     boolean button(float x,float y,float width,float height,String value,boolean active,boolean enabled) {
+        return button(x,y,width,height,value,active,enabled,false);
+    }
+    private boolean button(float x,float y,float width,float height,String value,boolean active,boolean enabled,boolean lock) {
         boolean hover = enabled && hit(x,y,width,height), down = hover && ImGui.isMouseDown(0);
-        int fill = !enabled ? panel : active ? brass : hover ? card : panel;
-        box(x,y,width,height,fill,hover ? ink : enabled && active ? brass : rim);
+        int fill = !enabled ? well : active ? brass : hover ? card : panel;
+        box(x,y,width,height,fill,!enabled ? color("edge_locked") : hover ? ink : active ? brass : rim);
         if (!value.isEmpty()) {
             ImFont face=active?bold:font;
-            String title=shorten(face,value,width-8);
-            write(face,x+(width-width(face,title))/2,y+(height-face.getFontSize())/2+(down?1:0),!enabled?muted:active?bg:ink,title);
+            int tint=!enabled?readable(muted,fill):active?bg:ink;
+            float space=lock?21:0;
+            String title=shorten(face,value,width-8-space);
+            float start=x+(width-width(face,title)-space)/2;
+            if (lock) glyph("lock",start+8,y+height/2,tint);
+            write(face,start+space,y+(height-face.getFontSize())/2+(down?1:0),tint,title);
         }
         return pressed(hover);
     }
@@ -577,6 +588,7 @@ final class FieldAtlas {
         }
         if (tool(x+217,9,32,"Sidebar",rail,true)) { prefs.sidebarPinned=!rail; savePrefs(); }
         rule(x,49,railWidth);
+        if (book.chapters().isEmpty()) return;
         boolean many=book.chapters().size()>8;
         float top=many?98:50,bottom=h-64;
         float density=clamp((bottom-top)/max(1,book.groups().size()*51+book.chapters().size()*50),.65f,1);
@@ -696,7 +708,7 @@ final class FieldAtlas {
     }
     private void popover() {
         float width=816,x=right-width-10,y=10,height=466;
-        if (sheet==Panel.SETTINGS) y=h-height-12;
+        if (sheet==Panel.SETTINGS) { height=478; y=h-height-12; }
         int rows=max(1,min(6,(int)((h-y-112)/64)));
         if (sheet==Panel.FILTER) { width=216; x=right-width-8; y=172; height=214; }
         if (sheet==Panel.PINS) { width=370; x=right-width-8; y=52; height=147; }
@@ -986,6 +998,13 @@ final class FieldAtlas {
             } finally { d=saved; }
         }
     }
+    private boolean checkbox(float x,float y,String key,boolean checked) {
+        boolean hover=hit(x,y,375,24);
+        box(x,y+3,19,19,well,hover?ink:rim);
+        if (checked) status(CLAIMED,x+10,y+12,brass);
+        small(x+28,y+4,ink,ui(key));
+        return pressed(hover);
+    }
     private void settings(float x,float y,float width) {
         boolean clicked=click;
         var codes=new ArrayList<>(book.strings().keySet());
@@ -1019,26 +1038,24 @@ final class FieldAtlas {
             store.action("suppress_autoclaim",Boolean.toString(prefs.suppressAllAutoclaim));
         }
         if (setting(x,y+304,"ToggleKey",prefs.toggleKey)) prefs.toggleKey=next(ClientPrefs.TOGGLE_KEYS,prefs.toggleKey);
-        if (book.packs().size()>1 && setting(col,y+304,"ShowReplaced",ui(prefs.showReplacedPacks?"On":"Off"))) {
+        if (store.multiplePacks() && setting(col,y+304,"ShowReplaced",ui(prefs.showReplacedPacks?"On":"Off")))
             prefs.showReplacedPacks=!prefs.showReplacedPacks;
-            store.showReplacedPacks(prefs.showReplacedPacks);
+        if (checkbox(x,y+352,"AllowInMainMenu",prefs.allowInMainMenu)) prefs.allowInMainMenu=!prefs.allowInMainMenu;
+        if (checkbox(x,y+378,"HideVanilla",prefs.hideVanilla)) prefs.hideVanilla=!prefs.hideVanilla;
+        if (clicked && !click) {
+            store.packVisibility(prefs.showReplacedPacks,prefs.hideVanilla);
+            savePrefs();
         }
-        boolean menu=hit(x,y+352,375,32);
-        box(x,y+358,19,19,well,menu?ink:rim);
-        if (prefs.allowInMainMenu) status(CLAIMED,x+10,y+367,brass);
-        small(x+28,y+359,ink,ui("AllowInMainMenu"));
-        if (pressed(menu)) prefs.allowInMainMenu=!prefs.allowInMainMenu;
-        if (clicked && !click) savePrefs();
         if (button(col,y+228,375,31,ui("MoveHUD"),false,prefs.hudVisible() && !s.pinnedQuestIds().isEmpty())) {
             sheet=Panel.NONE; editHud=true;
         }
         if (button(col,y+266,375,31,ui("Reload")+"  Ctrl+R",false,true)) KnoxQuestOverlay.reload();
         rule(x,y+348,x+width);
         if (store instanceof LiveProgressStore live) {
-            if (button(col,y+352,182,32,ui("EditorPacks"),false,mayEdit(live))) {
+            if (button(col,y+361,182,32,ui("EditorPacks"),false,mayEdit(live))) {
                 sheet=Panel.NONE; packs=new PackDialog(this,live,false);
             }
-            if (button(col+190,y+352,185,32,ui("EditorTransfer"),false,mayEdit(live))) {
+            if (button(col+190,y+361,185,32,ui("EditorTransfer"),false,mayEdit(live))) {
                 sheet=Panel.NONE; packs=new PackDialog(this,live,false); packs.transfer();
             }
         }
@@ -1077,7 +1094,7 @@ final class FieldAtlas {
         prefs.reducedMotion=b.theme().reducedMotionDefault(); prefs.edgeStyle=b.theme().edgeStyle();
         for (var g:b.groups()) if (g.defaultCollapsed()) prefs.collapsedGroups.add(g.id());
         prefs=ClientPrefs.load(file,prefs);
-        store.showReplacedPacks(prefs.showReplacedPacks);
+        store.packVisibility(prefs.showReplacedPacks,prefs.hideVanilla);
         KnoxQuestOverlay.pauseBook=prefs.pauseInSingleplayer;
         railWidth=prefs.sidebarPinned?RAIL:TAB;
         railSpring.snap(railWidth);
@@ -1788,7 +1805,7 @@ final class FieldAtlas {
         boolean action=manual && (!done || enabled), stacked=action && width<380;
         if (action) {
             end-=99;
-            if (button(end,y+(stacked?29:16),99,31,ui(store.previewOnly()&&check&&done?"Undo":t.consume()?"Submit":"Check"),false,enabled))
+            if (button(end,y+(stacked?29:16),99,31,ui(store.previewOnly()&&check&&done?"Undo":t.consume()?"Submit":"Check"),false,enabled,!enabled))
                 intents.toggleCheck(q.id(),t.id());
         } else if (done) { status(CLAIMED,end-9,y+29,green); end-=22; }
         if (t.consume() && !done) cur=s.progress().getOrDefault("h:"+q.id()+":"+t.id(),cur);
@@ -1801,7 +1818,10 @@ final class FieldAtlas {
             var bonus=t.bonusRewards().getFirst();
             note+="   +"+(bonus.type()==RewardType.XP?bonus.count()+" XP":t.bonusRewards().size()+(stacked?"":" "+ui("Bonus")));
         }
-        write(bold,x+60,y+(stacked?5:note.isEmpty()?22:10),ink,shorten(bold,title,stacked?width-60:tx-x-68));
+        float space=stacked?width-60:tx-x-68;
+        String rowTitle=t.params().containsKey("items") && !title.equals(optional(t.labelKey()).strip())
+                ?ItemInspection.fitTitle(title,space,v->width(bold,v),(v,limit)->shorten(bold,v,limit)):shorten(bold,title,space);
+        write(bold,x+60,y+(stacked?5:note.isEmpty()?22:10),ink,rowTitle);
         small(x+60,y+35,t.optional()?brass:muted,shorten(label,note,tx-x-68));
         if (hit(x,y,end-x,55) || stacked && hit(end,y,99,29)) {
             hint=title+(manual?"":"\n"+ui("TrackerTip"));
@@ -1809,7 +1829,8 @@ final class FieldAtlas {
             var ids=ItemInspection.accepted(t);
             String id=ids.isEmpty()?t.icon():ids.getFirst();
             if (hit(x,y+7,48,48) && !id.isBlank()) {
-                String alternatives=ids.size()<2?"":ui("Accepted")+": "+String.join(", ",ids.stream().skip(1).map(textures::name).toList());
+                String alternatives=ItemInspection.alternatives(ids,textures::name);
+                if (!alternatives.isEmpty()) alternatives=ui("Accepted")+": "+alternatives;
                 boolean submit=t.type()==TaskType.ITEM || t.type()==TaskType.FLUID;
                 String rule=submit?ui(t.consume()?"Spent":"Detect"):title;
                 inspector.slot(id,t.type()==TaskType.ITEM?t.target():1,rule,optional(t.hintKey()),alternatives,false);
@@ -1857,7 +1878,7 @@ final class FieldAtlas {
         if (slot>0) y+=64;
         if (state==CLAIMED) return y;
         y=max(y+6,bottom-41);
-        if (button(x,y,width,40,ui("Claim"),true,eligible)) intents.claim(q.id());
+        if (button(x,y,width,40,ui("Claim"),true,eligible,!eligible)) intents.claim(q.id());
         return y+41;
     }
 

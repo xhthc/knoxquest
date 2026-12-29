@@ -151,6 +151,7 @@ final class PackDialog {
                 if (a.button(x+width-180,y+height-56,180,36,ui(copy?"Save":"Create"),true,valid)) save();
             } else {
                 var list=a.book.packs();
+                if (list.isEmpty() && store.hasPack("vanilla_b42")) a.text(x,y+80,a.sub,a.ui("GuideHidden"));
                 if (requested!=null && System.nanoTime()-sentAt>35_000_000_000L) { requested=null; error=ui("Timeout"); }
                 int rows=max(1,(int)((height-(loadById()?222:180))/41));
                 offset=clamp(offset-round(a.wheel),0,max(0,list.size()-rows));

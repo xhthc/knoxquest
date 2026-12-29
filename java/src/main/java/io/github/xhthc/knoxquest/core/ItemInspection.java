@@ -3,7 +3,7 @@ package io.github.xhthc.knoxquest.core;
 import io.github.xhthc.knoxquest.core.QuestModel.*;
 import io.github.xhthc.knoxquest.runtime.RecipeIndex.LootSpotInfo;
 import java.util.*;
-import java.util.function.Function;
+import java.util.function.*;
 
 public final class ItemInspection {
     public record Rect(float x,float y,float width,float height) {}
@@ -44,13 +44,15 @@ public final class ItemInspection {
         if (category.isBlank()) return bin.isEmpty()?tr.apply("Unknown"):bin;
         return bin.isEmpty() || category.equalsIgnoreCase(bin)?category:category+" · "+bin;
     }
-    public static <T> String previewPlaces(boolean craftable,List<T> spots,Function<T,String> location) {
+    public static <T> String previewPlaces(boolean craftable,List<T> spots,Function<T,String> location,String unknown) {
         var places=new LinkedHashSet<String>();
         for (var spot:spots) {
-            places.add(location.apply(spot));
+            String place=location.apply(spot);
+            if (place.equals(unknown)) continue;
+            places.add(place);
             if (places.size()==(craftable?2:4)) break;
         }
-        return String.join(", ",places);
+        return places.isEmpty() && !spots.isEmpty()?unknown:String.join(", ",places);
     }
     public static float anchor(float cursor,float size,float screen) {
         float pos=cursor+14;
@@ -87,6 +89,17 @@ public final class ItemInspection {
         if (task.params().get("item") instanceof String item) items.add(item);
         if (task.params().get("items") instanceof List<?> more) for (Object id:more) items.add((String)id);
         return List.copyOf(items);
+    }
+
+    public static String alternatives(List<String> ids,Function<String,String> name) {
+        return ids.size()<2?"":String.join(", ",ids.stream().map(name).distinct().skip(1).toList());
+    }
+
+    public static String fitTitle(String title,float max,ToDoubleFunction<String> width,BiFunction<String,Float,String> shorten) {
+        int split=title.lastIndexOf(" (+");
+        if (split<0 || !title.endsWith(")")) return shorten.apply(title,max);
+        String suffix=title.substring(split);
+        return shorten.apply(title.substring(0,split),max-(float)width.applyAsDouble(suffix))+suffix;
     }
 
     public static boolean anyOne(List<TaskSpec> tasks) {

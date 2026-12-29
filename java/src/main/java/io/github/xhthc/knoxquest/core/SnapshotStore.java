@@ -21,7 +21,7 @@ public class SnapshotStore implements ProgressStore {
     private final Map<String,Camera> cameras = new HashMap<>();
     final Deque<Toast> toasts = new ArrayDeque<>();
     private Book book, catalog;
-    private boolean showReplaced;
+    private boolean showReplaced, hideVanilla;
     final Set<String> hiddenPacks=new TreeSet<>();
     private Map<String,Map<String,Object>> documents=Map.of();
     private Map<String,Path> directories=Map.of();
@@ -90,22 +90,28 @@ public class SnapshotStore implements ProgressStore {
         return PackWriter.install(cache,id,data,overwrite,serverUsers!=null);
     }
 
-    public void showReplacedPacks(boolean show) {
-        if (showReplaced==show) return;
-        showReplaced=show;
+    public boolean multiplePacks() { return catalog!=null && catalog.packs().size()>1; }
+    public void packVisibility(boolean showReplaced,boolean hideVanilla) {
+        if (this.showReplaced==showReplaced && this.hideVanilla==hideVanilla) return;
+        this.showReplaced=showReplaced; this.hideVanilla=hideVanilla;
         if (catalog!=null) { filterPacks(); revision++; publish(false); }
     }
 
     private void filterPacks() {
         book=catalog; hiddenPacks.clear();
-        if (showReplaced || catalog.packs().size()<2) return;
-        var active=new HashSet<String>();
-        for (var c:catalog.chapters()) if (!c.nodes().isEmpty()) active.add(c.groupId());
-        var enabled=new HashSet<String>();
-        for (var g:catalog.groups()) if (active.contains(g.id())) enabled.add(g.packId());
-        for (var pack:catalog.packs()) if (enabled.contains(pack.id())) hiddenPacks.addAll(pack.replacesPacks());
-        hiddenPacks.retainAll(catalog.packs().stream().map(Pack::id).toList());
-        if (hiddenPacks.isEmpty() || hiddenPacks.containsAll(enabled)) { hiddenPacks.clear(); return; }
+        if (hideVanilla && catalog.packs().stream().anyMatch(p->p.id().equals("vanilla_b42"))) hiddenPacks.add("vanilla_b42");
+        if (!showReplaced && multiplePacks()) {
+            var active=new HashSet<String>();
+            for (var c:catalog.chapters()) if (!c.nodes().isEmpty()) active.add(c.groupId());
+            var enabled=new HashSet<String>();
+            for (var g:catalog.groups()) if (active.contains(g.id()) && !hiddenPacks.contains(g.packId())) enabled.add(g.packId());
+            var replaced=new HashSet<String>();
+            for (var pack:catalog.packs()) if (enabled.contains(pack.id())) replaced.addAll(pack.replacesPacks());
+            if (!replaced.containsAll(enabled)) hiddenPacks.addAll(replaced);
+            hiddenPacks.retainAll(catalog.packs().stream().map(Pack::id).toList());
+        }
+        if (hiddenPacks.isEmpty()) return;
+        var packs=catalog.packs().stream().filter(p->!hiddenPacks.contains(p.id())).toList();
         var groups=catalog.groups().stream().filter(g->!hiddenPacks.contains(g.packId())).toList();
         var groupIds=new HashSet<String>();
         groups.forEach(g->groupIds.add(g.id()));
@@ -114,7 +120,7 @@ public class SnapshotStore implements ProgressStore {
         chapters.forEach(c->chapterIds.add(c.id()));
         var quests=new LinkedHashMap<>(catalog.quests());
         quests.values().removeIf(q->!chapterIds.contains(q.chapterId()));
-        book=new Book(catalog.root(),catalog.theme(),catalog.packs(),groups,chapters,Collections.unmodifiableMap(quests),
+        book=new Book(catalog.root(),catalog.theme(),packs,groups,chapters,Collections.unmodifiableMap(quests),
                 catalog.tables(),catalog.unlocks(),catalog.strings(),catalog.fallback(),catalog.depth(),
                 catalog.emergency().stream().filter(e->!hiddenPacks.contains(e.packId())).toList());
     }

@@ -255,6 +255,11 @@ public final class CoreUnitTests {
         eq(1,store.reloadFromDisk(MOD,Set.of(),Map.of()).book().quests().size());
         eq(true,store.ready()); eq(0L,store.packRevision()); eq(0L,store.installedRevision()); passed++;
         store.claimAll(); eq("claim_all:vanilla_b42",store.poll()); passed++;
+        store.packVisibility(true,true);
+        eq(List.of("offline"),store.getSnapshot().book().packs().stream().map(Pack::id).toList());
+        store.claimAll(); eq("claim_all:vanilla_b42",store.poll());
+        store.packVisibility(true,false); eq(98,store.getSnapshot().book().quests().size());
+        store.packVisibility(false,false); eq(1,store.getSnapshot().book().quests().size()); passed++;
         store.installUser(revised,true); store.reload();
         eq("Local",lang(store.document("offline"),"EN").get("name"));
         var draft=cache.resolve("KnoxQuest/drafts/offline");
@@ -337,8 +342,8 @@ public final class CoreUnitTests {
         eq(1,index.indexedRecipes()); eq(1,index.skippedRecipes());
         eq(List.of(recipe),index.recipes("Base.Plank")); eq(List.of(recipe),index.recipes("Base.ScrapWood"));
         var spots=List.of("Garage","Garage","Storage","Workshop");
-        eq("Garage, Storage",ItemInspection.previewPlaces(!index.recipes("Base.Plank").isEmpty(),spots,s->s));
-        eq("Garage, Storage, Workshop",ItemInspection.previewPlaces(false,spots,s->s)); passed++;
+        eq("Garage, Storage",ItemInspection.previewPlaces(!index.recipes("Base.Plank").isEmpty(),spots,s->s,"Other"));
+        eq("Garage, Storage, Workshop",ItemInspection.previewPlaces(false,spots,s->s,"Other")); passed++;
         eq(List.of(recipe),index.uses("Base.GardenSaw")); eq(List.of(recipe),index.uses("Base.Saw"));
         eq(true,index.uses("Base.Saw").getFirst().inputs().getFirst().keep());
         eq(true,water.fluid()); eq(.5f,water.count()); eq(List.of(),index.uses("Water"));
@@ -357,6 +362,10 @@ public final class CoreUnitTests {
         var sourceBook=new PackLoader(Set.of()).load(MOD);
         for (String lang:List.of("EN","RU")) {
             java.util.function.Function<String,String> place=k->sourceBook.optional("IGUI_KnoxQuest_Place_"+k,lang);
+            String unknown=place.apply("Unknown"), shop=place.apply("Room_pawnshop"), repair=place.apply("Room_clockrepair");
+            eq(false,shop.isBlank() || repair.isBlank() || place.apply("Parcel_ExtraSmall").isBlank() || place.apply("Present_ExtraSmall").isBlank());
+            eq(shop+", "+repair,ItemInspection.previewPlaces(true,List.of(unknown,shop,unknown,repair),s->s,unknown));
+            eq(unknown,ItemInspection.previewPlaces(false,List.of(unknown),s->s,unknown)); passed++;
             var soap=new HashSet<String>();
             for (String key:List.of("GasStoreToiletries","GigamartBathing","GigamartToiletries","BathroomCounterMotel",
                     "SpaCounter","Bag_SurvivorBag","ChangeroomCounters","ClassroomMisc","ClassroomSecondaryMisc","DaycareCounter")) {
@@ -393,6 +402,14 @@ public final class CoreUnitTests {
         var q=book.quests().get("ex_welcome"); var spec=q.tasks().getFirst(); var reward=q.rewards().getFirst();
         eq("**RU**\nhint",book.tr(spec.hintKey(),"RU")); eq("**Look**\nhere",book.tr(reward.hintKey(),"EN")); eq("Prize",book.tr(reward.labelKey(),"RU"));
         eq("Plank (+1)",ItemInspection.title(spec,book,k->book.optional(k,"RU"),id->"Plank",""));
+        eq("",ItemInspection.alternatives(ItemInspection.accepted(spec),id->"Plank"));
+        var watches=java.util.stream.IntStream.range(0,16).mapToObj(i->"Base.Watch"+i).toList();
+        eq("Watch1, Watch2, Watch3, Watch4, Watch5",ItemInspection.alternatives(watches,id->"Watch"+(watches.indexOf(id)%6)));
+        var watch=new TaskSpec("watch",TaskType.ITEM,"","","",1,false,false,List.of(),Map.of("item",watches.getFirst(),"items",watches));
+        eq(16,ItemInspection.accepted(watch).size());
+        String title=ItemInspection.title(watch,book,k->book.optional(k,"EN"),id->"Gold wrist watch","");
+        eq("Gold wrist watch (+15)",title);
+        eq("Gold… (+15)",ItemInspection.fitTitle(title,11,String::length,(text,n)->text.substring(0,n.intValue()-1)+"…")); passed++;
         task.put("labelKey","Tool");
         var custom=new PackLoader(Set.of()).load(ROOT,Map.of("example_pack",draft));
         eq("Prize",ItemInspection.title(custom.quests().get("ex_welcome").tasks().getFirst(),custom,k->custom.optional(k,"RU"),id->id,"")); passed++;
@@ -428,6 +445,21 @@ public final class CoreUnitTests {
     private static void vanilla() throws Exception {
         var book=new PackLoader(Set.of()).load(MOD);
         eq(List.of("vanilla_b42"),book.packs().stream().map(Pack::id).toList());
+        var live=new LiveProgressStore(); live.reloadFromDisk(MOD,Set.of());
+        live.receive("snapshot","f:user=Test;"); live.drain(); live.pin("v_first_page");
+        live.receive("quest_completed","d:v_first_page=1;c:v_first_page:reward_2=1"); live.drain();
+        eq(1,live.getSnapshot().claimable()); eq(false,live.getSnapshot().toasts().isEmpty());
+        for (boolean show:List.of(false,true)) {
+            live.packVisibility(show,true);
+            var hidden=live.getSnapshot();
+            eq(List.of(),hidden.book().packs()); // PackDialog open list
+            eq(List.of(),hidden.book().groups()); eq(List.of(),hidden.book().chapters()); eq(Map.of(),hidden.book().quests());
+            eq(List.of(),hidden.book().emergency()); eq(List.of(),hidden.pinnedQuestIds()); eq(List.of(),hidden.toasts());
+            eq(List.of(),hidden.results()); eq(0,hidden.claimable());
+            live.claimAll(); eq("claim_all:vanilla_b42",live.poll());
+        }
+        live.receive("quest_completed","d:v_curtains=1"); live.drain(); eq(List.of(),live.getSnapshot().toasts());
+        live.packVisibility(true,false); eq(2,live.getSnapshot().claimable()); eq(book.packs(),live.getSnapshot().book().packs()); passed++;
         eq(6,book.groups().size()); eq(12,book.chapters().size()); eq(97,book.quests().size());
         var tasks=EnumSet.noneOf(TaskType.class); var rewards=EnumSet.noneOf(RewardType.class);
         for (var q:book.quests().values()) {
@@ -890,9 +922,11 @@ public final class CoreUnitTests {
             eq("hover",ClientPrefs.load(file).showLabelsMode);
             eq("F9",ClientPrefs.load(file).toggleKey);
             Files.writeString(file,"{\"toggleKey\":\"A\",\"lang\":\"RU\"}");
+            eq(false,ClientPrefs.load(file).hideVanilla);
             eq("F9",ClientPrefs.load(file).toggleKey); eq("RU",ClientPrefs.load(file).lang);
             for (String key:List.of("F9","K","J","F8","Home")) {
-                var keys=new ClientPrefs(); keys.toggleKey=key; keys.showReplacedPacks=true; keys.save(file);
+                var keys=new ClientPrefs(); keys.toggleKey=key; keys.showReplacedPacks=keys.hideVanilla=true; keys.save(file);
+                eq(true,ClientPrefs.load(file).hideVanilla);
                 eq(key,ClientPrefs.load(file).toggleKey); eq(true,ClientPrefs.load(file).showReplacedPacks);
             }
             passed++;
@@ -1189,14 +1223,18 @@ public final class CoreUnitTests {
             eq(Set.of("b"),live.reloadFromDisk(root,Set.of("Extra")).book().quests().keySet());
             live.receive("snapshot","d:a=1;d:b=1;"); live.drain(); live.claimAll(); eq("claim_all:a",live.poll());
             eq(List.of("b"),live.getSnapshot().results());
-            live.showReplacedPacks(true); eq(8,live.getSnapshot().book().quests().size()); eq(CLAIMED,live.getSnapshot().state("a"));
-            live.claimAll(); eq("claim_all",live.poll()); live.showReplacedPacks(false); eq(1,live.getSnapshot().book().chapters().size());
+            live.packVisibility(true,false); eq(8,live.getSnapshot().book().quests().size()); eq(CLAIMED,live.getSnapshot().state("a"));
+            live.claimAll(); eq("claim_all",live.poll()); live.packVisibility(false,false); eq(1,live.getSnapshot().book().chapters().size());
+            Path firstPack=data.resolve("a/pack.json"); String firstManifest=Files.readString(firstPack);
+            Files.writeString(firstPack,firstManifest.replace("\"priority\"","\"replacesPacks\":[\"b\"],\"priority\""));
+            eq(8,live.reload().book().quests().size()); live.claimAll(); eq("claim_all",live.poll());
+            Files.writeString(firstPack,firstManifest); passed++;
             Path group=data.resolve("a/chapter_groups.json"), emergency=data.resolve("a/emergency_items.json");
             String savedGroup=Files.readString(group);
             Files.writeString(group,savedGroup.replace("\"icon\"","\"requiresMods\":[\"Missing\"],\"icon\""));
             Files.writeString(emergency,"{\"items\":[{\"id\":\"spare\",\"item\":\"Base.Saw\",\"labelKey\":\"k\",\"cooldownSeconds\":1}]}");
             eq(List.of(),live.reloadFromDisk(root,Set.of("Extra")).errors()); eq(List.of(),live.getSnapshot().book().emergency());
-            live.showReplacedPacks(true); eq(1,live.getSnapshot().book().emergency().size());
+            live.packVisibility(true,false); eq(1,live.getSnapshot().book().emergency().size());
             Files.writeString(group,savedGroup); Files.delete(emergency);
             for (String bad:List.of("[\"b\"]","[\"a\",\"a\"]","[\"A\"]","42")) {
                 Files.writeString(manifest,source.replace("\"priority\"","\"replacesPacks\":"+bad+",\"priority\""));

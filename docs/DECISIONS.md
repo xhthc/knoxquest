@@ -132,6 +132,8 @@ The client correlates save acknowledgements with a transfer UUID. A stale acknow
 
 Keep the complete catalog on both sides. A client can hide `replacesPacks` targets from its book and exclude them from `claim_all`. The server still chooses eligible rewards from its own definitions, validates each claim and reserves the keys before delivery. A display preference cannot disable another player's trackers or change the world's publication.
 
+[OFFLINE-VERIFIED] In 1.0.3, `hideVanilla` defaults to false. When set, the client excludes `vanilla_b42` before evaluating replacements, even if the book becomes empty. The safeguard against hiding all remaining packs and `showReplacedPacks` apply only to automatic replacements. Settings stays available.
+
 Send the online picker on sync and refresh it when Teams opens. Only new invitations carry a sender notification. Pending invitations remain in snapshots across reconnects. Team expiry sends a reset for each expired quest, then one snapshot per online member for the whole batch. The snapshot restores surviving reservations and separates the new cycle's updates from late resets. Server reservations follow ADR-010.
 
 ## ADR-015: Large bilingual drafts and client item inspection [OFFLINE-VERIFIED]

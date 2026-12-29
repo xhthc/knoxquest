@@ -256,8 +256,12 @@
         {
           "consume": false,
           "count": 4,
+          "hintKey": "q_bin_liners_hint",
           "id": "step_1",
           "item": "Base.Garbagebag",
+          "items": [
+            "Base.Bag_TrashBag"
+          ],
           "labelKey": "q_bin_liners_step_1",
           "type": "ITEM"
         }

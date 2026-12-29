@@ -337,6 +337,7 @@
       "tasks": [
         {
           "consume": false,
+          "hintKey": "q_spare_wheel_hint",
           "id": "step_1",
           "item": "Base.NormalTire1",
           "items": [

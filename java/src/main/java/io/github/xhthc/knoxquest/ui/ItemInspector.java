@@ -99,7 +99,7 @@ final class ItemInspector {
         var h=hover;
         boolean item=!h.id.isEmpty();
         var lookup=ItemLookup.current;
-        List<LootSpotInfo> spots=item?lookup.spots(h.id):List.of();
+        List<LootSpotInfo> spots=item && a.inGame?lookup.spots(h.id):List.of();
         if (item) {
             lookup.requestRecipes();
             if (ItemInspection.activate(h.choice,a.click,a.context,a.inspectKey!=0,a.typing())) {
@@ -122,9 +122,12 @@ final class ItemInspector {
             divider(lines);
             var index=lookup.index();
             List<RecipeInfo> recipes=index==null?List.of():index.recipes(h.id);
-            String places=ItemInspection.previewPlaces(!recipes.isEmpty(),spots,this::location);
-            String source=places.isEmpty()?ui(lookup.loaded(h.id)?"NoSpawns":"LoadingItems"):places;
-            line(lines,a.font,a.ink,ui("FindItem")+": "+source);
+            if (!a.inGame) line(lines,a.font,a.sub,ui("LoadWorldLoot"));
+            else {
+                String places=ItemInspection.previewPlaces(!recipes.isEmpty(),spots,this::location,ui("Place_Unknown"));
+                String source=places.isEmpty()?ui(lookup.loaded(h.id)?"NoSpawns":"LoadingItems"):places;
+                line(lines,a.font,a.ink,ui("FindItem")+": "+source);
+            }
             if (!recipes.isEmpty()) {
                 divider(lines);
                 var recipe=recipes.getFirst();
@@ -193,14 +196,14 @@ final class ItemInspector {
         if (a.hit(x,y+15,44,44)) slot(p.item,1,"",p.hint,"",false);
         var lookup=ItemLookup.current;
         lookup.requestRecipes();
-        var index=lookup.index(); var spots=lookup.spots(p.item);
+        var index=lookup.index(); List<LootSpotInfo> spots=a.inGame?lookup.spots(p.item):List.of();
         List<RecipeInfo> recipes=index==null?List.of():index.recipes(p.item),uses=index==null?List.of():index.uses(p.item);
         if (p.tab<0 && index!=null) p.tab=recipes.isEmpty()?2:0;
         float cell=(width-12)/3;
         for (int i=0;i<3;i++) {
             String name=ui(i==0?"MakeItem":i==1?"UseItem":"FindItem");
             int count=i==0?recipes.size():i==1?uses.size():spots.size();
-            if (a.button(x+(cell+6)*i,y+78,cell,36,name+" ("+count+")",p.tab==i,true)) {
+            if (a.button(x+(cell+6)*i,y+78,cell,36,i==2 && !a.inGame?name:name+" ("+count+")",p.tab==i,true)) {
                 p.tab=i; p.filter(""); p.searching=p.detail=false;
             }
         }
@@ -211,7 +214,7 @@ final class ItemInspector {
             if (!p.hint.isBlank()) {
                 row+=a.rich(Markup.parse(p.hint),x,row,width-10,false,true)+14; a.rule(x,row,end); row+=12;
             }
-            if (spots.isEmpty()) row=paragraph(x,row,width,ui(lookup.loaded(p.item)?"NoSpawns":"LoadingItems"));
+            if (spots.isEmpty()) row=paragraph(x,row,width,ui(!a.inGame?"LoadWorldLoot":lookup.loaded(p.item)?"NoSpawns":"LoadingItems"));
             else {
                 if (spots.getFirst().weight()==0) {
                     a.write(a.bold,x,row,a.ink,ui("Place_FloorGenerator"));

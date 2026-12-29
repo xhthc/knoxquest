@@ -2291,6 +2291,7 @@ local function safeHandIns()
     local who=player('hand_ins')
     local c,bag=S.context(who),who:getInventory()
     local q={id='hand_ins',tasks={
+        {id='watch',type='ITEM',item='Base.WristWatch_Left_DigitalBlack',consume=false},
         {id='keep',type='ITEM',item='Base.Bag_Schoolbag',consume=true},
         {id='find',type='FLUID',fluid='Water'}, {id='pour',type='FLUID',fluid='Water',consume=true}}}
     D.order,D.quests={q},{hand_ins=q}
@@ -2305,6 +2306,10 @@ local function safeHandIns()
     local spare=bag:AddItem(instanceItem('Base.Bag_Schoolbag'))
     check('keep')
     verify(not bag:contains(spare) and c.progress['hand_ins:keep']==1,'030 did not select spare')
+    local watch=bag:AddItem(instanceItem('Base.WristWatch_Left_DigitalBlack'))
+    watch.worn=true
+    check('watch')
+    verify(c.progress['hand_ins:watch']==1 and bag:contains(watch) and watch.worn,'030 worn watch detection')
     local sync=syncItemFields
     function syncItemFields() end
     local function addWater(n)
