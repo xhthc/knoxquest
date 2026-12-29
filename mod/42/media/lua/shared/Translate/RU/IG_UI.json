@@ -660,7 +660,7 @@
   "IGUI_KnoxQuest_EditorPending": "Ждём ответа сервера",
   "IGUI_KnoxQuest_EditorSaveFirst": "Сначала сохраните черновик.",
   "IGUI_KnoxQuest_EditorHint": "ПКМ: меню   Alt: выбор   Shift: без сетки   Ctrl+S: сохранить",
-  "IGUI_KnoxQuest_GeneratedItem": "Положите предмет в инвентарь и нажмите «Отметить». Предмет останется у вас.",
+  "IGUI_KnoxQuest_GeneratedItem": "Положите предмет в инвентарь и нажмите «Проверить». Предмет останется у вас.",
   "IGUI_KnoxQuest_AllowInMainMenu": "Разрешить в главном меню",
   "IGUI_KnoxQuest_MainMenuPreview": "Здесь можно править локальные паки. Чтобы выполнять задания и получать награды, загрузите мир.",
   "IGUI_KnoxQuest_EditorOffline": "Главное меню: редактор локальных паков",

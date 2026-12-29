@@ -18,9 +18,9 @@ All notable changes to **KnoxQuest** are documented in this file.
 | v1.0.4 file | Size | SHA-256 |
 |---|---|---|
 | `KnoxQuest_Client.jar` | `382,942 B` | `ee2fb4b4fff10097c1c0dca18366091b083022d4ecefe519c0c9cc3c78bdee50` |
-| `KnoxQuest-client-v1.0.4.zip` | `2,007,314 B` | `fcb58911d26dd61575abc29a11894611b0d1a0adf4f6dd9c8875445fd5db82a7` |
-| `KnoxQuest-server-lua-only-v1.0.4.zip` | `120,757 B` | `60f519064b0a32b06f98a278881f68a64c591d95652f2238ac2c7058bab59280` |
-| `SHA256SUMS.txt` | `197 B` | `e2220cea57a2b032e802d550433db7878044373165839911962330d3e0a30f4f` |
+| `KnoxQuest-client-v1.0.4.zip` | `2,007,313 B` | `cf4ba2a616a70e77b246c6dc6389937099c4607b81daeb633856627816ac4355` |
+| `KnoxQuest-server-lua-only-v1.0.4.zip` | `120,756 B` | `a748f065830c220560fb6f2b77ef78f5854f131777634752d4b0784ebfa5805f` |
+| `SHA256SUMS.txt` | `197 B` | `aea5c11a90cd90ba455b93eb2bf37a5e4f3fee35614bcd71c1bfdac4740dc44a` |
 
 ## [1.0.3] - 2026-12-29
 

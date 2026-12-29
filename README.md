@@ -56,7 +56,7 @@ I captured these screens offline at 1920 × 1080 using the built-in `vanilla_b42
 Press **F9** to open the quest book. In a world you can check what unlocks next, pin tasks to the HUD or look up where a generator spawns. You can build your own quest pack right from the main menu.
 
 - **Vanilla B42 Survival Guide.** Follow 97 quests across 12 chapters in English or Russian. I’ve included hints for finding tires, unpacking garbage bags and handing in water. Three optional quests consume supplies when you submit them, so read the note before handing anything in. Playing your own pack? Turn on **Hide built-in field guide** in Settings. You can bring it back without losing progress.
-- **Quest maps.** Pan and zoom across chapters, follow cross-chapter links and pin tasks to the HUD. Pick from four themes or turn on **Reduce motion**. Disabled **Check**, **Submit** and **Claim reward** buttons show a padlock.
+- **Quest maps.** Pan and zoom across chapters, follow cross-chapter links and pin tasks to the HUD. Pick from four themes or turn on **Reduce motion**. Disabled **Mark**, **Check**, **Submit** and **Claim reward** buttons show a padlock.
 - **Collect rewards.** Click the gift, pick **Current Chapter** or **All Chapters**, then click the button below the list. Only visible chapters count. Pick choice rewards separately. Hover over a filled container to check its fluid type and volume.
 - **Item Inspector.** Hover over an item slot to preview recipes and loot spots. Compare alternative ingredients, fluid amounts and relative container weights. The standard list skips “Other location” when named sources exist and lists generator floor spawns separately. In the main menu, the inspector tells you to load a world for loot locations.
 - **Co-op teams.** Invite an online player from the list or invite everyone in your safehouse. Teammates share task progress and stages. Each player gets their own reward by default; set `teamReward: true` when a reward should go only to the first player who claims it.
@@ -140,10 +140,10 @@ For a manual Lua-only server build from `mod/42/`, remove `media/java/client/` a
 
 | v1.0.4 file | Size | SHA-256 |
 |---|---|---|
-| [Client ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-client-v1.0.4.zip) | `2,007,314 B` | `fcb58911d26dd61575abc29a11894611b0d1a0adf4f6dd9c8875445fd5db82a7` |
-| [Server ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-server-lua-only-v1.0.4.zip) | `120,757 B` | `60f519064b0a32b06f98a278881f68a64c591d95652f2238ac2c7058bab59280` |
+| [Client ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-client-v1.0.4.zip) | `2,007,313 B` | `cf4ba2a616a70e77b246c6dc6389937099c4607b81daeb633856627816ac4355` |
+| [Server ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-server-lua-only-v1.0.4.zip) | `120,756 B` | `a748f065830c220560fb6f2b77ef78f5854f131777634752d4b0784ebfa5805f` |
 | `KnoxQuest_Client.jar` (`ee2fb4b4ff`) | `382,942 B` | `ee2fb4b4fff10097c1c0dca18366091b083022d4ecefe519c0c9cc3c78bdee50` |
-| [SHA256SUMS.txt](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/SHA256SUMS.txt) | `197 B` | `e2220cea57a2b032e802d550433db7878044373165839911962330d3e0a30f4f` |
+| [SHA256SUMS.txt](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/SHA256SUMS.txt) | `197 B` | `aea5c11a90cd90ba455b93eb2bf37a5e4f3fee35614bcd71c1bfdac4740dc44a` |
 
 [All releases](https://github.com/xhthc/knoxquest/releases) · [v1.0.3 checksums](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/SHA256SUMS.txt)
 
