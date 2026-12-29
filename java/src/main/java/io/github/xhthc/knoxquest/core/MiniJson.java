@@ -11,34 +11,68 @@ import java.util.Map;
  * Avoids shading external JSON libraries into KnoxQuest_Client.jar.
  */
 public final class MiniJson {
+    public static final int MAX_NODES = 250_000;
     private final String src;
+    private final int maxNodes;
     private int pos;
     private int depth;
+    private int nodes;
     private int line = 1;
     private int col = 1;
 
-    private MiniJson(String src) {
+    private MiniJson(String src, int maxNodes) {
         this.src = src;
+        this.maxNodes = maxNodes;
     }
 
     public static Object parse(String text) {
+        return parse(text, MAX_NODES);
+    }
+
+    public static Object parse(String text, int maxNodes) {
+        int[] budget = { Math.max(1, maxNodes) };
+        return parse(text, budget);
+    }
+
+    public static Object parse(String text, int[] remainingNodes) {
         if (text == null) {
             throw new IllegalArgumentException("JSON input is null");
         }
+        int limit = remainingNodes != null && remainingNodes.length > 0 ? remainingNodes[0] : MAX_NODES;
+        if (limit <= 0) {
+            throw new IllegalArgumentException("JSON node limit exceeded");
+        }
         String clean = text.startsWith("\uFEFF") ? text.substring(1) : text;
-        MiniJson p = new MiniJson(clean);
+        MiniJson p = new MiniJson(clean, limit);
         p.skipWs();
         Object val = p.parseValue();
         p.skipWs();
         if (p.pos != p.src.length()) {
             throw p.error("Unexpected trailing character '" + p.src.charAt(p.pos) + "'");
         }
+        if (remainingNodes != null && remainingNodes.length > 0) {
+            remainingNodes[0] = Math.max(0, limit - p.nodes);
+        }
         return val;
     }
 
     @SuppressWarnings("unchecked")
     public static Map<String, Object> parseObject(String text) {
-        Object val = parse(text);
+        return parseObject(text, MAX_NODES);
+    }
+
+    @SuppressWarnings("unchecked")
+    public static Map<String, Object> parseObject(String text, int maxNodes) {
+        Object val = parse(text, maxNodes);
+        if (!(val instanceof Map)) {
+            throw new IllegalArgumentException("Expected top-level JSON object");
+        }
+        return (Map<String, Object>) val;
+    }
+
+    @SuppressWarnings("unchecked")
+    public static Map<String, Object> parseObject(String text, int[] remainingNodes) {
+        Object val = parse(text, remainingNodes);
         if (!(val instanceof Map)) {
             throw new IllegalArgumentException("Expected top-level JSON object");
         }
@@ -49,6 +83,9 @@ public final class MiniJson {
         skipWs();
         if (pos >= src.length()) {
             throw error("Unexpected end of JSON input");
+        }
+        if (++nodes > maxNodes) {
+            throw error("JSON node limit exceeded");
         }
         char c = src.charAt(pos);
         switch (c) {

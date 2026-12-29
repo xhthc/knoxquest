@@ -421,6 +421,16 @@ do
     pauseTick(false); assert(speed==3 and writes==2,'failed to restore fast-forward')
     speed=0; pauseTick(true); pauseTick(false)
     assert(speed==0 and writes==2,'book took ownership of an existing pause')
+    -- P1-6: manual SP F2 pause (pauseInSingleplayer=false, resumeSpeed=nil) must still drain intents.
+    function KnoxQuestBridge.pauseInSingleplayer() return false end
+    incoming={'suppress_autoclaim:true'}
+    speed=0; pauseTick(true)
+    assert(speed==0 and writes==2 and #incoming==0 and saved['local'].suppressAllAutoclaim==true,'P1-6: manual SP pause stalled intent drain')
+    incoming={'suppress_autoclaim:false'}
+    pauseTick(true)
+    assert(#incoming==0 and saved['local'].suppressAllAutoclaim==false,'P1-6: manual SP pause failed second drain')
+    pauseTick(false)
+    function KnoxQuestBridge.pauseInSingleplayer() return true end
     local before,client=reads,isClient
     speed=2; mp=true; pauseTick(true); pauseTick(false); mp=false
     isClient=function() return true end; pauseTick(true); pauseTick(false); isClient=client
@@ -1092,6 +1102,7 @@ local function dedicated()
     send(a,'team_invite',{target='South'})
     assert(string.find(b.messages.snapshot,'j:t1=North;',1,true),'invite toast missing')
     for _,owner in ipairs({'North','South'}) do
+        time=time+2000
         send(b,'team_decline',{teamId='t1'})
         SafeHouse={hasSafehouse=function(name)
             assert(name=='North')
@@ -1175,6 +1186,7 @@ local function dedicated()
     local fish=a:getInventory():AddItem(instanceItem('Base.Fish')); fish.data.fishing_FishSize=1
     ISPickupFishAction.PickupFishUpdate({character=a,item=fish}); ISEatFoodAction.complete({character=a,item=fish,percentage=1})
     plant.state='plow'; ISSeedActionNew.complete({character=a,plant=plant,typeOfSeed='Potato'}); ISHarvestPlantAction.complete({character=a,plant=plant})
+    saw.data.KnoxQuestSeen=nil
     send(a,'loot_source',{x=5,y=0,z=0,itemId=saw.id}); a:getInventory():AddItem(saw); send(a,'loot',{itemId=saw.id})
     for _,kind in ipairs(types) do
         local id=string.lower(kind)
@@ -2604,22 +2616,22 @@ local function transferEvidence()
     KnoxQuestLootActive=false; D.order={}
     ISInventoryTransferAction.checkQueueList(action)
     KnoxQuestLootActive=true; D.order={q}
-    check(c.group.seen[tostring(own.id)] and not c.sources[own.id],'031 missing outbound ownership before unlock')
+    check(own.data.KnoxQuestSeen==true and not c.group.seen[tostring(own.id)] and not c.sources[own.id],'031/P1-1 outbound ownership before unlock should tag item without ModData bloat')
     move(own,shelf); source(own); move(own,bag); take(own)
-    check(not c.sources[own.id] and c.group.seen[tostring(own.id)] and found()==1,'031 returned shelf item')
+    check(not c.sources[own.id] and own.data.KnoxQuestSeen==true and found()==1,'031 returned shelf item')
     local drop=bag:AddItem(instanceItem('Base.Nails'))
     if Events.OnProcessTransaction.fire then
         Events.OnProcessTransaction.fire('dropOnFloor',who,drop,{getContainer=function() return bag end})
     end
     move(drop,shelf); source(drop); move(drop,bag); take(drop)
-    check(c.group.seen[tostring(drop.id)] and found()==1,'031 authoritative floor drop')
+    check(drop.data.KnoxQuestSeen==true and found()==1,'031 authoritative floor drop')
     for _,class in ipairs({ISDropVehicleItemAction,ISDropWorldItemAction}) do
         local placed=bag:AddItem(instanceItem('Base.Nails'))
         class.complete({character=who,item=placed})
-        check(c.group.seen[tostring(placed.id)],'031 direct drop')
+        check(placed.data.KnoxQuestSeen==true,'031 direct drop')
     end
     local foreign=shelf:AddItem(instanceItem('Base.Nails'))
-    source(foreign,{outbound=true}); check(not c.group.seen[tostring(foreign.id)],'031 forged outbound')
+    source(foreign,{outbound=true}); check(not foreign.data.KnoxQuestSeen and not c.group.seen[tostring(foreign.id)],'031 forged outbound')
     sent=0
     action.destContainer=bag
     ISInventoryTransferAction.checkQueueList(action)
@@ -2823,4 +2835,153 @@ do
     for i=1,2 do S.handle(reader,'claim_reward',{questId='st_box',rewardId='tool',choiceIndex=i}) end
     assert(#bag.items==3 and bag.items[3].name=='Base.Hammer','starter choice replay')
 end
-return true,summary..', starter_pack=7, B42 action hooks, SP/MP craft, chapter claims, bulk transfers, receipts, sequenced bridge, 13 loot files, 55 roots'
+
+local function hardening()
+    -- P1-4: Windows reserved device names rejected in Lua packId and language validators.
+    for _,bad in ipairs({'con','prn','aux','nul','com1','com9','lpt1','lpt9','CON','NUL'}) do
+        assert(not K.packId(bad),'P1-4 packId accepted '..bad)
+    end
+    for _,bad in ipairs({'CON','PRN','AUX','NUL'}) do
+        assert(not K.language(bad),'P1-4 language accepted '..bad)
+    end
+    assert(K.packId('con_pack') and K.language('EN') and K.language('PTBR'))
+
+    -- P1-1: Bounded c.group.seen + zero ModData bloat when no LOOT active + no Nx cloning on disband.
+    saved,private,mp={},{},true
+    Events.OnInitGlobalModData.fire()
+    local qLoot={id='hloot',tasks={{id='t',type='LOOT',item='Base.Nails',count=10}}}
+    local qConsume={id='hcons',tasks={{id='t',type='ITEM',item='Base.Pen',count=2,consume=true}}}
+    local qFluid={id='hfluid',tasks={{id='t',type='FLUID',fluid='Water',items={'Base.WaterBottle','Base.Canteen'},amount=1}}}
+    D.order={qConsume,qFluid}; D.quests={hcons=qConsume,hfluid=qFluid}
+    local leader,m1,m2,guest=player('h_leader'),player('h_m1'),player('h_m2'),player('h_guest')
+    local online=list({leader,m1,m2,guest})
+    function getOnlinePlayers() return online end
+    S.handle(leader,'request_sync',{})
+    local ctx=S.context(leader)
+    -- No LOOT quest active: floor drop tags item ModData but adds 0 entries to c.group.seen.
+    local it0=leader:getInventory():AddItem(instanceItem('Base.Nails'))
+    Events.OnProcessTransaction.fire('dropOnFloor',leader,it0,{getContainer=function() return leader:getInventory() end})
+    local seenN=0
+    for _ in pairs(ctx.group.seen) do seenN=seenN+1 end
+    assert(it0.data.KnoxQuestSeen==true and seenN==0,'P1-1 wrote ModData seen with zero LOOT tasks')
+
+    -- Active LOOT quest: 4500 drops stay bounded <= 4096.
+    D.order={qLoot,qConsume,qFluid}; D.quests={hloot=qLoot,hcons=qConsume,hfluid=qFluid}
+    ctx.active=nil
+    for i=1,4500 do
+        local it=leader:getInventory():AddItem(instanceItem('Base.Nails'))
+        Events.OnProcessTransaction.fire('dropOnFloor',leader,it,{getContainer=function() return leader:getInventory() end})
+        leader:getInventory():Remove(it)
+    end
+    seenN=0
+    for _ in pairs(ctx.group.seen) do seenN=seenN+1 end
+    assert(seenN>0 and seenN<=4096,'P1-1 seen exceeded 4096 cap: '..seenN)
+
+    -- Disband across members must NOT clone team.seen into detached user records.
+    S.handle(m1,'request_sync',{}); S.handle(m2,'request_sync',{})
+    S.handle(leader,'team_create',{name='Bound'})
+    S.handle(leader,'team_invite',{target='h_m1'})
+    S.handle(leader,'team_invite',{target='h_m2'})
+    S.handle(m1,'team_accept',{teamId=saved.h_leader.teamId})
+    S.handle(m2,'team_accept',{teamId=saved.h_leader.teamId})
+    S.handle(leader,'team_leave',{})
+    for _,uname in ipairs({'h_leader','h_m1','h_m2'}) do
+        local cSeen=0
+        for _ in pairs(saved[uname].seen) do cSeen=cSeen+1 end
+        assert(cSeen==0,'P1-1 disband cloned seen into '..uname..': '..cSeen)
+    end
+
+    -- P1-12: h: packet deduplication on check_inventory.
+    leader.messages.progress_delta=nil
+    S.handle(leader,'check_inventory',{})
+    assert(leader.messages.progress_delta==nil,'P1-12 sent unchanged h:=0 on open')
+    local pen=leader:getInventory():AddItem(instanceItem('Base.Pen'))
+    S.handle(leader,'check_inventory',{})
+    assert(leader.messages.progress_delta=='h:hcons:t=1','P1-12 missed first nonzero h:')
+    leader.messages.progress_delta=nil
+    S.handle(leader,'check_inventory',{})
+    assert(leader.messages.progress_delta==nil,'P1-12 resent unchanged h:=1')
+    leader:getInventory():Remove(pen)
+    S.handle(leader,'check_inventory',{})
+    assert(leader.messages.progress_delta=='h:hcons:t=0','P1-12 missed h: drop back to 0')
+
+    -- P3-5: FLUID task checks t.items alternative containers.
+    local canteen=leader:getInventory():AddItem(instanceItem('Base.Canteen'))
+    fluid.amount=1; canteen.fluid=fluid
+    S.handle(leader,'check_inventory',{})
+    assert(saved.h_leader.done.hfluid,'P3-5 FLUID ignored t.items alternative container')
+
+    -- P1-2: request_sync haveRevision skip + 5s publication cooldown.
+    local packJson=[=[{"pack":{"id":"pub_test","priority":0,"nameKey":"t","author":"a","version":"1"},
+        "groups":[{"id":"pg","titleKey":"t","order":0,"icon":"Base.Pen"}],"tables":[],"emergency":[],"EN":{"t":"T"},
+        "chapters":[{"id":"pc","groupId":"pg","titleKey":"t","icon":"Base.Pen","order":1,"quests":[
+        {"id":"pq","titleKey":"t","descKey":"t","icon":"Base.Pen","tasks":[{"id":"t","type":"CHECKMARK"}]}]}]}]=]
+    S.editor.published.pub_test={mod='$user',chunks={packJson}}
+    S.editor.revision=1; saved.packRevision=1
+    D.packs={{id='pub_test'}}
+    local origSend=sendServerCommand
+    local pubSends=0
+    function sendServerCommand(who,mod,cmd,args)
+        if cmd=='pack_published' then pubSends=pubSends+1 end
+        origSend(who,mod,cmd,args)
+    end
+    time=time+10000
+    S.handle(guest,'request_sync',{haveRevision=1})
+    assert(pubSends==0,'P1-2 sent publications when haveRevision matched')
+    S.handle(guest,'request_sync',{})
+    assert(pubSends==1,'P1-2 missed initial publication send')
+    time=time+200
+    S.handle(guest,'request_sync',{needPacks=true})
+    assert(pubSends==1,'P1-2 allowed publication spam inside 5s cooldown')
+    time=time+5000
+    S.handle(guest,'request_sync',{needPacks=true})
+    assert(pubSends==2,'P1-2 did not allow publication resend after 5s cooldown')
+    sendServerCommand=origSend
+
+    -- P1-3: team cooldowns, max 16 pending invites, no snapshot broadcast to invitees on team_rename.
+    time=time+10000
+    Events.OnClientCommand.fire('KnoxQuest','team_create',leader,{name='Alpha',revision=1})
+    assert(saved.h_leader.teamId,'P1-3 team_create failed')
+    local tid=saved.h_leader.teamId
+    local teamObj=saved.teams[tid]
+    -- Cooldown blocks immediate second team_rename.
+    Events.OnClientCommand.fire('KnoxQuest','team_rename',leader,{name='Beta',revision=1})
+    assert(teamObj.name=='Beta','P1-3 first team_rename failed')
+    time=time+200
+    Events.OnClientCommand.fire('KnoxQuest','team_rename',leader,{name='Spam',revision=1})
+    assert(teamObj.name=='Beta','P1-3 team_rename bypassed 1500ms cooldown')
+    -- Invite guest and verify team_rename does NOT broadcast snapshot to non-member invitee.
+    time=time+2000
+    Events.OnClientCommand.fire('KnoxQuest','team_invite',leader,{target='h_guest',revision=1})
+    assert(teamObj.invites.h_guest,'P1-3 invite failed')
+    guest.messages.snapshot=nil
+    time=time+2000
+    Events.OnClientCommand.fire('KnoxQuest','team_rename',leader,{name='Gamma',revision=1})
+    assert(teamObj.name=='Gamma' and guest.messages.snapshot==nil,'P1-3 team_rename broadcast snapshot to non-member invitee')
+    -- Cap team.invites at 16.
+    for i=1,20 do
+        local target='inv_'..i
+        saved[target]={progress={},done={},claims={},pending={},stages={},titles={},crates={},seen={},emergency={}}
+        S.handle(leader,'team_invite',{target=target,revision=1})
+    end
+    local invCount=0
+    for _ in pairs(teamObj.invites) do invCount=invCount+1 end
+    assert(invCount==16,'P1-3 team.invites exceeded 16: '..invCount)
+
+    -- P2-7: gameplay events do not pollute S.editor.activity + denied logs rate-limited per player.
+    S.editor.activity={}; S.editor.cursor=0
+    local qDone={id='hdone',tasks={{id='t',type='CHECKMARK'}},rewards={{id='r',type='ITEM',item='Base.Pen'}}}
+    D.order={qDone}; D.quests={hdone=qDone}
+    S.handle(guest,'submit_task',{questId='hdone',taskId='t',revision=1})
+    S.handle(guest,'claim_all',{revision=1})
+    assert(#S.editor.activity==0,'P2-7 normal gameplay polluted S.editor.activity')
+    time=time+20000
+    for i=1,32 do S.handle(guest,'editor_grant_role',{value='h_guest'}) end
+    assert(#S.editor.activity==1,'P2-7 denied spam flushed S.editor.activity: '..#S.editor.activity)
+    time=time+10500
+    S.handle(guest,'editor_grant_role',{value='h_guest'})
+    assert(#S.editor.activity==2,'P2-7 denied log did not resume after 10s cooldown')
+end
+hardening()
+
+return true,summary..', starter_pack=7, B42 action hooks, SP/MP craft, chapter claims, bulk transfers, receipts, sequenced bridge, 13 loot files, 55 roots, hardening'

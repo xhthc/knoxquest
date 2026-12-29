@@ -17,6 +17,7 @@ import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 public final class PackTransfer {
     private PackTransfer() {}
     private static final int ENTRY=2*1024*1024, TOTAL=8*ENTRY, COUNT=256;
+    private static final int SHARE_DECODE_LIMIT=256*1024, SHARE_JSON_LIMIT=512*1024, ARCHIVE_MAX_NODES=500_000;
     public static final class ShareTooLargeException extends IOException {
         private ShareTooLargeException() { super("Code too large for the clipboard. Export the pack as ZIP."); }
     }
@@ -71,8 +72,78 @@ public final class PackTransfer {
         require(bytes.length<=limit,"Uncompressed byte limit exceeded");
         return bytes;
     }
-    private static Map<String,Object> json(byte[] bytes) throws IOException {
-        return MiniJson.parseObject(UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString());
+    private static Map<String,Object> json(byte[] bytes,int[] nodeBudget) throws IOException {
+        return MiniJson.parseObject(UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString(),nodeBudget);
+    }
+    private static int base64Value(char c) {
+        if (c>='A' && c<='Z') return c-'A';
+        if (c>='a' && c<='z') return c-'a'+26;
+        if (c>='0' && c<='9') return c-'0'+52;
+        if (c=='+') return 62;
+        if (c=='/') return 63;
+        return -1;
+    }
+    private static boolean isCanonicalBase64(String s) {
+        int n=s.length();
+        if (n==0 || (n&3)!=0) return false;
+        int pad=0;
+        if (s.charAt(n-1)=='=') pad++;
+        if (pad==1 && s.charAt(n-2)=='=') pad++;
+        int dataLen=n-pad;
+        for (int i=0;i<dataLen;i++) if (base64Value(s.charAt(i))<0) return false;
+        if (pad==1 && (base64Value(s.charAt(dataLen-1)) & 0x03)!=0) return false;
+        if (pad==2 && (base64Value(s.charAt(dataLen-1)) & 0x0F)!=0) return false;
+        return true;
+    }
+    private static void validateStreamedEntry(String rel,Map<String,Object> parsed,String expectedPackId,
+                                              Map<String,Object> doc,Map<String,Object> chapters,Map<String,Object> tables) {
+        switch (rel) {
+            case "pack.json" -> {
+                String manifestId=PackWriter.id(parsed.get("id"));
+                require(expectedPackId==null || expectedPackId.equals(manifestId),"Wrong pack folder");
+                require(parsed.containsKey("nameKey") && parsed.containsKey("author") && parsed.containsKey("version")
+                        && parsed.get("priority") instanceof Number,"Invalid pack.json");
+                doc.put("pack",parsed);
+            }
+            case "chapter_groups.json" -> {
+                var groups=(List<?>)unwrap(parsed,"groups");
+                for (Object row:groups) {
+                    require(row instanceof Map<?,?> m,"Invalid group");
+                    PackWriter.id(((Map<?,?>)row).get("id"));
+                }
+                doc.put("groups",groups);
+            }
+            case "emergency_items.json" -> {
+                var items=(List<?>)unwrap(parsed,"items");
+                for (Object row:items) {
+                    require(row instanceof Map<?,?> m,"Invalid emergency item");
+                    PackWriter.id(((Map<?,?>)row).get("id"));
+                }
+                doc.put("emergency",items);
+            }
+            default -> {
+                int slash=rel.indexOf('/');
+                require(slash>0,"Unexpected entry: "+rel);
+                String key=rel.substring(slash+1,rel.length()-5);
+                if (rel.startsWith("lang/")) {
+                    require(ClientPrefs.validLanguage(key) && !PackWriter.isReservedWindowsName(key),"Invalid language");
+                    for (var e:parsed.entrySet()) {
+                        require(!e.getKey().isBlank() && e.getValue() instanceof String s && s.length()<=65536,"Invalid translation");
+                    }
+                    doc.put(key,parsed);
+                } else {
+                    PackWriter.id(key);
+                    require(key.equals(parsed.get("id")),"File ID mismatch: "+key);
+                    if (rel.startsWith("chapters/")) {
+                        require(parsed.get("quests") instanceof List<?> qs && !qs.isEmpty(),"Invalid chapter");
+                        chapters.put(key,parsed);
+                    } else {
+                        require(parsed.get("entries") instanceof List<?> es && !es.isEmpty(),"Invalid reward table");
+                        tables.put(key,parsed);
+                    }
+                }
+            }
+        }
     }
     private static long crc(byte[] bytes) {
         var crc=new CRC32(); crc.update(bytes); return crc.getValue();
@@ -91,16 +162,32 @@ public final class PackTransfer {
                 if (!match.matches()) continue;
                 require(base==null,"Multiple pack roots");
                 base=name.substring(0,name.length()-9); id=match.group(3);
-                if (match.group(2)!=null) modRoot=Objects.toString(match.group(1),"");
+                if (id!=null) PackWriter.id(id);
+                if (match.group(2)!=null) {
+                    modRoot=Objects.toString(match.group(1),"");
+                    if (!modRoot.isEmpty()) require(!PackWriter.isReservedWindowsName(modRoot.substring(0,modRoot.length()-1)),"Reserved mod folder name");
+                }
             }
             require(base!=null,"Missing pack.json");
             var folders=new HashSet<String>();
             for (String name:names) if (!name.endsWith("/")) {
                 for (int i=name.indexOf('/');i>=0;i=name.indexOf('/',i+1)) folders.add(name.substring(0,i+1));
                 if (modRoot!=null && (name.equals(modRoot+"42/mod.info") || name.equals(modRoot+MOD+"index.json"))) continue;
-                require(name.startsWith(base) && DATA.matcher(name.substring(base.length())).matches(),"Unexpected ZIP entry: "+name);
+                require(name.startsWith(base),"Unexpected ZIP entry: "+name);
+                String rel=name.substring(base.length());
+                require(DATA.matcher(rel).matches(),"Unexpected ZIP entry: "+name);
+                int slash=rel.indexOf('/');
+                if (slash>0) {
+                    String stem=rel.substring(slash+1,rel.length()-5);
+                    if (rel.startsWith("lang/")) require(ClientPrefs.validLanguage(stem) && !PackWriter.isReservedWindowsName(stem),"Invalid language");
+                    else PackWriter.id(stem);
+                }
             }
-            var files=new TreeMap<String,Map<String,Object>>(); int remaining=TOTAL;
+            var doc=new LinkedHashMap<String,Object>();
+            var chapters=new TreeMap<String,Object>();
+            var tables=new TreeMap<String,Object>();
+            int remaining=TOTAL;
+            int[] nodeBudget={ARCHIVE_MAX_NODES};
             for (ZipEntry entry;(entry=zip.getNextEntry())!=null;) {
                 String name=entry.getName();
                 require(names.remove(name),"Local ZIP entry disagrees with directory");
@@ -109,27 +196,16 @@ public final class PackTransfer {
                 require(header.getCrc()==crc(bytes) && header.getSize()==bytes.length && header.getMethod()==entry.getMethod()
                         && header.getCompressedSize()==entry.getCompressedSize(),"ZIP metadata mismatch");
                 if (entry.isDirectory()) require(bytes.length==0 && folders.contains(name),"Unexpected directory");
-                else if (name.startsWith(base)) files.put(name.substring(base.length()),json(bytes));
+                else if (name.startsWith(base)) {
+                    String rel=name.substring(base.length());
+                    validateStreamedEntry(rel,json(bytes,nodeBudget),id,doc,chapters,tables);
+                }
             }
             require(names.isEmpty(),"Incomplete ZIP");
-            var doc=new LinkedHashMap<String,Object>();
-            var manifest=files.get("pack.json");
-            require(id==null || id.equals(manifest.get("id")),"Wrong pack folder");
-            doc.put("pack",manifest);
-            doc.put("groups",unwrap(files.get("chapter_groups.json"),"groups"));
-            doc.put("emergency",files.containsKey("emergency_items.json")?unwrap(files.get("emergency_items.json"),"items"):List.of());
-            var chapters=new ArrayList<>(); var tables=new ArrayList<>();
-            doc.put("chapters",chapters); doc.put("tables",tables);
-            files.forEach((name,value)->{
-                int slash=name.indexOf('/'); if (slash<0) return;
-                String key=name.substring(slash+1,name.length()-5);
-                if (name.startsWith("lang/")) {
-                    require(ClientPrefs.validLanguage(key),"Invalid language"); doc.put(key,value);
-                } else {
-                    require(key.equals(value.get("id")),"File ID mismatch: "+key);
-                    (name.startsWith("chapters/")?chapters:tables).add(value);
-                }
-            });
+            require(doc.containsKey("pack") && doc.containsKey("groups"),"Missing required pack files");
+            doc.putIfAbsent("emergency",List.of());
+            doc.put("chapters",new ArrayList<>(chapters.values()));
+            doc.put("tables",new ArrayList<>(tables.values()));
             PackSchema.validate(doc);
             return doc;
         }
@@ -200,29 +276,32 @@ public final class PackTransfer {
         return code;
     }
     private static Map<String,Object> decode(String text) throws IOException {
-        require(text.length()<=3*1024*1024,"Clipboard too large");
+        require(text!=null && text.length()<=SHARE_DECODE_LIMIT,"Clipboard too large");
         text=text.strip();
+        int[] budget={MiniJson.MAX_NODES};
         if (!text.startsWith("KXQ1:")) {
-            byte[] bytes=text.getBytes(UTF_8); require(bytes.length<=ENTRY,"Clipboard too large");
-            return copy(json(bytes));
+            byte[] bytes=text.getBytes(UTF_8); require(bytes.length<=SHARE_DECODE_LIMIT,"Clipboard too large");
+            return copy(json(bytes,budget));
         }
         String encoded=text.substring(5);
+        require(isCanonicalBase64(encoded),"Invalid Base64");
         byte[] raw=Base64.getDecoder().decode(encoded);
-        require(Base64.getEncoder().encodeToString(raw).equals(encoded),"Invalid Base64");
         // KXQ1 uses one gzip member with the fixed header emitted by GZIPOutputStream.
         require(raw.length>=18 && raw[3]==0,"Unsupported gzip header");
         try (var gzip=new GZIPInputStream(new ByteArrayInputStream(raw)) {
             long compressedBytes() { return inf.getBytesRead(); }
         }) {
-            var bytes=bounded(gzip,ENTRY);
+            var bytes=bounded(gzip,SHARE_JSON_LIMIT);
             require(gzip.compressedBytes()+18==raw.length,"Trailing gzip data");
             var tail=ByteBuffer.wrap(raw,raw.length-8,8).order(java.nio.ByteOrder.LITTLE_ENDIAN);
             require(tail.getInt()==(int)crc(bytes) && tail.getInt()==bytes.length,"Invalid gzip trailer");
-            var payload=copy(json(bytes));
-            Object check=payload.remove("crc32");
-            require(check instanceof Number n && n.doubleValue()==crc(MiniJsonWriter.compact(payload).getBytes(UTF_8)),"Invalid share checksum");
-            require(payload.containsKey("version"),"Missing share version");
-            return payload;
+            var parsed=json(bytes,budget);
+            Object check=parsed.get("crc32");
+            require(check instanceof Number && parsed.containsKey("version"),"Invalid share checksum");
+            var withoutCrc=new LinkedHashMap<>(parsed);
+            withoutCrc.remove("crc32");
+            require(((Number)check).doubleValue()==crc(MiniJsonWriter.compact(withoutCrc).getBytes(UTF_8)),"Invalid share checksum");
+            return copy(withoutCrc);
         }
     }
     private static void translate(Object obj,Map<String,String> names) {
@@ -262,7 +341,7 @@ public final class PackTransfer {
         references(part,keys,refs); references(tables,keys,refs);
         var names=new HashMap<String,String>();
         for (var entry:dicts.entrySet()) {
-            String code=entry.getKey(); require(ClientPrefs.validLanguage(code),"Invalid language");
+            String code=entry.getKey(); require(ClientPrefs.validLanguage(code) && !PackWriter.isReservedWindowsName(code),"Invalid language");
             if (!doc.containsKey(code)) addLanguage(doc,code);
             object(entry.getValue()).forEach((key,value)->{
                 require(keys.contains(key) && !key.isBlank() && value instanceof String,"Invalid share translation");

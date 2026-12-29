@@ -18,7 +18,55 @@ import java.util.HashMap;
  * without hardcoding user or Steam paths.
  */
 public final class ModPathResolver {
+    public record ModSnapshot(Path modRoot, Set<String> mods, Map<String, Path> roots, Path cacheDir) {}
+    private static volatile ModSnapshot snapshot;
+
     private ModPathResolver() {
+    }
+
+    public static ModSnapshot cachedSnapshot() {
+        return snapshot;
+    }
+
+    /** Call on MainThread so RenderThread never queries ZomboidFileSystem or ChooseGameInfo directly. */
+    public static ModSnapshot refreshSnapshot() {
+        Path modRoot = resolveModRoot();
+        Set<String> mods = activeMods();
+        Map<String, Path> roots = Map.copyOf(activeRoots(mods));
+        Path cacheDir = null;
+        try {
+            if (ZomboidFileSystem.instance != null) {
+                String dir = ZomboidFileSystem.instance.getCacheDir();
+                if (dir != null && !dir.isBlank()) cacheDir = Path.of(dir);
+            }
+        } catch (Throwable ignored) {
+        }
+        ModSnapshot next = new ModSnapshot(modRoot, mods, roots, cacheDir);
+        snapshot = next;
+        return next;
+    }
+
+    public static Path toPath(URL url) {
+        if (url == null) return null;
+        try {
+            return Paths.get(url.toURI());
+        } catch (Exception unescaped) {
+            try {
+                return Paths.get(new URI(url.getProtocol(), url.getUserInfo(), url.getHost(),
+                        url.getPort(), url.getPath(), url.getQuery(), url.getRef()));
+            } catch (Exception fallback) {
+                if ("file".equalsIgnoreCase(url.getProtocol())) {
+                    String raw = url.getPath();
+                    if (raw != null && raw.length() >= 3 && raw.charAt(0) == '/' && raw.charAt(2) == ':') {
+                        raw = raw.substring(1);
+                    }
+                    if (raw != null && !raw.isBlank()) {
+                        return Paths.get(raw);
+                    }
+                }
+                return null;
+            }
+        }
     }
 
     public static Set<String> activeMods() {
@@ -70,8 +118,8 @@ public final class ModPathResolver {
             CodeSource cs = KnoxQuestMarker.class.getProtectionDomain().getCodeSource();
             if (cs != null) {
                 URL url = cs.getLocation();
-                if (url != null) {
-                    Path jarPath = Paths.get(URI.create(url.toURI().toString()));
+                Path jarPath = toPath(url);
+                if (jarPath != null) {
                     Path dir = Files.isRegularFile(jarPath) ? jarPath.getParent() : jarPath;
                     // Walk up up to 6 levels looking for media/data/theme.json
                     for (int i = 0; i < 6 && dir != null; i++) {

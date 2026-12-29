@@ -10,9 +10,14 @@ import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 
 /** Local files are written only on explicit author actions. Never interpret a document key as a path. */
 public final class PackWriter {
+    private static final java.util.regex.Pattern RESERVED_WIN=java.util.regex.Pattern.compile("(?i)(?:con|prn|aux|nul|com[1-9]|lpt[1-9])");
     private PackWriter() {}
+    public static boolean isReservedWindowsName(String name) {
+        return name!=null && RESERVED_WIN.matcher(name).matches();
+    }
     public static String id(Object value) {
-        if (!(value instanceof String s) || !s.matches("[a-z0-9_]{1,64}")) throw new IllegalArgumentException("Invalid ID: "+value);
+        if (!(value instanceof String s) || !s.matches("[a-z0-9_]{1,64}") || isReservedWindowsName(s))
+            throw new IllegalArgumentException("Invalid ID: "+value);
         return s;
     }
     private static void rejectWorkshop(Path path) throws IOException {
@@ -89,8 +94,10 @@ public final class PackWriter {
             if (exists && !editable(dest)) throw new IOException("Read-only pack: "+name);
             ids.add(name);
             Path file=checked(root,root.resolve("index.json")), stage=Files.createTempDirectory(root,".kq-");
-            Path backup=root.resolve(name+".bak");
-            if (Files.exists(backup,NOFOLLOW_LINKS)) backup=root.resolve(name+"-"+UUID.randomUUID()+".bak");
+            Path primaryBackup=root.resolve(name+".bak");
+            Path backup=Files.exists(primaryBackup,NOFOLLOW_LINKS)?root.resolve(name+"-"+UUID.randomUUID()+".bak"):primaryBackup;
+            revision.prunePrefix=name;
+            revision.primaryBackup=primaryBackup;
             boolean moved=false;
             try {
                 save(stage,name,data);
@@ -100,20 +107,30 @@ public final class PackWriter {
                     Path old=Files.copy(file,stage.resolve("index.bak"),NOFOLLOW_LINKS);
                     revision.backups.put(file,Files.move(old,checked(root,root.resolve("index.json.bak")),ATOMIC_MOVE,REPLACE_EXISTING));
                 }
-                if (exists) revision.backups.put(dest,Files.move(checked(root,dest),backup,ATOMIC_MOVE));
+                if (exists) {
+                    revision.backups.put(dest,Files.move(checked(root,dest),backup,ATOMIC_MOVE));
+                    revision.backupDir=backup;
+                }
                 try {
                     Files.move(stage.resolve(name),dest,ATOMIC_MOVE); moved=true;
                     Files.move(temp,checked(root,file),ATOMIC_MOVE,REPLACE_EXISTING);
                     revision.replaced.add(dest); revision.replaced.add(file);
                 } catch (IOException ex) {
-                    if (moved) Files.move(dest,stage.resolve(name),ATOMIC_MOVE);
-                    if (exists) Files.move(backup,dest,ATOMIC_MOVE);
+                    if (moved) {
+                        try { Files.move(dest,stage.resolve(name),ATOMIC_MOVE); }
+                        catch (IOException restoreFail) { ex.addSuppressed(restoreFail); }
+                    }
+                    if (exists && !Files.exists(dest,NOFOLLOW_LINKS) && Files.exists(backup,NOFOLLOW_LINKS)) {
+                        try {
+                            Files.move(backup,dest,ATOMIC_MOVE);
+                            revision.backups.remove(dest);
+                            revision.backupDir=null;
+                        } catch (IOException restoreFail) { ex.addSuppressed(restoreFail); }
+                    }
                     throw ex;
                 }
             } finally {
-                try (var paths=Files.walk(stage)) {
-                    for (var p:paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(p);
-                }
+                deleteTreeQuietly(stage);
             }
             return revision;
         } catch (IOException | RuntimeException failure) {
@@ -129,14 +146,43 @@ public final class PackWriter {
         Set<String> previous=Files.exists(index,NOFOLLOW_LINKS)?MiniJson.parseObject(Files.readString(index)).keySet():Set.of();
         write(checked(root,target),packId,data,previous,index);
     }
+    private static void deleteTreeQuietly(Path dir) {
+        if (dir==null || Files.notExists(dir,NOFOLLOW_LINKS)) return;
+        try {
+            if (Files.isSymbolicLink(dir)) { Files.deleteIfExists(dir); return; }
+            try (var paths=Files.walk(dir)) {
+                for (var p:paths.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(p);
+            }
+        } catch (IOException ex) { System.err.println("[KnoxQuest] Cleanup skipped for "+dir.getFileName()+": "+ex); }
+    }
     /** Retain the completed move list until the SP server accepts the new files. */
     public static final class Revision {
         private final Path root;
         private java.nio.channels.FileChannel lock;
         private final Map<Path,Path> backups=new HashMap<>();
         private final List<Path> replaced=new ArrayList<>();
+        private String prunePrefix;
+        private Path primaryBackup, backupDir;
         private Revision(Path root) { this.root=root; }
         public void commit() {
+            if (prunePrefix!=null) {
+                try {
+                    if (backupDir!=null && primaryBackup!=null && !backupDir.equals(primaryBackup) && Files.exists(backupDir,NOFOLLOW_LINKS)) {
+                        deleteTreeQuietly(primaryBackup);
+                        if (Files.notExists(primaryBackup,NOFOLLOW_LINKS)) Files.move(backupDir,primaryBackup,ATOMIC_MOVE);
+                    }
+                    String staleHead=prunePrefix+"-";
+                    try (var entries=Files.list(root)) {
+                        for (Path entry:entries.toList()) {
+                            String fname=entry.getFileName().toString();
+                            if ((fname.startsWith(staleHead) || fname.startsWith(".rejected-")) && fname.endsWith(".bak")) {
+                                deleteTreeQuietly(entry);
+                            }
+                        }
+                    }
+                } catch (IOException ex) { System.err.println("[KnoxQuest] Backup prune skipped: "+ex); }
+                prunePrefix=null; primaryBackup=null; backupDir=null;
+            }
             if (lock!=null) try { lock.close(); } catch (IOException ex) { System.err.println("[KnoxQuest] Index lock: "+ex); }
             lock=null;
         }
@@ -171,7 +217,10 @@ public final class PackWriter {
         var emergency=(List<?>)data.get("emergency");
         files.put("emergency_items.json",emergency.isEmpty()?null:Map.of("items",emergency));
         var languages=EditSession.languages(data);
-        for (String locale:languages) files.put("lang/"+locale+".json",data.get(locale));
+        for (String locale:languages) {
+            if (isReservedWindowsName(locale)) throw new IllegalArgumentException("Invalid language: "+locale);
+            files.put("lang/"+locale+".json",data.get(locale));
+        }
         for (String part:List.of("chapters","tables")) for (Object obj:(List<?>)data.get(part)) {
             String name=(part.equals("tables")?"reward_tables/":"chapters/")+id(((Map<?,?>)obj).get("id"))+".json";
             if (files.put(name,obj)!=null) throw new IllegalArgumentException("Duplicate file: "+name);
@@ -182,7 +231,7 @@ public final class PackWriter {
         if (!id(packId).equals(((Map<?,?>)data.get("pack")).get("id"))) throw new IllegalArgumentException("Wrong pack");
         var files=files(data);
         // Only remove languages owned by the previous save or export.
-        for (String code:previous) if (ClientPrefs.validLanguage(code) && !data.containsKey(code)) files.put("lang/"+code+".json",null);
+        for (String code:previous) if (ClientPrefs.validLanguage(code) && !isReservedWindowsName(code) && !data.containsKey(code)) files.put("lang/"+code+".json",null);
         Path root=packs.toAbsolutePath().normalize();
         if (!root.equals(root.toRealPath()) || Files.isSymbolicLink(root)) throw new IOException("Redirected packs root");
         Path dir=checked(root,root.resolve(packId));

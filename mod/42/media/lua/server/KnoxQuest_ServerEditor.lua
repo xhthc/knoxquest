@@ -180,6 +180,9 @@ local function progress(p,c,cmd,id)
         -- Leave all reservations, split ownership, stage grants and cycle timestamps intact.
         local prefix=id..':'
         for key in pairs(c.progress) do if string.sub(key,1,#prefix)==prefix then c.progress[key]=nil end end
+        if c.held then
+            for key in pairs(c.held) do if string.sub(key,1,#prefix)==prefix then c.held[key]=nil end end
+        end
         c.done[id]=nil
         if c.deferred then c.deferred[id]=nil end
         c.active=nil

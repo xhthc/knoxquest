@@ -7,7 +7,7 @@ KnoxQuestBridgeLua.anchor = nil
 KnoxQuestBridgeLua.wasOpen = false
 
 local player, synced, parts, retry, folders = nil, false, {}, 0, nil
-local resumeSpeed,drain,upload,checkInventory
+local resumeSpeed,drain,upload,checkInventory,syncAnchor
 local downloads={}
 local receipts={}
 local K=KnoxQuestShared
@@ -52,17 +52,33 @@ end)
 local function pauseBook()
     if isClient() or isServer() then resumeSpeed=nil; return end
     local bridge=KnoxQuestBridge
-    if player and synced and bridge and bridge.pauseInSingleplayer and bridge.pauseInSingleplayer() and bridge.isOverlayOpen()
-        and getSpecificPlayer(0)==player and not player:isDead() then
-        if not resumeSpeed and getGameSpeed()>0 then
-            resumeSpeed=getGameSpeed()
-            setGameSpeed(0)
-        elseif resumeSpeed and getGameSpeed()==0 then
+    local isOpen=bridge and bridge.isOverlayOpen and bridge.isOverlayOpen()==true or false
+    local live=player and synced and bridge and getSpecificPlayer(0)==player and not player:isDead()
+    if live and isOpen then
+        if bridge.pauseInSingleplayer and bridge.pauseInSingleplayer() then
+            if not resumeSpeed and getGameSpeed and getGameSpeed()>0 then
+                resumeSpeed=getGameSpeed()
+                setGameSpeed(0)
+            end
+        elseif resumeSpeed then
+            if getGameSpeed and getGameSpeed()==0 then setGameSpeed(resumeSpeed) end
+            resumeSpeed=nil
+        end
+        if getGameSpeed and getGameSpeed()==0 then
+            if checkInventory or not KnoxQuestBridgeLua.wasOpen then
+                checkInventory=not KnoxQuestIntent(player,'check_inventory',{})
+            end
+            if syncAnchor then syncAnchor(true) end
             drain(bridge)
         end
-    elseif resumeSpeed then
-        if getGameSpeed()==0 then setGameSpeed(resumeSpeed) end
-        resumeSpeed=nil
+    else
+        if resumeSpeed then
+            if getGameSpeed and getGameSpeed()==0 then setGameSpeed(resumeSpeed) end
+            resumeSpeed=nil
+        end
+        if not isOpen and KnoxQuestBridgeLua.wasOpen and getGameSpeed and getGameSpeed()==0 and syncAnchor then
+            syncAnchor(false)
+        end
     end
 end
 Events.OnTickEvenPaused.Add(pauseBook)
@@ -247,7 +263,11 @@ local function dispatch(raw)
     end
     local value=string.sub(raw,#cmd+2)
     local args={revision=revision}
-    if cmd=='suppress_autoclaim' then args.enabled=value=='true'
+    if cmd=='request_sync' then
+        local installed=KnoxQuestBridge and KnoxQuestBridge.installedRevision and tonumber(KnoxQuestBridge.installedRevision()) or -1
+        if installed>=0 then args.haveRevision=installed end
+        if installed<wanted then args.needPacks=true end
+    elseif cmd=='suppress_autoclaim' then args.enabled=value=='true'
     elseif cmd=='team_create' or cmd=='team_rename' then args.name=value
     elseif cmd=='team_color' then args.color=value
     elseif cmd=='team_invite' or cmd=='team_kick' then args.target=value
@@ -294,6 +314,7 @@ drain=function(bridge)
 end
 
 local function createAnchor()
+    if not ISPanel then return nil end
     local panel = ISPanel:new(0, 0, 1, 1)
     panel:initialise()
     panel:instantiate()
@@ -306,6 +327,28 @@ local function createAnchor()
     panel.prerender = function() end
     panel.render = function() end
     return panel
+end
+
+syncAnchor=function(isOpen)
+    if isOpen == KnoxQuestBridgeLua.wasOpen then
+        return
+    end
+    KnoxQuestBridgeLua.wasOpen = isOpen
+
+    if isOpen then
+        if not KnoxQuestBridgeLua.anchor then
+            KnoxQuestBridgeLua.anchor = createAnchor()
+        end
+        if KnoxQuestBridgeLua.anchor then
+            KnoxQuestBridgeLua.anchor:setVisible(true)
+            KnoxQuestBridgeLua.anchor:addToUIManager()
+        end
+    else
+        if KnoxQuestBridgeLua.anchor then
+            KnoxQuestBridgeLua.anchor:setVisible(false)
+            KnoxQuestBridgeLua.anchor:removeFromUIManager()
+        end
+    end
 end
 
 local function onTick()
@@ -328,7 +371,7 @@ local function onTick()
                 if not parts.serial and installed>=wanted then attempts,checkAt=0,nil
                 elseif attempts<3 then
                     attempts,checkAt=attempts+1,getTimestampMs()+30000
-                    KnoxQuestIntent(player,'request_sync',{})
+                    KnoxQuestIntent(player,'request_sync',{haveRevision=installed>=0 and installed or nil,needPacks=installed<wanted})
                 else checkAt=nil end
             end
             if isOpen and (checkInventory or not KnoxQuestBridgeLua.wasOpen) then
@@ -337,23 +380,7 @@ local function onTick()
             drain(bridge)
         end
     end
-    if isOpen == KnoxQuestBridgeLua.wasOpen then
-        return
-    end
-    KnoxQuestBridgeLua.wasOpen = isOpen
-
-    if isOpen then
-        if not KnoxQuestBridgeLua.anchor then
-            KnoxQuestBridgeLua.anchor = createAnchor()
-        end
-        KnoxQuestBridgeLua.anchor:setVisible(true)
-        KnoxQuestBridgeLua.anchor:addToUIManager()
-    else
-        if KnoxQuestBridgeLua.anchor then
-            KnoxQuestBridgeLua.anchor:setVisible(false)
-            KnoxQuestBridgeLua.anchor:removeFromUIManager()
-        end
-    end
+    syncAnchor(isOpen)
 end
 
 Events.OnTick.Add(onTick)

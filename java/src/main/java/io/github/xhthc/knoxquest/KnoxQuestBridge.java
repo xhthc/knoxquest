@@ -7,6 +7,7 @@ import io.github.xhthc.knoxquest.runtime.ModPathResolver;
 import io.github.xhthc.knoxquest.runtime.ItemLookup;
 import io.github.xhthc.knoxquest.editor.MiniJsonWriter;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import zombie.characters.IsoPlayer;
 import me.zed_0xff.zombie_buddy.Exposer;
 
@@ -16,6 +17,7 @@ import me.zed_0xff.zombie_buddy.Exposer;
  */
 @Exposer.LuaClass
 public final class KnoxQuestBridge {
+    private static final AtomicBoolean LOGGED_PACK_FOLDERS = new AtomicBoolean();
     private KnoxQuestBridge() {
     }
 
@@ -34,8 +36,12 @@ public final class KnoxQuestBridge {
     public static boolean pauseInSingleplayer() { return KnoxQuestOverlay.pauseBook; }
     public static String installedRevision() { return Long.toString(KnoxQuestOverlay.STORE.installedRevision()); }
     public static boolean suppressAllAutoclaim() {
+        Boolean cached = KnoxQuestOverlay.STORE.suppressAutoclaimState();
+        if (cached != null) return cached;
         try {
-            return ClientPrefs.load(java.nio.file.Path.of(zombie.ZomboidFileSystem.instance.getCacheDir(),"KnoxQuest","prefs.json")).suppressAllAutoclaim;
+            boolean loaded = ClientPrefs.load(java.nio.file.Path.of(zombie.ZomboidFileSystem.instance.getCacheDir(),"KnoxQuest","prefs.json")).suppressAllAutoclaim;
+            KnoxQuestOverlay.STORE.suppressAutoclaim(loaded);
+            return loaded;
         } catch (RuntimeException | LinkageError unavailable) { return false; }
     }
     public static String pollIntent() {
@@ -87,11 +93,24 @@ public final class KnoxQuestBridge {
     }
     public static String packFolders() {
         try {
-            return PackLoader.folderHints(ModPathResolver.resolveModRoot(),ModPathResolver.activeRoots(ModPathResolver.activeMods()));
-        } catch (java.io.IOException | RuntimeException unavailable) { return ""; }
+            var snap = ModPathResolver.refreshSnapshot();
+            return PackLoader.folderHints(snap.modRoot(), snap.roots());
+        } catch (java.io.IOException | RuntimeException unavailable) {
+            if (LOGGED_PACK_FOLDERS.compareAndSet(false, true)) {
+                System.err.println("[KnoxQuest] Failed to collect pack folder hints: " + unavailable);
+            }
+            return "";
+        }
     }
-    public static void receive(String command, String data) { KnoxQuestOverlay.STORE.receive(command,data); }
+    public static void receive(String command, String data) {
+        if ("reward_delivered".equals(command)) KnoxQuestOverlay.warmReceiptNames(data);
+        KnoxQuestOverlay.STORE.receive(command,data);
+    }
     public static String pollLoot() { return ItemLookup.current.poll(); }
     public static void receiveLoot(String id,String data) { ItemLookup.current.receive(id,data); }
-    public static void disconnect() { ItemLookup.current=new ItemLookup(); KnoxQuestOverlay.STORE.disconnect(); }
+    public static void disconnect() {
+        ItemLookup.current=new ItemLookup();
+        KnoxQuestOverlay.clearTextures();
+        KnoxQuestOverlay.STORE.disconnect();
+    }
 }

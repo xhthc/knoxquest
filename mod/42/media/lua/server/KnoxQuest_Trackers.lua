@@ -3,14 +3,16 @@ require "KnoxQuest_ServerNet"
 local S,D,K=KnoxQuestServer,KnoxQuestData,KnoxQuestShared
 
 local warned={}
-local function safe(fn,...)
+local function safeKey(key,fn,...)
     local ok,result=pcall(fn,...)
     if ok then return result end
-    if not warned[fn] then
-        warned[fn]=true
-        print('[KnoxQuest] Tracker skipped: '..tostring(result))
+    local tag=key or fn
+    if not warned[tag] then
+        warned[tag]=true
+        print('[KnoxQuest] Tracker skipped ('..tostring(tag)..'): '..tostring(result))
     end
 end
+local function safe(fn,...) return safeKey(nil,fn,...) end
 
 local function inWindow(window)
     if not window then return true end
@@ -148,7 +150,7 @@ local function eachPlayer(fn)
         if players then for i=0,players:size()-1 do safe(fn,players:get(i)) end end
     else safe(fn,getPlayer()) end
 end
-local sampled
+local sampled,pruneWater
 Events.OnEnterVehicle.Add(function(p) safe(travel,p) end)
 Events.OnTick.Add(function()
     local now=getTimestampMs()
@@ -156,7 +158,10 @@ Events.OnTick.Add(function()
     sampled=now
     eachPlayer(travel)
 end)
-Events.EveryOneMinute.Add(function() eachPlayer(refresh) end)
+Events.EveryOneMinute.Add(function()
+    if pruneWater then safe(pruneWater) end
+    eachPlayer(refresh)
+end)
 Events.EveryDays.Add(function() eachPlayer(refresh) end)
 
 -- Ordinary MP transfers bypass OnProcessTransaction. Witness the ID in a nearby world
@@ -186,8 +191,36 @@ local function atSource(square,id)
     end
 end
 
-local function owned(c,id)
-    c.group.seen[tostring(id)]=true
+local MAX_SEEN=4096
+local function markSeen(c,key)
+    local tbl=c.group.seen
+    if tbl[key] then return end
+    if c.seenTable~=tbl then
+        local n=0
+        for _ in pairs(tbl) do n=n+1 end
+        c.seenTable,c.seenCount=tbl,n
+    end
+    if c.seenCount>=MAX_SEEN then
+        local drop=c.seenCount-math.floor(MAX_SEEN/2)+1
+        local doomed={}
+        for k in pairs(tbl) do
+            doomed[#doomed+1]=k
+            if #doomed>=drop then break end
+        end
+        for i=1,#doomed do tbl[doomed[i]]=nil end
+        c.seenCount=c.seenCount-#doomed
+    end
+    tbl[key]=true
+    c.seenCount=c.seenCount+1
+end
+
+local function owned(c,id,item)
+    if item then
+        local data=item:getModData()
+        if data then data.KnoxQuestSeen=true end
+    end
+    local index=S.index(c)
+    if index.LOOT or index.compost then markSeen(c,tostring(id)) end
     if c.sources then c.sources[id]=nil end
 end
 
@@ -195,7 +228,7 @@ local function dropped(p,item,source)
     local container=source and source:getContainer() or item:getContainer()
     if not container or not container:isInCharacterInventory(p) then return end
     local c=S.context(p)
-    if c then owned(c,item:getID()) end
+    if c then owned(c,item:getID(),item) end
 end
 
 -- MP transactions can arrive before the client witness. Placement and vehicle drops use separate actions.
@@ -228,9 +261,12 @@ local function confirm(p,c,id)
     if not item then return end
     c.sources[id]=nil
     if item:getFullType()~=src.name then return end
+    local tag=src.bin and 'KnoxQuestComposted' or 'KnoxQuestSeen'
     local key=(src.bin and 'compost:' or '')..tostring(id)
-    if c.group.seen[key] then return end
-    c.group.seen[key]=true
+    local data=item:getModData()
+    if (data and data[tag]) or c.group.seen[key] then return end
+    if data then data[tag]=true end
+    markSeen(c,key)
     if src.bin then event(p,'FARM','COMPOST',nil,src.name)
     else event(p,'LOOT',nil,src.name,src.name) end
 end
@@ -276,10 +312,14 @@ function S.transfer(p,c,cmd,a)
     for _,id in ipairs(ids) do
         local item=p:getInventory():getItemById(id)
         if outbound then
-            if item then owned(c,id) end
+            if item then owned(c,id,item) end
             if not deposit or not index.compost then item=nil end
         elseif item or c.group.seen[tostring(id)] then item=nil
-        else item=atSource(sq,id) end
+        else
+            item=atSource(sq,id)
+            local data=item and item:getModData()
+            if data and data.KnoxQuestSeen then item=nil end
+        end
         if item and (pending<128 or c.sources[id]) then
             if not c.sources[id] then pending=pending+1 end
             c.sources[id]={name=item:getFullType(),bin=deposit and sq,revision=S.editor.revision,actor=p,time=now}
@@ -433,10 +473,11 @@ end
 local function hook(class,method,kind,action)
     if not class or not class[method] then return end
     local original=class[method]
+    local tag=tostring(kind)..':'..tostring(action)
     class[method]=function(a,...)
-        local prior=safe(before,a,kind,action,...)
+        local prior=safeKey('before:'..tag,before,a,kind,action,...)
         local result=original(a,...)
-        if prior then safe(after,a,kind,action,prior,result) end
+        if prior then safeKey('after:'..tag,after,a,kind,action,prior,result) end
         return result
     end
 end
@@ -445,15 +486,45 @@ local function waterHooks()
     local class=ISWaterPlantAction
     if not class or not SFarmingSystemCommands or not SFarmingSystemCommands.water then return end
     local watering,queued={},{}
+    local function prune()
+        local now=getTimestampMs()
+        local online
+        if isServer() then
+            online={}
+            local players=getOnlinePlayers()
+            if players then
+                for i=0,players:size()-1 do
+                    local pl=players:get(i)
+                    if pl then online[pl]=true end
+                end
+            end
+        end
+        for pl,entry in pairs(watering) do
+            if not pl or pl:isDead() or (online and not online[pl])
+                or (entry.knoxQuestWaterAt and (now<entry.knoxQuestWaterAt or now-entry.knoxQuestWaterAt>60000)) then
+                watering[pl]=nil
+            end
+        end
+        for pl,entry in pairs(queued) do
+            if not pl or pl:isDead() or (online and not online[pl])
+                or not entry.knoxQuestQueued or math.abs(now-entry.knoxQuestQueued)>1000 then
+                queued[pl]=nil
+            end
+        end
+    end
     local function bind(method,start)
         local original=class[method]
         class[method]=function(a,...)
-            if start then watering[a.character]=a
+            if start then
+                prune()
+                a.knoxQuestWaterAt=getTimestampMs()
+                watering[a.character]=a
             elseif watering[a.character]==a then watering[a.character]=nil end
             if original then return original(a,...) end
         end
     end
     bind('start',true); bind('serverStart',true); bind('stop',false); bind('serverStop',false)
+    pruneWater=prune
     local complete=class.complete
     class.complete=function(a)
         local p=a.character
@@ -479,9 +550,9 @@ local function waterHooks()
         if not matches(a,args) then return water(p,args) end
         a.knoxQuestWaterCalls=(a.knoxQuestWaterCalls or 0)+1
         if queued[p]==a and a.knoxQuestWaterCalls>=a.usesUsed then queued[p]=nil end
-        local prior=safe(before,a,'FARM','WATER')
+        local prior=safeKey('before:FARM:WATER',before,a,'FARM','WATER')
         local result=water(p,args)
-        if prior then safe(after,a,'FARM','WATER',prior,true) end
+        if prior then safeKey('after:FARM:WATER',after,a,'FARM','WATER',prior,true) end
         return result
     end
 end
@@ -490,9 +561,9 @@ local function petHook()
     local anim=ISPetAnimal and ISPetAnimal.animEvent
     if not anim then return end
     ISPetAnimal.animEvent=function(a,name,...)
-        local prior=name=='pettingFinished' and safe(before,a,'ANIMAL','PET')
+        local prior=name=='pettingFinished' and safeKey('before:ANIMAL:PET',before,a,'ANIMAL','PET')
         local result=anim(a,name,...)
-        if prior and result~=false and not a.knoxQuestCounted then safe(after,a,'ANIMAL','PET',prior,true) end
+        if prior and result~=false and not a.knoxQuestCounted then safeKey('after:ANIMAL:PET',after,a,'ANIMAL','PET',prior,true) end
         return result
     end
 end

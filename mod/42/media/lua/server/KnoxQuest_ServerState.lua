@@ -50,6 +50,13 @@ function S.expire(root,group,progress,done)
         group.retainedBy[id]=nil
         done[id],group.expires[id],group.finished[id]=nil,nil,nil
     end
+    for _,sess in pairs(sessions) do
+        if sess.group==group and sess.held then
+            for key in pairs(sess.held) do
+                if expired[string.match(key,'^([^:]+):')] then sess.held[key]=nil end
+            end
+        end
+    end
     group.version=(group.version or 0)+1
     if group.members and isServer() then S.resetQuests(group,expired) end
     return true
@@ -357,14 +364,18 @@ local function pay(p,c,batch)
             end
         end
     end
-    local data=''
+    local parts,len={},0
     for _,name in ipairs(types) do
         local key=string.gsub(string.gsub(string.gsub(name,'%%','%%25'),';','%%3B'),'=','%%3D')
         local entry=key..'='..tostring(counts[name])
-        if #data+#entry>=6000 and data~='' then S.send(p,'reward_delivered',{data=data}); data='' end
-        data=data..(data=='' and '' or ';')..entry
+        if len+(len>0 and 1 or 0)+#entry>=6000 and len>0 then
+            S.send(p,'reward_delivered',{data=table.concat(parts,';')})
+            parts,len={},0
+        end
+        parts[#parts+1]=entry
+        len=len+(#parts>1 and 1 or 0)+#entry
     end
-    if data~='' then S.send(p,'reward_delivered',{data=data}) end
+    if #parts>0 then S.send(p,'reward_delivered',{data=table.concat(parts,';')}) end
     if not ok then error(err) end
 end
 
@@ -382,7 +393,6 @@ function S.emergency(p,c,packId,id)
         c.state.emergency[key]=due
         S.delta(p,'progress_delta','e:'..key,item.cooldownSeconds)
         apply(p,c,batch)
-        S.activity(c,'emergency',key)
     else S.delta(p,'progress_delta','e:'..key,math.ceil((due-now)/1000)) end
 end
 
@@ -442,7 +452,6 @@ function S.openCrate(p,c,a)
         assert(world:getWorldObjectIndex()==-1,'World item removal failed')
     else remove(p,item) end
     pay(p,c,batch)
-    S.activity(c,'crate',record.id)
     if c.profileChanged then c.profileChanged=nil; S.snapshot(p,c) end
 end
 
@@ -467,8 +476,9 @@ end
 
 function S.claim(p,c,quests,rewardId,choice)
     local batch,keys={},{}
+    local counts=#quests>1 and S.childCounts(c.done) or nil
     for _,q in ipairs(quests) do
-        if c.done[q.id] and S.available(c,q) then
+        if c.done[q.id] and S.available(c,q,counts) then
             for _,r in ipairs(S.earned(q,c)) do
                 local key=q.id..':'..r.id
                 if (r.id==rewardId or (not rewardId and r.type~='CHOICE')) and not S.claimed(c,q.id,key,r.teamReward) then
@@ -485,19 +495,23 @@ function S.claim(p,c,quests,rewardId,choice)
         else c.state.pending[entry.key]=true end
     end
     pay(p,c,batch)
-    local data,now='',S.now(c.root)
+    local parts,len,now={},0,S.now(c.root)
     for _,entry in ipairs(keys) do
         local key=entry.key
         local due=timer(c.group,entry.q,now)
         if entry.team then c.group.claimedTeamRewards[key]=due or true
         else c.claims[key]=due or true; c.state.pending[key]=nil end
         if entry.team then S.peers(c,'reward_claimed',{data='c:'..key..'=1'}) end
-        S.activity(c,'claim',key)
         if due then S.delta(p,'progress_delta','r:'..entry.q.id,math.ceil((due-now)/1000),c) end
-        if #data>6000 then S.send(p,'reward_claimed',{data=data}); data='' end
-        data=data..(data=='' and '' or ';')..'c:'..key..'=1'
+        if len>6000 then
+            S.send(p,'reward_claimed',{data=table.concat(parts,';')})
+            parts,len={},0
+        end
+        local item='c:'..key..'=1'
+        parts[#parts+1]=item
+        len=len+(#parts>1 and 1 or 0)+#item
     end
-    S.send(p,'reward_claimed',{data=data})
+    S.send(p,'reward_claimed',{data=table.concat(parts,';')})
     if c.profileChanged then c.profileChanged=nil; S.snapshot(p,c) end
     return true
 end
@@ -521,7 +535,6 @@ function S.finish(p,c,q)
     if not c.done[q.id] then
         if not S.ready(q,c.progress) then return end
         c.done[q.id]=true
-        S.activity(c,'complete',q.id)
         c.refresh=true
         S.delta(p,'quest_completed','d:'..q.id,1,c)
         if S.duration(q) then
@@ -585,7 +598,7 @@ local function check(p,c,entry,items,submit,steps)
         local amount,fluid=0,nil
         if t.type=='ITEM' and t.item and S.matchesItem(t,item:getFullType()) then
             amount=1
-        elseif t.type=='FLUID' and (not t.item or item:getFullType()==t.item) then
+        elseif t.type=='FLUID' and S.matchesItem(t,item:getFullType()) then
             fluid=item:getFluidContainer()
             local primary=fluid and fluid:getPrimaryFluid()
             if primary and primary:getFluidTypeString()==t.fluid and fluid:isPureFluid(primary) then
@@ -600,7 +613,13 @@ local function check(p,c,entry,items,submit,steps)
         end
     end
     if t.consume then
-        S.delta(p,'progress_delta','h:'..key,math.floor(found))
+        local held=math.floor(found)
+        c.held=c.held or {}
+        local prev=c.held[key]
+        if prev~=held and (prev~=nil or held>0) then
+            c.held[key]=held
+            S.delta(p,'progress_delta','h:'..key,held)
+        end
         if not submit or found<target then return end
         for _,part in ipairs(parts) do
             if part.fluid then
@@ -610,6 +629,7 @@ local function check(p,c,entry,items,submit,steps)
                 if math.abs(part.fluid:getAmount()-expected)>0.00001 then return end
             else remove(p,part.item) end
         end
+        c.held[key]=nil
     end
     S.advance(p,c,entry.q,t,found,steps)
 end

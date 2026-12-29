@@ -62,6 +62,7 @@ public final class KnoxQuestOverlay {
     private static volatile boolean loggedDisplayPatchActive;
 
     // Cross-thread overlay toggle state (read from MainThread/Lua, updated on RenderThread/Lua)
+    private static final Object OPEN_LOCK = new Object();
     private static volatile boolean open;
     public static volatile boolean pauseBook;
     private static volatile boolean disabledByCircuitBreaker;
@@ -77,9 +78,10 @@ public final class KnoxQuestOverlay {
     private static ImGuiImplGl3 backend;
     record Faces(ImFont heading, ImFont body, ImFont bold, ImFont label, String name) {}
     private static final short[] RANGES={0x20,0x17f,0x400,0x4ff,0x2010,0x2026,0x2116,0x2116,0};
-    private record GameState(boolean inGame,boolean client,String language) {}
-    private static volatile GameState game=new GameState(false,false,"EN");
+    private record GameState(boolean inGame,boolean client,boolean dead,boolean pauseMenu,boolean typing,String language) {}
+    private static volatile GameState game=new GameState(false,false,false,false,false,"EN");
     private static volatile boolean refreshLabels;
+    private static volatile boolean modsDirty=true;
     private static volatile boolean allowed=true;
     private static double lastTime;
 
@@ -89,6 +91,7 @@ public final class KnoxQuestOverlay {
     private static GLFWScrollCallback scrollCallback;
     private static GLFWScrollCallback prevScrollCallback;
     private static GLFWMouseButtonCallback mouseCallback, prevMouseCallback;
+    private static boolean inMouseCallback, inCharCallback, inScrollCallback;
     private record Press(int button,float x,float y) {}
     private static final java.util.concurrent.ArrayBlockingQueue<Press> presses=new java.util.concurrent.ArrayBlockingQueue<>(32);
     static void discardClicks() { presses.removeIf(p -> p.button()<=1); }
@@ -130,14 +133,33 @@ public final class KnoxQuestOverlay {
     }
 
     public static void setOpen(boolean value) {
-        if (!disabledByCircuitBreaker) {
-            open = value && allowed;
+        synchronized (OPEN_LOCK) {
+            if (!disabledByCircuitBreaker) {
+                open = value && allowed;
+            }
         }
     }
 
     public static void toggleOpen() {
-        if (!disabledByCircuitBreaker) {
-            open = !open && allowed;
+        synchronized (OPEN_LOCK) {
+            if (!disabledByCircuitBreaker) {
+                open = !open && allowed;
+            }
+        }
+    }
+
+    public static void clearTextures() {
+        TEX_CACHE.clear();
+    }
+
+    /** MainThread helper: pre-warm reward item display names before RenderThread draws receipts. */
+    public static void warmReceiptNames(String data) {
+        if (data == null || data.isEmpty()) return;
+        for (String token : data.split(";")) {
+            int sep = token.indexOf('=');
+            if (sep < 1) continue;
+            String item = token.substring(0, sep).replace("%3D", "=").replace("%3B", ";").replace("%25", "%");
+            TEX_CACHE.warmName(item);
         }
     }
 
@@ -159,10 +181,31 @@ public final class KnoxQuestOverlay {
     }
 
     private static boolean gameTyping() {
+        return game.typing;
+    }
+
+    private static boolean readGameTypingMainThread() {
         try {
             var box=Core.currentTextEntryBox;
             return box!=null && box.isEditable() && box.isDoingTextEntry();
-        } catch (Throwable unavailable) { return true; }
+        } catch (Throwable unavailable) { return false; }
+    }
+
+    private static boolean readPauseMenuMainThread() {
+        try {
+            var ui=zombie.ui.UIManager.getUI();
+            if (ui==null) return false;
+            for (int i=0;i<ui.size();i++) {
+                var el=ui.get(i);
+                if (el instanceof zombie.ui.UIElement elem && Boolean.TRUE.equals(elem.isVisible())) {
+                    var tbl=elem.getTable();
+                    if (tbl!=null && "MainScreen".equals(tbl.rawget("Type")) && Boolean.TRUE.equals(tbl.rawget("inGame"))) {
+                        return true;
+                    }
+                }
+            }
+        } catch (Throwable ignored) { }
+        return false;
     }
 
     public static boolean needsModalCursor() {
@@ -175,23 +218,44 @@ public final class KnoxQuestOverlay {
      * Mirrors Viewpoint's safe {@code buttonDownStates} clearing pattern.
      */
     public static void swallowGameMouse() {
-        // Translator can initialize language lazily. Read it on the game thread only.
+        // Translator, text-entry box, pause menu, mod roots and item textures are read on MainThread only.
         var old=game;
         String code=old.language;
         try {
             var language=zombie.core.Translator.getLanguage();
             if (language!=null && language.name()!=null) code=language.name();
         } catch (Throwable unavailable) { logOnce("Game language",unavailable); }
-        if (refreshLabels || !old.language.equals(code)) {
+        boolean langChanged=!old.language.equals(code);
+        if (langChanged) {
             refreshLabels=false;
             ItemLookup.current=new ItemLookup();
+        } else if (refreshLabels) {
+            refreshLabels=false;
+            ItemLookup.current=ItemLookup.preservingRecipes(ItemLookup.current);
         }
+        boolean client=old.client, playing=old.inGame, dead=old.dead;
         try {
-            boolean client=zombie.network.GameClient.client;
-            boolean playing=client || zombie.characters.IsoPlayer.getInstance()!=null;
-            if (old.inGame!=playing || old.client!=client || !old.language.equals(code))
-                game=new GameState(playing,client,code);
+            client=zombie.network.GameClient.client;
+            var player=zombie.characters.IsoPlayer.getInstance();
+            dead=player!=null && player.isDead();
+            playing=client || player!=null;
         } catch (Throwable unavailable) { logOnce("Game state",unavailable); }
+        boolean pauseMenu=playing && readPauseMenuMainThread();
+        boolean typing=readGameTypingMainThread();
+        if (old.inGame!=playing || old.client!=client || old.dead!=dead || old.pauseMenu!=pauseMenu
+                || old.typing!=typing || langChanged) {
+            if (old.inGame!=playing || old.client!=client) modsDirty=true;
+            game=new GameState(playing,client,dead,pauseMenu,typing,code);
+        }
+        if (modsDirty) {
+            modsDirty=false;
+            try { ModPathResolver.refreshSnapshot(); } catch (Throwable unavailable) { logOnce("Mod snapshot",unavailable); }
+        }
+        try { TEX_CACHE.pollMainThread(); } catch (Throwable unavailable) { logOnce("Texture poll",unavailable); }
+        if (dead || pauseMenu) {
+            setOpen(false);
+            return;
+        }
         if (!isOpen()) {
             return;
         }
@@ -237,6 +301,7 @@ public final class KnoxQuestOverlay {
                 ATLAS.gameLanguage=state.language;
                 ATLAS.refreshNames();
             }
+            if (state.dead || state.pauseMenu) setOpen(false);
             STORE.mainMenu(!state.inGame);
             STORE.multiplayer(state.client);
             if (STORE.needsBook()) reloadData();
@@ -280,12 +345,19 @@ public final class KnoxQuestOverlay {
     }
 
     private static Path prefsPath() {
+        var snap=ModPathResolver.cachedSnapshot();
+        if (snap!=null && snap.cacheDir()!=null) return snap.cacheDir().resolve("KnoxQuest").resolve("prefs.json");
         return Path.of(zombie.ZomboidFileSystem.instance.getCacheDir(),"KnoxQuest","prefs.json");
     }
 
     private static void loadPrefs() {
         if (langInitialized || STORE.getSnapshot()==null) return;
-        try { ATLAS.loadPrefs(prefsPath()); }
+        try {
+            Path path=prefsPath();
+            if (startupPrefs==null) startupPrefs=ClientPrefs.load(path);
+            STORE.suppressAutoclaim(startupPrefs.suppressAllAutoclaim);
+            ATLAS.loadPrefs(path);
+        }
         catch (Throwable t) { logOnce("HUD preferences", t); }
         langInitialized=true;
     }
@@ -308,10 +380,14 @@ public final class KnoxQuestOverlay {
 
     private static void pollHotkeys(long window) {
         if (!langInitialized && startupPrefs==null) {
-            try { startupPrefs=ClientPrefs.load(prefsPath()); }
+            try {
+                startupPrefs=ClientPrefs.load(prefsPath());
+                STORE.suppressAutoclaim(startupPrefs.suppressAllAutoclaim);
+            }
             catch (RuntimeException | LinkageError unavailable) { startupPrefs=new ClientPrefs(); }
         }
-        allowed=langInitialized?ATLAS.canOpen():startupPrefs.canOpen(ATLAS.inGame);
+        var state=game;
+        allowed=!state.dead && !state.pauseMenu && (langInitialized?ATLAS.canOpen():startupPrefs.canOpen(ATLAS.inGame));
         int key=toggleCode(langInitialized?ATLAS.toggleKey():startupPrefs.toggleKey);
         pollToggle(down(window,key));
         pollEscape(down(window,GLFW.GLFW_KEY_ESCAPE));
@@ -363,17 +439,21 @@ public final class KnoxQuestOverlay {
     }
 
     static void reload() {
+        modsDirty=true;
         invalidateLabels();
         if (!STORE.ready()) STORE.retryCatalog();
         else if (ATLAS.editor==null) reloadData();
     }
 
     private static RenderSnapshot reloadData() {
-        Path modRoot = ModPathResolver.resolveModRoot();
+        var snap=ModPathResolver.cachedSnapshot();
+        Path modRoot=snap!=null?snap.modRoot():ModPathResolver.resolveModRoot();
+        var mods=snap!=null?snap.mods():ModPathResolver.activeMods();
+        var roots=snap!=null?snap.roots():ModPathResolver.activeRoots(mods);
+        Path cache=snap!=null && snap.cacheDir()!=null?snap.cacheDir():prefsPath().getParent().getParent();
         TEX_CACHE.clear();
-        var mods=ModPathResolver.activeMods();
-        STORE.cache(prefsPath().getParent().getParent());
-        return STORE.reloadFromDisk(modRoot,mods,ModPathResolver.activeRoots(mods));
+        STORE.cache(cache);
+        return STORE.reloadFromDisk(modRoot,mods,roots);
     }
 
     private static void initHost(long window) {
@@ -406,7 +486,10 @@ public final class KnoxQuestOverlay {
             backend = new ImGuiImplGl3();
             backend.init("#version 130");
 
-            installChainedCallbacks(window);
+            // Only re-chain GLFW callbacks on a genuinely new window handle to avoid cycles with Viewpoint.
+            if (shouldRechainCallbacks(boundWindow, window)) {
+                installChainedCallbacks(window);
+            }
             boundWindow = window;
             boundGL=Display.capabilities;
             lastTime = GLFW.glfwGetTime();
@@ -501,53 +584,81 @@ public final class KnoxQuestOverlay {
         return Map.of();
     }
 
+    static boolean shouldRechainCallbacks(long currentWindow, long nextWindow) {
+        return nextWindow != 0L && currentWindow != nextWindow;
+    }
+
     private static void installChainedCallbacks(long window) {
         if (mouseCallback==null) {
             mouseCallback=GLFWMouseButtonCallback.create((win,button,action,mods) -> {
+                if (inMouseCallback) return;
+                inMouseCallback=true;
                 try {
-                    if (isOpen() && action==GLFW.GLFW_PRESS && (button==0 || button==1 || button==3 || button==4)) {
-                        double[] x=new double[1],y=new double[1];
-                        GLFW.glfwGetCursorPos(win,x,y);
-                        presses.offer(new Press(button,(float)x[0],(float)y[0]));
-                    }
-                } catch (Throwable t) { logOnce("mouse press",t); }
-                finally { if (prevMouseCallback!=null) prevMouseCallback.invoke(win,button,action,mods); }
+                    boolean swallow=false;
+                    try {
+                        if (isOpen() && action==GLFW.GLFW_PRESS) {
+                            swallow=true;
+                            if (button==0 || button==1 || button==3 || button==4) {
+                                double[] x=new double[1],y=new double[1];
+                                GLFW.glfwGetCursorPos(win,x,y);
+                                presses.offer(new Press(button,(float)x[0],(float)y[0]));
+                            }
+                        }
+                    } catch (Throwable t) { logOnce("mouse press",t); }
+                    if (!swallow && prevMouseCallback!=null) prevMouseCallback.invoke(win,button,action,mods);
+                } finally { inMouseCallback=false; }
             });
         }
         if (charCallback == null) {
             charCallback = GLFWCharCallback.create((win, codepoint) -> {
-                if (shouldSwallowInput()) {
-                    TYPED_CHARS.offer(codepoint);
-                    return;
-                }
-                if (prevCharCallback != null) {
-                    prevCharCallback.invoke(win, codepoint);
-                }
+                if (inCharCallback) return;
+                inCharCallback = true;
+                try {
+                    if (shouldSwallowInput()) {
+                        TYPED_CHARS.offer(codepoint);
+                        return;
+                    }
+                    if (prevCharCallback != null) {
+                        prevCharCallback.invoke(win, codepoint);
+                    }
+                } finally { inCharCallback = false; }
             });
         }
         if (scrollCallback == null) {
             scrollCallback = GLFWScrollCallback.create((win, xoff, yoff) -> {
-                if (open && !disabledByCircuitBreaker) {
-                    synchronized (SCROLL_LOCK) {
-                        pendingScrollY += yoff;
+                if (inScrollCallback) return;
+                inScrollCallback = true;
+                try {
+                    if (open && !disabledByCircuitBreaker) {
+                        synchronized (SCROLL_LOCK) {
+                            pendingScrollY += yoff;
+                        }
+                        return;
                     }
-                    return;
-                }
-                if (prevScrollCallback != null) {
-                    prevScrollCallback.invoke(win, xoff, yoff);
-                }
+                    if (prevScrollCallback != null) {
+                        prevScrollCallback.invoke(win, xoff, yoff);
+                    }
+                } finally { inScrollCallback = false; }
             });
         }
-        // Reuse our three native callbacks; never free another mod's listener or call a destroyed window.
+        // Reset previous handles before chaining a new window; never free another mod's listener.
+        prevMouseCallback = null;
+        prevCharCallback = null;
+        prevScrollCallback = null;
         var mouse=GLFW.glfwSetMouseButtonCallback(window,mouseCallback);
-        if (mouse==null || mouse.address()!=mouseCallback.address()) prevMouseCallback=mouse;
+        if (mouse!=null && mouse.address()!=mouseCallback.address()) prevMouseCallback=mouse;
         var chars=GLFW.glfwSetCharCallback(window,charCallback);
-        if (chars==null || chars.address()!=charCallback.address()) prevCharCallback=chars;
+        if (chars!=null && chars.address()!=charCallback.address()) prevCharCallback=chars;
         var scroll=GLFW.glfwSetScrollCallback(window,scrollCallback);
-        if (scroll==null || scroll.address()!=scrollCallback.address()) prevScrollCallback=scroll;
+        if (scroll!=null && scroll.address()!=scrollCallback.address()) prevScrollCallback=scroll;
     }
 
     private static void renderIsolatedFrame(long window, boolean interactive) {
+        GLFW.glfwGetWindowSize(window, WIN_W, WIN_H);
+        GLFW.glfwGetFramebufferSize(window, FB_W, FB_H);
+        if (WIN_W[0] <= 0 || WIN_H[0] <= 0 || FB_W[0] <= 0 || FB_H[0] <= 0) {
+            return;
+        }
         long startNs = System.nanoTime();
         ImGuiContext shared = ImGui.getCurrentContext();
         long previous = shared.ptr;

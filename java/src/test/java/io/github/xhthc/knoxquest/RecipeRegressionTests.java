@@ -331,8 +331,33 @@ public final class RecipeRegressionTests {
         lookup.receive("Base.Generator","Floor:Generator\t0\nFloor:Other\t0\nFloor:Generator\t-1\nOther\tNaN\nCrate\t2");
         check(lookup.spots("Base.Generator").equals(List.of(new LootSpotInfo("Floor:Generator",0),new LootSpotInfo("Crate",2))),"floor hint");
     }
+    private static void timeSlicedBuild() throws Exception {
+        var scripts = new ArrayList<CraftRecipe>();
+        for (int i = 0; i < 6; i++) {
+            var r = recipe("Sliced " + i);
+            input(r, 1, "Base.In" + i);
+            output(r, 1, "Base.Out" + i);
+            scripts.add(r);
+        }
+        var lookup = new ItemLookup();
+        var start = ItemLookup.class.getDeclaredMethod("startBuild", List.class, List.class);
+        var step = ItemLookup.class.getDeclaredMethod("stepBuild", long.class);
+        start.setAccessible(true);
+        step.setAccessible(true);
+        start.invoke(lookup, scripts, List.of());
+        int frames = 0;
+        while (!(boolean) step.invoke(lookup, 0L)) {
+            frames++;
+            check(lookup.index() == null, "P1-10: partial RecipeIndex exposed before build finished");
+            if (frames > 32) throw new AssertionError("P1-10: incremental build did not converge");
+        }
+        check(frames >= 5, "P1-10: 0ns budget should slice across frames (got " + frames + ")");
+        check(lookup.index() != null && lookup.index().indexedRecipes() == 6, "P1-10: missing sliced recipes");
+        var preserved = ItemLookup.preservingRecipes(lookup);
+        check(preserved != lookup && preserved.index() == lookup.index(), "P1-10: preservingRecipes lost RecipeIndex");
+    }
     public static void main(String[] args) throws Exception {
-        packing(); branches(); defaults(); isolation(); wildcard(); fluids(); quantities(); floor(); scale(); overlap();
-        System.out.println("[PASS] B42 recipe projections, conditional inputs, fluids, quantities and floor hint");
+        packing(); branches(); defaults(); isolation(); wildcard(); fluids(); quantities(); floor(); scale(); overlap(); timeSlicedBuild();
+        System.out.println("[PASS] B42 recipe projections, conditional inputs, fluids, quantities, floor hint and time-sliced build");
     }
 }
