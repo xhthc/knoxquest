@@ -25,7 +25,7 @@
 | Компонент | Статус | Результаты проверок |
 |---|---|---|
 | Запуск клиента с Viewpoint 0.1.7.2 | **[LIVE-VERIFIED]** | На прошлых сборках я проверил интерфейс Dear ImGui и кириллицу в Project Zomboid 42.23.0 на Intel Arc B580 и NVIDIA GTX 1060. |
-| Автотесты `v1.0.4` | **[OFFLINE-VERIFIED]** | На Windows прошли 178 групп проверок `CoreUnitTests`, тесты редактора и 2 240 проверок анимации. Я также проверил приветствие во всех четырёх темах. |
+| Автотесты `v1.0.4` | **[OFFLINE-VERIFIED]** | На Windows прошли 180 групп проверок `CoreUnitTests`, тесты редактора и 2 240 проверок анимации. Я также проверил приветствие во всех четырёх темах. |
 | Исходная ошибка крафта | **[LIVE-VERIFIED]** | Выделенный сервер записал в лог ошибку [`LIVE-CRAFT-001`](docs/API_CONTRACT_ZB_B4223.md#15-version-102), когда Lua попытался прочитать `getCraftCount`. |
 | Исправление крафта (`v1.0.2+`) | **[OFFLINE-VERIFIED]** | Трекер и история игры засчитали по четыре успешных крафта. После двух неудачных попыток оба счётчика остались на четырёх. |
 | Сервер на Lua и синхронизация команд | **[OFFLINE-VERIFIED]** | В Kahlua прогнал скрипты из серверного ZIP с двумя симулированными клиентами: общий прогресс, возрождение и сбор наград за главу. |
@@ -35,7 +35,9 @@
 
 ## Скриншоты
 
-Снимки `v1.0.1` в разрешении 1920 × 1080 сделаны офлайн. На них показаны встроенный справочник `vanilla_b42`, шаблон `starter_pack`, симуляция прогресса и пример в инспекторе на базе игрового рецепта `MakeJar`.
+В `v1.0.4` по умолчанию включена тема FTB Tactile. В настройках можно выбрать «Обсидиан», «Полевой справочник» или «Тактический планшет». При обновлении книга сохранит выбранную тему.
+
+Я сделал снимки офлайн в разрешении 1920 × 1080. Взял встроенный справочник `vanilla_b42` и шаблон `starter_pack`, смоделировал прогресс и собрал пример для инспектора по игровому рецепту `MakeJar`.
 
 | Граф заданий | Окно задания и награды |
 | :---: | :---: |
@@ -138,10 +140,10 @@ powershell -ExecutionPolicy Bypass -File scripts/package_release.ps1 -FontsDir <
 
 | Файл v1.0.4 | Размер | SHA-256 |
 |---|---|---|
-| [ZIP для клиента](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-client-v1.0.4.zip) | `1,994,000 B` | `57141513f87edb09c948a97ed7f84698376c4364ed6adf89fd7340f3e65fdbc6` |
-| [ZIP для сервера](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-server-lua-only-v1.0.4.zip) | `119,193 B` | `455c87a1989ecaf075ab41d7840d034853dcb838437591008ab2aa01e5e340ff` |
-| `KnoxQuest_Client.jar` (`02adbb8cfe`) | `370,980 B` | `02adbb8cfe079bdbfa6bb7f34644430dde8cd6308722be8560352165bc527c2e` |
-| [SHA256SUMS.txt](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/SHA256SUMS.txt) | `197 B` | `3c206ef47fbd4a030dc955453adcdcbba68e048b9e92e193ebae880a1c9e9438` |
+| [ZIP для клиента](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-client-v1.0.4.zip) | `1,994,201 B` | `7587b98e32585d4ebd5349f015f679f67c7ca64e7c63d8d2caa52257e58f31ce` |
+| [ZIP для сервера](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-server-lua-only-v1.0.4.zip) | `119,202 B` | `d0ed1e9137e8041e8b14e39f4422f877e24e58d562af1e186328e3e756da27b0` |
+| `KnoxQuest_Client.jar` (`1dd4555f87`) | `371,133 B` | `1dd4555f87718f75abbc87ce68e8f729803ed5fb5ac1836246e269d16779963b` |
+| [SHA256SUMS.txt](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/SHA256SUMS.txt) | `197 B` | `e373d357be73d00efb4dbcbabbde0573957e04e633bea9089bb33070067adfc8` |
 
 [Все версии](https://github.com/xhthc/knoxquest/releases) · [Контрольные суммы v1.0.3](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/SHA256SUMS.txt)
 

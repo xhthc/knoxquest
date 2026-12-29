@@ -4,10 +4,21 @@ All notable changes to **KnoxQuest** are documented in this file.
 
 ## [1.0.4] - 2026-12-29
 
+- [OFFLINE-VERIFIED] New profiles open in FTB Tactile with Fira Sans and curved links. Settings also offers Obsidian, Field Manual and Tactical Slate. Obsidian keeps the `knox_native` ID, so saved themes and edge choices survive the update.
+- [OFFLINE-VERIFIED] Long chapter group headings use the smaller bold face when needed. Both READMEs show the new default in six native 1920 × 1080 captures per language.
 - [OFFLINE-VERIFIED] The first time you open the book, a single page shows your hotkey, how to claim rewards, where to look up items and how to invite teammates or edit quests. Press Esc or click **Open quest book** to dismiss it. Reopen it from Guide or Settings.
 - [OFFLINE-VERIFIED] The right rail, hover highlights and controls share pixel centers. Item sprites fit inside all ten node shapes, and status icons leave the rims visible.
 - [OFFLINE-VERIFIED] The editor gives longer labels more room. At 1366 × 768 and 125% scale, the Russian Publish button fits and the item picker keeps the right edge of each slot visible.
 - [UNVERIFIED] Live play, including a dedicated server check for `LIVE-CRAFT-001`, is still pending.
+
+### Release files [OFFLINE-VERIFIED]
+
+| v1.0.4 file | Size | SHA-256 |
+|---|---|---|
+| `KnoxQuest_Client.jar` | `371,133 B` | `1dd4555f87718f75abbc87ce68e8f729803ed5fb5ac1836246e269d16779963b` |
+| `KnoxQuest-client-v1.0.4.zip` | `1,994,201 B` | `7587b98e32585d4ebd5349f015f679f67c7ca64e7c63d8d2caa52257e58f31ce` |
+| `KnoxQuest-server-lua-only-v1.0.4.zip` | `119,202 B` | `d0ed1e9137e8041e8b14e39f4422f877e24e58d562af1e186328e3e756da27b0` |
+| `SHA256SUMS.txt` | `197 B` | `e373d357be73d00efb4dbcbabbde0573957e04e633bea9089bb33070067adfc8` |
 
 ## [1.0.3] - 2026-12-29
 

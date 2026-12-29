@@ -25,7 +25,7 @@ Visual quest trees, co-op teams, item inspector, and in-game editor for Project 
 | Component | Status | Evidence |
 |---|---|---|
 | Client startup with Viewpoint 0.1.7.2 | **[LIVE-VERIFIED]** | On earlier builds I checked Dear ImGui and Cyrillic fonts in Project Zomboid 42.23.0 on Intel Arc B580 and NVIDIA GTX 1060. |
-| `v1.0.4` automated tests | **[OFFLINE-VERIFIED]** | On Windows I ran 178 `CoreUnitTests` groups, the editor tests and 2,240 motion assertions. I also checked the welcome page in all four themes. |
+| `v1.0.4` automated tests | **[OFFLINE-VERIFIED]** | On Windows I ran 180 `CoreUnitTests` groups, the editor tests and 2,240 motion assertions. I also checked the welcome page in all four themes. |
 | Original crafting error | **[LIVE-VERIFIED]** | A dedicated server logged [`LIVE-CRAFT-001`](docs/API_CONTRACT_ZB_B4223.md#15-version-102) when Lua tried to read `getCraftCount`. |
 | B42 crafting fix (`v1.0.2+`) | **[OFFLINE-VERIFIED]** | The tracker and game history both counted four successful crafts. Two failed attempts left both counts at four. |
 | Lua server and co-op sync | **[OFFLINE-VERIFIED]** | Kahlua ran the scripts from the server ZIP with two simulated clients, covering team updates, respawns, and chapter claims. |
@@ -35,7 +35,9 @@ Visual quest trees, co-op teams, item inspector, and in-game editor for Project 
 
 ## Screenshots
 
-Offline captures from `v1.0.1` at 1920 × 1080. They show the built-in `vanilla_b42` guide, `starter_pack`, simulated progress, and a sample based on the game's `MakeJar` recipe.
+FTB Tactile is the default theme in `v1.0.4`. To switch to Obsidian, Field Manual or Tactical Slate, open **Settings**. The book keeps your saved theme when you update.
+
+I captured these screens offline at 1920 × 1080 using the built-in `vanilla_b42` guide, `starter_pack`, simulated progress and a sample based on the game's `MakeJar` recipe.
 
 | Quest graph | Quest details and rewards |
 | :---: | :---: |
@@ -138,10 +140,10 @@ For a manual Lua-only server build from `mod/42/`, remove `media/java/client/` a
 
 | v1.0.4 file | Size | SHA-256 |
 |---|---|---|
-| [Client ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-client-v1.0.4.zip) | `1,994,000 B` | `57141513f87edb09c948a97ed7f84698376c4364ed6adf89fd7340f3e65fdbc6` |
-| [Server ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-server-lua-only-v1.0.4.zip) | `119,193 B` | `455c87a1989ecaf075ab41d7840d034853dcb838437591008ab2aa01e5e340ff` |
-| `KnoxQuest_Client.jar` (`02adbb8cfe`) | `370,980 B` | `02adbb8cfe079bdbfa6bb7f34644430dde8cd6308722be8560352165bc527c2e` |
-| [SHA256SUMS.txt](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/SHA256SUMS.txt) | `197 B` | `3c206ef47fbd4a030dc955453adcdcbba68e048b9e92e193ebae880a1c9e9438` |
+| [Client ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-client-v1.0.4.zip) | `1,994,201 B` | `7587b98e32585d4ebd5349f015f679f67c7ca64e7c63d8d2caa52257e58f31ce` |
+| [Server ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-server-lua-only-v1.0.4.zip) | `119,202 B` | `d0ed1e9137e8041e8b14e39f4422f877e24e58d562af1e186328e3e756da27b0` |
+| `KnoxQuest_Client.jar` (`1dd4555f87`) | `371,133 B` | `1dd4555f87718f75abbc87ce68e8f729803ed5fb5ac1836246e269d16779963b` |
+| [SHA256SUMS.txt](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/SHA256SUMS.txt) | `197 B` | `e373d357be73d00efb4dbcbabbde0573957e04e633bea9089bb33070067adfc8` |
 
 [All releases](https://github.com/xhthc/knoxquest/releases) · [v1.0.3 checksums](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/SHA256SUMS.txt)
 
