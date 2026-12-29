@@ -1,28 +1,24 @@
 name: Feature Request
-description: Propose a new engine capability, schema field, or UI enhancement
+description: Suggest a change to KnoxQuest for players, server admins or quest authors.
 title: "[Feature]: "
 labels: ["enhancement"]
 body:
   - type: textarea
     id: problem
     attributes:
-      label: Problem / Use Case
-      description: What gameplay or quest-pack authoring problem does this solve?
+      label: What are you trying to do?
+      description: Give an example from a playthrough, a server you run or a pack you're building. Where do you get stuck?
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
-      label: Proposed Design
-      description: Describe the desired behavior and verify it aligns with docs/SPEC.md Non-Goals.
+      label: How should KnoxQuest handle it?
+      description: Walk through the same example with your change. What would the player or pack author see or do?
     validations:
       required: true
-  - type: checkboxes
-    id: checks
+  - type: textarea
+    id: workaround
     attributes:
-      label: Scope Checks
-      options:
-        - label: Checked docs/SPEC.md Non-Goals to ensure this is in scope
-          required: true
-        - label: Keeps KnoxQuest engine generic (no modpack-specific hardcoded item IDs)
-          required: true
+      label: What have you tried? (optional)
+      description: Describe any workaround. If your example depends on another mod, explain how other packs could use the feature too.

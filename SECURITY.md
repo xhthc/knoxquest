@@ -12,7 +12,7 @@ Security-sensitive issues include:
 ## Reporting a Vulnerability
 
 Please do **not** open a public issue for exploitable multiplayer or security vulnerabilities.
-Use GitHub's **Private Vulnerability Reporting** (Security Advisories) on the repository, or contact the maintainers directly with:
+[Report the vulnerability privately on GitHub](https://github.com/xhthc/knoxquest/security/advisories/new). Include:
 - Affected version / commit SHA
 - Reproduction steps
 - Minimal proof-of-concept and suggested mitigation

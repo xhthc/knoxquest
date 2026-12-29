@@ -1,13 +1,23 @@
 name: Bug Report
-description: Report a bug in KnoxQuest (UI, multiplayer sync, pack loading, or compatibility)
+description: Report a problem with the KnoxQuest book, editor, quest packs or multiplayer.
 title: "[Bug]: "
 labels: ["bug"]
 body:
+  - type: markdown
+    attributes:
+      value: "For exploits or security issues, [report privately](https://github.com/xhthc/knoxquest/security/advisories/new)."
+  - type: input
+    id: knoxquest_version
+    attributes:
+      label: KnoxQuest Version
+      placeholder: "1.0.4 (Workshop 3865606817 / GitHub Release)"
+    validations:
+      required: true
   - type: input
     id: pz_version
     attributes:
-      label: Project Zomboid & ZombieBuddy Versions
-      placeholder: "PZ 42.23.0, ZombieBuddy 2.3.4"
+      label: PZ & ZombieBuddy Versions
+      placeholder: "PZ 42.23.0, ZombieBuddy 2.3.4 (N/A on dedicated Lua-only server)"
     validations:
       required: true
   - type: dropdown
@@ -16,25 +26,48 @@ body:
       label: Environment
       options:
         - Singleplayer
-        - Multiplayer (Client)
-        - Multiplayer (Dedicated Server)
+        - Dedicated Server (Host / Admin)
+        - Dedicated Server (Player)
+        - Main Menu / Offline Editor
+        - Pack Import / Export
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Bug Area
+      options:
+        - Quest Graph / UI / Themes
+        - Quest Tracker / Progress
+        - Rewards / Loot Crates
+        - Co-op Teams / Safehouse
+        - Item Inspector (Craft / Uses / Loot)
+        - In-Game Editor / Import-Export
+        - Server Sync / Checksum
+        - Fonts / Languages / Viewpoint Compatibility
+        - Other
     validations:
       required: true
   - type: input
-    id: gpu_mods
+    id: pack_ids
     attributes:
-      label: GPU & Relevant Mods (e.g., Viewpoint, ArcFrame)
-      placeholder: "Intel Arc B580 / GTX 1060, Viewpoint 0.1.7.2"
+      label: Quest Pack & IDs (if applicable)
+      description: Enter N/A if the issue is unrelated to a specific pack, quest or item.
+      placeholder: "vanilla_b42 | Quest ID: v_wheel_kit | Item ID: Base.Jack"
+    validations:
+      required: true
   - type: textarea
     id: description
     attributes:
       label: What Happened?
-      description: Describe the expected vs. actual behavior and reproduction steps.
+      description: List the steps to reproduce the bug, what you expected and what happened instead.
     validations:
       required: true
   - type: textarea
     id: logs
     attributes:
       label: Relevant Log Excerpt (Sanitized)
-      description: Remove personal paths, usernames, IPs, and tokens before pasting.
+      description: Paste only the relevant lines from console.txt, DebugLog or DebugLog-server.txt. Remove passwords, IP addresses, tokens, usernames and personal paths. If nothing was logged, say so.
       render: text
+    validations:
+      required: true

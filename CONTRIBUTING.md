@@ -1,6 +1,6 @@
 # Contributing to KnoxQuest
 
-Thank you for your interest in contributing to **KnoxQuest**!
+Use the [bug report](https://github.com/xhthc/knoxquest/issues/new?template=bug_report.yml) or [feature request](https://github.com/xhthc/knoxquest/issues/new?template=feature_request.yml) form. For exploits and other security issues, follow the [private reporting instructions](SECURITY.md).
 
 ## Core Rules
 
@@ -17,6 +17,7 @@ Thank you for your interest in contributing to **KnoxQuest**!
 2. Run validation before opening a PR:
    ```bash
    python scripts/validate_all.py
+   python scripts/test_validate.py
    ```
 3. Keep PRs focused and scoped to a single milestone or bug fix.
 4. For Java changes, verify offline ZombieBuddy weaving locally before submitting.
