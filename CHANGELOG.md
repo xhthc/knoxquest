@@ -2,6 +2,14 @@
 
 All notable changes to **KnoxQuest** are documented in this file.
 
+## [1.0.3] - 2026-12-29
+
+- [OFFLINE-VERIFIED] **Hide built-in field guide** removes the guide from your book, pack list and bulk claims. Settings stays available when the book is empty. The server keeps your progress and claims.
+- [OFFLINE-VERIFIED] Item tips list each translated name once. Shortened task names keep the count of other accepted item IDs. Disabled quest buttons show a lock.
+- [OFFLINE-VERIFIED] Loot tips name pawn shops, clock repair shops, small parcels and gifts. The main menu explains when loot data becomes available.
+- [OFFLINE-VERIFIED] Both garbage bag types count toward the rain collector supplies. The guide explains how to unpack bags, turn in water and find tires. English and Russian task labels now match the items and actions more closely.
+- [UNVERIFIED] A dedicated server log confirming the fix for `LIVE-CRAFT-001` is still pending.
+
 ## [1.0.2] - 2026-12-28
 
 - [LIVE-VERIFIED] A dedicated server reported a Lua error when the crafting tracker called `getCraftCount` on a Java history entry.

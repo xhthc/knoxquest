@@ -8,7 +8,7 @@
 
 [English](README.md) · **Русский**
 
-[Версия 1.0.2](https://github.com/xhthc/knoxquest/releases/tag/v1.0.2) · [Скачать ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.2/KnoxQuest-client-v1.0.2.zip) · [Возможности](#возможности-knoxquest) · [Управление](#управление) · [Установка](#установка)<br>[Частые вопросы](#частые-вопросы) · [Документация](#архитектура-известные-проблемы-и-документация) · [Изменения](CHANGELOG.md) · [Сообщить об ошибке](https://github.com/xhthc/knoxquest/issues/new?template=bug_report.yml)
+[Версия 1.0.3](https://github.com/xhthc/knoxquest/releases/tag/v1.0.3) · [Скачать ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/KnoxQuest-client-v1.0.3.zip) · [Возможности](#возможности-knoxquest) · [Управление](#управление) · [Установка](#установка)<br>[Частые вопросы](#частые-вопросы) · [Документация](#архитектура-известные-проблемы-и-документация) · [Изменения](CHANGELOG.md) · [Сообщить об ошибке](https://github.com/xhthc/knoxquest/issues/new?template=bug_report.yml)
 
 </div>
 
@@ -18,18 +18,18 @@
 > Идею карт заданий мы взяли из **FTB Quests** для Minecraft. KnoxQuest написан с нуля, без кода и ресурсов FTB. Исходный код открыт под [лицензией MIT](LICENSE). Проект не связан с FTB Team или Feed The Beast и не получил их официального одобрения.
 
 > [!NOTE]
-> Офлайн проверили крафт, общий прогресс команды и выдачу наград. Тесты в игре с двумя клиентами и на GTX 1060 ещё впереди. Задания хранятся в JSON вне клиентского JAR, поэтому после правки пака заново одобрять JAR в ZombieBuddy не придётся.
+> В настройках можно скрыть встроенный справочник и вернуть его без потери прогресса. Задания хранятся в JSON вне клиентского JAR, поэтому после правки пака заново одобрять JAR в ZombieBuddy не придётся.
 
 ## Совместимость и статус проверок
 
 | Компонент | Статус | Результаты проверок |
 |---|---|---|
 | Исходная ошибка крафта | **[LIVE-VERIFIED]** | В журнал выделенного сервера попала ошибка [`LIVE-CRAFT-001`](docs/API_CONTRACT_ZB_B4223.md#15-version-102) при обращении из Lua к `getCraftCount`. |
-| Исправление крафта в 1.0.2 | **[OFFLINE-VERIFIED]** | Игра и мод засчитали по четыре успешные попытки. После двух неудачных оба счётчика остались на четырёх. |
+| Исправление крафта | **[OFFLINE-VERIFIED]** | Игра и мод засчитали четыре успешные попытки и пропустили две неудачные. Ждём журнал выделенного сервера с подтверждением исправления `LIVE-CRAFT-001`. |
 | Сервер на Lua | **[OFFLINE-VERIFIED]** | В Kahlua запустили скрипты из серверного ZIP и смоделировали работу двух клиентов. Проверили общий прогресс, возрождение и награды за главу. |
 | ZombieBuddy 2.3.4 и ImGui | **[OFFLINE-VERIFIED]** | Все четыре патча прошли проверку. При обоих порядках запуска у каждого контекста ImGui остались свои шрифты и текстуры. |
 | Одиночная игра и сервер на Linux | **[UNVERIFIED]** | Предстоит проверить крафт, награды, сохранение и повторный вход с полным набором модов в одиночку и вдвоём. |
-| Viewpoint 0.1.7.2 и GTX 1060 | **[UNVERIFIED]** | В игре ещё нужно проверить управление, генерацию кадров и производительность видеокарты. |
+| Запуск клиента с Viewpoint 0.1.7.2 | **[LIVE-VERIFIED]** | Автор проекта подтвердил, что на ПК № 1 (Intel Arc B580) и на ПК с GTX 1060 интерфейс ImGui загрузился вместе с Viewpoint и отобразил кириллицу. |
 
 ## Скриншоты
 
@@ -78,18 +78,18 @@
 ## Установка
 
 > [!WARNING]
-> Сделайте резервную копию мира и **обновите сервер и все клиенты вместе**. Для сбора наград по главам и синхронизации при входе обеим сторонам нужна версия `v1.0.2`. Если [контрольная сумма](#скачивание-и-контрольные-суммы) не совпала, остановите установку.
+> Сделайте резервную копию мира и **обновите сервер и все клиенты вместе** до `v1.0.3`, чтобы у всех совпадали условия заданий. Если [контрольная сумма](#скачивание-и-контрольные-суммы) не совпала, остановите установку.
 
 ### Игрокам
 
 1. Установите ZombieBuddy 2.3.4+ для Project Zomboid Build 42.23.0. Закройте игру.
-2. Распакуйте [KnoxQuest-client-v1.0.2.zip](https://github.com/xhthc/knoxquest/releases/download/v1.0.2/KnoxQuest-client-v1.0.2.zip) в `Zomboid/mods/`. Проверьте, что внутри этой папки есть `KnoxQuest/42/mod.info`. Шрифты уже в архиве.
+2. Распакуйте [KnoxQuest-client-v1.0.3.zip](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/KnoxQuest-client-v1.0.3.zip) в `Zomboid/mods/`. Проверьте, что внутри этой папки есть `KnoxQuest/42/mod.info`. Шрифты уже в архиве.
 3. [Сверьте SHA-256](#скачивание-и-контрольные-суммы) файла `KnoxQuest/42/media/java/client/KnoxQuest_Client.jar`. Включите `KnoxQuest` и подтвердите загрузку проверенного JAR в ZombieBuddy.
 4. Нажмите **F9** в главном меню, чтобы открыть справочник. Для выполнения заданий и получения наград загрузите мир.
 
 ### Выделенный сервер на Linux
 
-1. Остановите сервер. Распакуйте [KnoxQuest-server-lua-only-v1.0.2.zip](https://github.com/xhthc/knoxquest/releases/download/v1.0.2/KnoxQuest-server-lua-only-v1.0.2.zip) в `Zomboid/mods/` на сервере. Включите `KnoxQuest`. Устанавливать ZombieBuddy на сервер не нужно.
+1. Остановите сервер. Распакуйте [KnoxQuest-server-lua-only-v1.0.3.zip](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/KnoxQuest-server-lua-only-v1.0.3.zip) в `Zomboid/mods/` на сервере. Включите `KnoxQuest`. Устанавливать ZombieBuddy на сервер не нужно.
 2. Если у вас свои паки, сверьте `Zomboid/Lua/KnoxQuest/packs/index.json` с именами папок. Linux различает регистр букв. Скопируйте неопубликованные паки и их индекс на клиенты.
 3. Запустите сервер. Автор с ролью `Questmaster` может править существующие паки и назначать награды. Опубликовать новый пак может только администратор. На копии мира вдвоём проверьте сдачу предметов и выдачу наград.
 
@@ -134,14 +134,14 @@ powershell -ExecutionPolicy Bypass -File scripts/package_release.ps1 -FontsDir <
 
 В `SHA256SUMS.txt` указаны суммы обоих ZIP. Перед тем как нажать **Approve** в ZombieBuddy, отдельно проверьте распакованный JAR. В PowerShell выполните `Get-FileHash -Algorithm SHA256 <path>`, в Linux используйте `sha256sum <path>`. Вместо `<path>` укажите путь к файлу.
 
-| Файл v1.0.2 | SHA-256 |
+| Файл v1.0.3 | SHA-256 |
 |---|---|
-| [ZIP для клиента](https://github.com/xhthc/knoxquest/releases/download/v1.0.2/KnoxQuest-client-v1.0.2.zip) | `349f7d4c213042160871b1117f9822439ac524ae3cd3c9ab5c74af62bc92ae84` |
-| [ZIP для сервера](https://github.com/xhthc/knoxquest/releases/download/v1.0.2/KnoxQuest-server-lua-only-v1.0.2.zip) | `1bb5e3fe8f6890ff7bcd4bfc814eec31189490b3fa7346159e7e669085dc9e9c` |
-| `KnoxQuest_Client.jar` | `9d835104e1ccdc4282a7d173748595ad3c96fa20824729d01a04f9d8da56d78e` |
-| [SHA256SUMS.txt](https://github.com/xhthc/knoxquest/releases/download/v1.0.2/SHA256SUMS.txt) | `d4e0560a967f8d17eceedb660512ced21b3a52f717e9bda4e9feed36d2e20b55` |
+| [ZIP для клиента](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/KnoxQuest-client-v1.0.3.zip) | `3268f275b3e4cccbe7860906dc918e520ac55fd69fc2cd7d4691521d8d55420c` |
+| [ZIP для сервера](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/KnoxQuest-server-lua-only-v1.0.3.zip) | `3a782fa9d76e89fa8bc87cae41871b3bdf5457e330140697d10b22ace0a0f1b2` |
+| `KnoxQuest_Client.jar` | `a4797698cb5235ebe8b1cd43a5a95e4ea1328db902f29ef87f38e9c9734e1e05` |
+| [SHA256SUMS.txt](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/SHA256SUMS.txt) | `1b106a00e2bc00e67b63f29c6650a29251ced346ce08f14e66daf4228aa84ea6` |
 
-[Все версии](https://github.com/xhthc/knoxquest/releases) · [Контрольные суммы v1.0.1](https://github.com/xhthc/knoxquest/releases/download/v1.0.1/SHA256SUMS.txt)
+[Все версии](https://github.com/xhthc/knoxquest/releases) · [Контрольные суммы v1.0.2](https://github.com/xhthc/knoxquest/releases/download/v1.0.2/SHA256SUMS.txt)
 
 ## Частые вопросы
 
@@ -150,8 +150,8 @@ powershell -ExecutionPolicy Bypass -File scripts/package_release.ps1 -FontsDir <
 | Нужен ли серверу ZombieBuddy? | Нет. Выделенному серверу достаточно архива с Lua. Каждому игроку нужны ZombieBuddy и клиентский ZIP. |
 | Можно ли добавить мод в старое сохранение или посреди вайпа? | На действующем сервере это ещё не проверяли. Сделайте резервную копию и испытайте мод на копии мира. Получите награду, сохраните мир, перезапустите сервер и проверьте прогресс после входа. |
 | Придётся ли снова одобрять JAR после правки заданий? | Нет. Задания хранятся в отдельных JSON. ZombieBuddy может снова запросить подтверждение при обновлении самого JAR. |
-| Работает ли мод с Project Viewpoint? | Оба порядка запуска ImGui прошли офлайн-проверку. В игре с Viewpoint 0.1.7.2 ещё нужно проверить окно настроек, клавиатуру, мышь и управление камерой. |
-| Как заменить справочник из 97 заданий своим паком? | Добавьте `"replacesPacks": ["vanilla_b42"]` в `pack.json` или укажите `--replace-vanilla` при запуске `new_pack.py`. Включите пак. Вернуть справочник можно в настройках через «Показать заменённые пакеты». Прогресс сохранится. |
+| Работает ли мод с Project Viewpoint? | На обоих ПК книга загрузилась вместе с Viewpoint. В игре ещё нужно проверить клавиатуру, мышь, управление камерой и генерацию кадров. |
+| Как скрыть или заменить справочник из 97 заданий? | В настройках выберите «Скрыть встроенный справочник». Снимите флажок, чтобы вернуть справочник, даже если книга пуста. Авторы паков могут добавить `"replacesPacks": ["vanilla_b42"]` в `pack.json` или запустить `new_pack.py` с `--replace-vanilla`. Флажок «Показать заменённые пакеты» отменяет только автоматическую замену. |
 | Сохранится ли прогресс после смерти персонажа? | Да, если вернуться в тот же мир под тем же именем пользователя. Сервер помнит выполненные задания и уже выданные награды. Это проверили в симуляции сетевой игры. |
 
 ## Архитектура, известные проблемы и документация

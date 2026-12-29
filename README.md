@@ -8,7 +8,7 @@ Visual quest trees, co-op teams, item inspector, and in-game editor for Project 
 
 **English** · [Русский](README_RU.md)
 
-[Release 1.0.2](https://github.com/xhthc/knoxquest/releases/tag/v1.0.2) · [Download ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.2/KnoxQuest-client-v1.0.2.zip) · [Features](#what-knoxquest-includes) · [Controls](#controls)<br>[Installation](#installation) · [FAQ](#faq) · [Docs](#architecture-known-issues-and-docs) · [Changelog](CHANGELOG.md) · [Report a bug](https://github.com/xhthc/knoxquest/issues/new?template=bug_report.yml)
+[Release 1.0.3](https://github.com/xhthc/knoxquest/releases/tag/v1.0.3) · [Download ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/KnoxQuest-client-v1.0.3.zip) · [Features](#what-knoxquest-includes) · [Controls](#controls)<br>[Installation](#installation) · [FAQ](#faq) · [Docs](#architecture-known-issues-and-docs) · [Changelog](CHANGELOG.md) · [Report a bug](https://github.com/xhthc/knoxquest/issues/new?template=bug_report.yml)
 
 </div>
 
@@ -18,18 +18,18 @@ Visual quest trees, co-op teams, item inspector, and in-game editor for Project 
 > Minecraft's **FTB Quests** inspired the quest maps. KnoxQuest is an open-source, clean-room implementation under [MIT](LICENSE). It uses no FTB code or assets and has no affiliation with or endorsement from FTB Team or Feed The Beast.
 
 > [!NOTE]
-> Offline tests covered crafting, team progress and rewards. In-game checks with two clients and on a GTX 1060 are still pending. Quest packs live in JSON files outside the client JAR, so editing quests never triggers another ZombieBuddy approval.
+> You can hide the built-in guide in Settings and bring it back without losing progress. Quest packs live in JSON files outside the client JAR, so editing quests never triggers another ZombieBuddy approval.
 
 ## Compatibility and status
 
 | Component | Status | Evidence |
 |---|---|---|
 | Original crafting error | **[LIVE-VERIFIED]** | The dedicated server logged [`LIVE-CRAFT-001`](docs/API_CONTRACT_ZB_B4223.md#15-version-102) when Lua tried to read `getCraftCount`. |
-| B42 crafting fix in 1.0.2 | **[OFFLINE-VERIFIED]** | The tracker and game history both counted four successful crafts. Two failed attempts left both counts at four. |
+| B42 crafting fix | **[OFFLINE-VERIFIED]** | The tracker and game history both counted four successful crafts and skipped two failures. A dedicated server log confirming the fix for `LIVE-CRAFT-001` is still pending. |
 | Lua server | **[OFFLINE-VERIFIED]** | Kahlua ran the scripts from the server ZIP with two simulated clients. Tests covered team updates, respawns and chapter claims. |
 | ZombieBuddy 2.3.4 and ImGui | **[OFFLINE-VERIFIED]** | All four patch targets passed. The two ImGui contexts kept separate fonts and textures in both startup orders. |
 | Single-player and dedicated Linux server | **[UNVERIFIED]** | Retest crafting, claims, saves and reconnects with the full mod list, solo and with two players. |
-| Viewpoint 0.1.7.2 and GTX 1060 | **[UNVERIFIED]** | In-game checks for input, Frame Generation and GPU performance are pending. |
+| Client startup with Viewpoint 0.1.7.2 | **[LIVE-VERIFIED]** | The project owner confirmed that ImGui loaded alongside Viewpoint and displayed Cyrillic on PC #1 (Intel Arc B580) and the GTX 1060 client. |
 
 ## Screenshots
 
@@ -78,18 +78,18 @@ Press **F9** to open the quest book. See what unlocks next, pin a task or look u
 ## Installation
 
 > [!WARNING]
-> Back up your world and **update the server and all clients together**. Chapter rewards and session sync require matching `v1.0.2` files. Stop if a [checksum](#downloads-and-checksums) differs.
+> Back up your world and **update the server and all clients together** to `v1.0.3` so everyone has the same quest requirements. Stop if a [checksum](#downloads-and-checksums) differs.
 
 ### Players
 
 1. Install ZombieBuddy 2.3.4+ for Project Zomboid Build 42.23.0. Close the game.
-2. Extract [KnoxQuest-client-v1.0.2.zip](https://github.com/xhthc/knoxquest/releases/download/v1.0.2/KnoxQuest-client-v1.0.2.zip) into `Zomboid/mods/`. Check for `KnoxQuest/42/mod.info` directly under that directory. The client ZIP includes the fonts.
+2. Extract [KnoxQuest-client-v1.0.3.zip](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/KnoxQuest-client-v1.0.3.zip) into `Zomboid/mods/`. Check for `KnoxQuest/42/mod.info` directly under that directory. The client ZIP includes the fonts.
 3. [Check the hash](#downloads-and-checksums) of `KnoxQuest/42/media/java/client/KnoxQuest_Client.jar`. Enable `KnoxQuest` and approve the matching JAR when prompted.
 4. Press **F9** in the main menu to browse the guide. Load a world to complete quests and claim rewards.
 
 ### Dedicated Linux server
 
-1. Stop the server. Extract [KnoxQuest-server-lua-only-v1.0.2.zip](https://github.com/xhthc/knoxquest/releases/download/v1.0.2/KnoxQuest-server-lua-only-v1.0.2.zip) into its `Zomboid/mods/` directory. Enable `KnoxQuest`. The server needs no ZombieBuddy installation.
+1. Stop the server. Extract [KnoxQuest-server-lua-only-v1.0.3.zip](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/KnoxQuest-server-lua-only-v1.0.3.zip) into its `Zomboid/mods/` directory. Enable `KnoxQuest`. The server needs no ZombieBuddy installation.
 2. If you use custom packs, check `Zomboid/Lua/KnoxQuest/packs/index.json` against the folder names. Linux paths are case-sensitive. Copy unpublished packs and their index to clients too.
 3. Restart the server. A `Questmaster` can edit existing packs and define rewards. Only admins can publish new packs. Test hand-ins and claims with two players on a copy of the world.
 
@@ -134,14 +134,14 @@ If you install directly from `mod/42/`, remove `media/java/client/` and the `ZBV
 
 `SHA256SUMS.txt` lists both ZIPs. Check the extracted JAR separately before clicking **Approve** in ZombieBuddy. Use `Get-FileHash -Algorithm SHA256 <path>` in PowerShell or `sha256sum <path>` on Linux.
 
-| v1.0.2 file | SHA-256 |
+| v1.0.3 file | SHA-256 |
 |---|---|
-| [Client ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.2/KnoxQuest-client-v1.0.2.zip) | `349f7d4c213042160871b1117f9822439ac524ae3cd3c9ab5c74af62bc92ae84` |
-| [Server ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.2/KnoxQuest-server-lua-only-v1.0.2.zip) | `1bb5e3fe8f6890ff7bcd4bfc814eec31189490b3fa7346159e7e669085dc9e9c` |
-| `KnoxQuest_Client.jar` | `9d835104e1ccdc4282a7d173748595ad3c96fa20824729d01a04f9d8da56d78e` |
-| [SHA256SUMS.txt](https://github.com/xhthc/knoxquest/releases/download/v1.0.2/SHA256SUMS.txt) | `d4e0560a967f8d17eceedb660512ced21b3a52f717e9bda4e9feed36d2e20b55` |
+| [Client ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/KnoxQuest-client-v1.0.3.zip) | `3268f275b3e4cccbe7860906dc918e520ac55fd69fc2cd7d4691521d8d55420c` |
+| [Server ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/KnoxQuest-server-lua-only-v1.0.3.zip) | `3a782fa9d76e89fa8bc87cae41871b3bdf5457e330140697d10b22ace0a0f1b2` |
+| `KnoxQuest_Client.jar` | `a4797698cb5235ebe8b1cd43a5a95e4ea1328db902f29ef87f38e9c9734e1e05` |
+| [SHA256SUMS.txt](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/SHA256SUMS.txt) | `1b106a00e2bc00e67b63f29c6650a29251ced346ce08f14e66daf4228aa84ea6` |
 
-[All releases](https://github.com/xhthc/knoxquest/releases) · [v1.0.1 checksums](https://github.com/xhthc/knoxquest/releases/download/v1.0.1/SHA256SUMS.txt)
+[All releases](https://github.com/xhthc/knoxquest/releases) · [v1.0.2 checksums](https://github.com/xhthc/knoxquest/releases/download/v1.0.2/SHA256SUMS.txt)
 
 ## FAQ
 
@@ -150,8 +150,8 @@ If you install directly from `mod/42/`, remove `media/java/client/` and the `ZBV
 | Does the server need ZombieBuddy? | No. Use the Lua-only ZIP on the dedicated server. Each player needs ZombieBuddy and the client ZIP. |
 | Is it safe to add mid-wipe or to an existing save? | Live testing on existing worlds is pending. Back up the save and try a copy first. Check rewards, save, restart and reconnect before updating the live world. |
 | Will editing quests trigger another approval prompt? | No. Quest JSON lives outside the JAR. A new client JAR can require approval again. |
-| Does it work with Project Viewpoint? | Both ImGui startup orders passed offline tests. With Viewpoint 0.1.7.2, the Settings screen, keyboard, mouse and camera still need an in-game check. |
-| How do I replace the 97-quest guide? | Add `"replacesPacks": ["vanilla_b42"]` to your pack's `pack.json` or run `new_pack.py` with `--replace-vanilla`. Enable the pack. **Show replaced packs** brings the guide back without deleting progress. |
+| Does it work with Project Viewpoint? | Both clients loaded the book with Viewpoint. Input, camera control and Frame Generation still need in-game checks. |
+| How do I hide or replace the 97-quest guide? | Select **Hide built-in field guide** in Settings. Clear it to restore the guide, even if the book is empty. Pack authors can set `"replacesPacks": ["vanilla_b42"]` in `pack.json` or use `new_pack.py --replace-vanilla`. **Show replaced packs** only overrides automatic replacements. |
 | Does progress survive character death? | Yes, for the same username in the same world. The server keeps completions and reward claims across respawns. This passed a simulated multiplayer test. |
 
 ## Architecture, known issues and docs
