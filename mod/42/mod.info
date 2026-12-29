@@ -1,7 +1,7 @@
 name=KnoxQuest
 id=KnoxQuest
 author=KnoxQuest Contributors
-description=Data-driven graph quest engine for Project Zomboid Build 42 (Hybrid Java/ImGui Client + Pure Lua Server).
+description=Open the quest book with F9. Explore the field guide, play co-op, or edit your own quests. Players need ZombieBuddy 2.3.4+.
 modversion=1.0.4
 versionMin=42.23
 ZBVersionMin=2.3.4

@@ -103,17 +103,17 @@ public final class LiveProgressStore extends SnapshotStore {
     private volatile Session current=new Session();
     private Session rendered=current;
     private boolean connected, admin, mainMenu, menuReset, catalogReloaded;
+    private String unmetTask;
     private volatile Boolean suppressAutoclaim;
     public Boolean suppressAutoclaimState() { return suppressAutoclaim; }
     public void suppressAutoclaim(boolean value) { suppressAutoclaim=value; }
+    public String takeUnmetTask() { String task=unmetTask; unmetTask=null; return task; }
     public void mainMenu(boolean value) {
         if (value==mainMenu) return;
         mainMenu=value;
         if (value) {
             menuReset=true;
             rendered.accepted=-1;
-        } else if (!menuReset && active() && ready()) {
-            rendered.accepted=rendered.processed;
         }
     }
     public void multiplayer(boolean value) {
@@ -147,16 +147,16 @@ public final class LiveProgressStore extends SnapshotStore {
         session.replies.add(new Reply(type,data));
     }
     public boolean pending() {
-        return rendered!=current || menuReset || !current.replies.isEmpty()
+        return rendered!=current || menuReset || !mainMenu && !current.replies.isEmpty()
                 || (active() && ready() && rendered.accepted!=rendered.processed)
                 || resyncAt!=0 && System.nanoTime()>=resyncAt;
     }
-    public boolean needsBook() { return !active() && !current.replies.isEmpty(); }
+    public boolean needsBook() { return !mainMenu && !active() && !current.replies.isEmpty(); }
     @Override public boolean active() { return !mainMenu && !menuReset && connected && rendered==current; }
     @Override public boolean admin() { return active() && admin; }
 
     private void clearState() {
-        connected=admin=false;
+        connected=admin=false; unmetTask=null;
         delayed.clear(); deltaSeq=highestDelta=resyncAt=0;
         serverDone.clear(); progress.clear(); choices.clear(); claimedRewards.clear();
         profile=Profile.EMPTY; deadlines.clear();
@@ -225,7 +225,7 @@ public final class LiveProgressStore extends SnapshotStore {
             if (serverUsers!=null) serverUsers=Set.of();
             snapshotUsers=incomingUsers=null;
             rendered=current;
-            if (exitingToMenu && !switched) {
+            if (exitingToMenu && !switched && connected) {
                 // Discard in-flight replies/intents from the world we just left without mutating MainThread's current ref.
                 rendered.replies.clear();
                 rendered.intents.clear();
@@ -236,6 +236,11 @@ public final class LiveProgressStore extends SnapshotStore {
             if (refresh && localSave==null) resetCatalog();
         }
         if (getSnapshot()==null) return;
+        if (mainMenu) {
+            // Mouse.update publishes the world and MP mode together. Do not interpret a world snapshot as SP during login.
+            if (dirty) publish(false);
+            return;
+        }
         for (Reply reply;(reply=nextReply())!=null;) {
             if (reply.type().startsWith("editor_") || reply.type().equals("pack_published")) {
                 try { editorMessage(reply); }
@@ -279,13 +284,17 @@ public final class LiveProgressStore extends SnapshotStore {
                 case "quest_reset" -> {
                     String id=reply.data(), prefix=id+":";
                     serverDone.remove(id); deadlines.remove("r:"+id);
-                    progress.keySet().removeIf(k->k.startsWith(prefix) || k.startsWith("h:"+prefix));
+                    progress.keySet().removeIf(k->k.startsWith(prefix) || k.startsWith("h:"+prefix) || k.startsWith("v:"+prefix));
                     choices.keySet().removeIf(k->k.startsWith(prefix));
                     claimedRewards.removeIf(k->k.startsWith(prefix));
                     toasts.removeIf(t->t.inviter().isEmpty() && !t.chapter() && t.questId().equals(id));
                     dirty=true; continue;
                 }
                 case "quest_completed", "reward_ready" -> notify=true;
+                case "task_unmet" -> {
+                    if (connected) unmetTask=reply.data();
+                    continue;
+                }
                 case "progress_delta", "reward_claimed" -> {}
                 case "reward_delivered" -> {
                     if (connected) for (String token:tokens) {
@@ -305,14 +314,14 @@ public final class LiveProgressStore extends SnapshotStore {
             long now=System.nanoTime();
             for (String token:tokens) {
                 int sep=token.indexOf('=');
-                if (sep<3 || token.charAt(1)!=':' || "thdcre".indexOf(token.charAt(0))<0) continue;
+                if (sep<3 || token.charAt(1)!=':' || "thvdcre".indexOf(token.charAt(0))<0) continue;
                 String key=token.substring(2,sep);
                 int value;
                 try { value=Integer.parseInt(token.substring(sep+1)); }
                 catch (NumberFormatException ignored) { continue; }
                 switch (token.charAt(0)) {
                     case 't' -> progress.put(key,value);
-                    case 'h' -> progress.put("h:"+key,value);
+                    case 'h', 'v' -> progress.put(token.substring(0,sep),value);
                     case 'd' -> serverDone.add(key);
                     case 'c' -> claimedRewards.add(key);
                     case 'r', 'e' -> {

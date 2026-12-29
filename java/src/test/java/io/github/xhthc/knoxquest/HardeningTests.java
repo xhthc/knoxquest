@@ -66,14 +66,37 @@ public final class HardeningTests {
         store.drain();
         eq(-1L, store.installedRevision(), "P0-1: must remain unaccepted while in main menu");
 
-        // Next RenderThread frame flips mainMenu(false) with empty reply queue.
+        // The first world frame can now consume the queued snapshot.
         store.mainMenu(false);
+        store.drain();
         eq(true, store.active(), "P0-1: store must become active on world entry");
         eq(0L, store.installedRevision(), "P0-1: installedRevision stayed deadlocked at -1");
 
         // Subsequent player clicks must enqueue and drain cleanly.
         store.claimAll();
         eq("claim_all", store.poll(), "P0-1: queued click was dropped after mainMenu->inGame");
+        passed++;
+    }
+
+    private static void earlyMultiplayerCatalog() throws Exception {
+        var store = new LiveProgressStore();
+        Path cache=Files.createDirectory(root.resolve("early_mp"));
+        PackWriter.install(cache,"field",create("field","Field","Author","EN",false,"Step","Check"),false,false).commit();
+        store.cache(cache);
+        store.reloadFromDisk(MOD, Set.of());
+        // Login may deliver the complete batch before the first render frame sees a world.
+        store.receive("snapshot", "f:user=Alex;p:field=1;");
+        store.receive("editor_access", "false:1:1");
+        store.receive("pack_published", "camp:1:"+MiniJsonWriter.write(create("camp","Camp","Author","EN",false,"Step","Check")));
+        store.mainMenu(true);
+        store.drain();
+        eq(-1L,store.installedRevision(),"main menu must not acknowledge world data");
+        store.mainMenu(false);
+        store.multiplayer(true);
+        store.drain();
+        eq(1L,store.installedRevision(),"early MP catalog must be accepted");
+        check(store.getSnapshot().book().quests().containsKey("camp"),"MP publication was discarded before login");
+        check(store.getSnapshot().book().quests().containsKey("field"),"server-approved disk pack was discarded before login");
         passed++;
     }
 
@@ -207,6 +230,15 @@ public final class HardeningTests {
         // Non-canonical Base64 (trailing non-zero bits in padded quantum)
         String validCode = PackTransfer.share(doc, "quest", "clip");
         check(validCode.startsWith("KXQ1:"), "valid KXQ1 share");
+        check(!PackTransfer.paste(doc,"clip",validCode).equals(doc),"generated share code can be pasted");
+        var longDoc=copy(doc);
+        var quest=rows(rows(longDoc,"chapters").getFirst(),"quests").getFirst();
+        quest.put("descKey","long_desc");
+        for (String code:List.of("EN","FR","DE","ES","RU","PL","IT","NL","SV")) {
+            if (!longDoc.containsKey(code)) longDoc.put(code,new HashMap<String,String>());
+            lang(longDoc,code).put("long_desc","a".repeat(60*1024));
+        }
+        reject(()->PackTransfer.share(longDoc,"quest","clip"),"writer rejects content beyond decoder limit");
         reject(() -> PackTransfer.paste(doc, "clip", "KXQ1:AB=="), "non-canonical Base64 trailing bits");
         reject(() -> PackTransfer.paste(doc, "clip", "KXQ1:AAAA\n"), "non-canonical Base64 whitespace");
 
@@ -267,6 +299,16 @@ public final class HardeningTests {
                 "P2-1: camp.bak should retain the immediately previous revision");
         eq("V5", lang(PackLoader.document(packsRoot.resolve("camp")), "EN").get("name"),
                 "P2-1: active camp dir should be latest revision");
+        Path rejected=Files.createDirectory(packsRoot.resolve(".rejected-unrelated.bak"));
+        Files.writeString(rejected.resolve("draft.json"),"unsaved draft");
+        var candidate=PackWriter.install(cache,"camp",v1,true,false);
+        var primary=candidate.getClass().getDeclaredField("primaryBackup"); primary.setAccessible(true);
+        var backup=candidate.getClass().getDeclaredField("backupDir"); backup.setAccessible(true);
+        Path latest=(Path)backup.get(candidate);
+        primary.set(candidate,Files.writeString(packsRoot.resolve("blocked"),"blocked").resolve("camp.bak"));
+        candidate.commit();
+        eq("V5",lang(PackLoader.document(latest),"EN").get("name"),"retain complete backup if promotion fails");
+        eq("unsaved draft",Files.readString(rejected.resolve("draft.json")),"unrelated rejected draft survives");
         passed++;
     }
 
@@ -315,17 +357,54 @@ public final class HardeningTests {
         }
     }
 
+    private static void invalidClientPreferences() throws Exception {
+        check(!ClientPrefs.validLanguage("CON") && !ClientPrefs.validLanguage("NUL"), "P1-4: reserved language");
+        check(ClientPrefs.validLanguage("PTBR"), "P1-4: valid language");
+        var defaults = new ClientPrefs();
+        Path prefs = root.resolve("prefs.json");
+        var messages = new ByteArrayOutputStream();
+        var stderr = System.err;
+        try (var capture = new PrintStream(messages, true, UTF_8)) {
+            System.setErr(capture);
+            eq(defaults, ClientPrefs.load(prefs, defaults), "missing prefs use defaults");
+            eq(0, messages.size(), "missing prefs are normal on first launch");
+            Files.writeString(prefs, "{");
+            eq(defaults, ClientPrefs.load(prefs, defaults), "corrupt prefs use defaults");
+            eq(defaults, ClientPrefs.load(prefs, defaults), "corrupt prefs can be loaded again");
+            eq(1L, messages.toString(UTF_8).lines().filter(line -> line.contains("prefs.json")).count(), "warn once for corrupt prefs");
+        } finally { System.setErr(stderr); }
+        passed += 2;
+    }
+
+    private static void fluidReadingIsSeparateFromCompletion() {
+        var store = new LiveProgressStore();
+        store.reloadFromDisk(MOD, Set.of());
+        store.receive("snapshot", "");
+        store.receive("progress_delta", "v:v_first_drink:step_1=900");
+        store.drain();
+        var snap = store.getSnapshot();
+        eq(900, snap.progress().get("v:v_first_drink:step_1"), "fluid reading in milliliters");
+        eq(null, snap.progress().get("v_first_drink:step_1"), "fluid reading cannot complete a task");
+        store.receive("quest_reset", "v_first_drink");
+        store.drain();
+        eq(null, store.getSnapshot().progress().get("v:v_first_drink:step_1"), "reset clears fluid reading");
+        passed++;
+    }
+
     public static void main(String[] args) throws Exception {
         root = Files.createTempDirectory("knoxquest-hardening-");
         try {
             mainMenuToInGameDeadlock();
+            earlyMultiplayerCatalog();
             routineSnapshotPreservesClicks();
             windowsReservedDeviceNames();
             transferAndJsonHardening();
             packWriterBackupPruning();
             humanizeAndVolatilePrefs();
             overlayAndPathGuards();
-            System.out.println("[PASS] HardeningTests: " + passed + " checks (P0-1, P1-4, P1-5, P1-7, P1-9, P1-12, P2-1, P2-8, P2-15)");
+            invalidClientPreferences();
+            fluidReadingIsSeparateFromCompletion();
+            System.out.println("[PASS] HardeningTests: " + passed + " checks");
         } finally {
             try (var walk = Files.walk(root)) {
                 for (var p : walk.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(p);

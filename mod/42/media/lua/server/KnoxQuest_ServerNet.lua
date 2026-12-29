@@ -3,7 +3,7 @@ require "KnoxQuest_ServerEditor"
 local S,D,K = KnoxQuestServer,KnoxQuestData,KnoxQuestShared
 local sequence,latest=0,{}
 local delta={progress_delta=true,quest_completed=true,reward_ready=true,reward_claimed=true,
-    quest_reset=true,team_optional=true,online_players=true,track_loot=true}
+    quest_reset=true,team_optional=true,online_players=true,track_loot=true,task_unmet=true}
 
 function S.send(p,cmd,args)
     local ok,err=true,nil
@@ -288,7 +288,8 @@ Events.OnClientCommand.Add(function(module,cmd,p,args)
         limit[bucket]=now
     end
     local teamBucket=cmd=='team_invite_safehouse' and 'team_invite' or cmd
-    if teamBucket=='team_create' or teamBucket=='team_rename' or teamBucket=='team_invite' then
+    if teamBucket=='team_create' or teamBucket=='team_rename' or teamBucket=='team_invite' or teamBucket=='team_color'
+        or teamBucket=='team_accept' or teamBucket=='team_leave' or teamBucket=='team_kick' then
         if limit[teamBucket] and now-limit[teamBucket]<1500 then return end
         limit[teamBucket]=now
     end

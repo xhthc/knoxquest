@@ -35,7 +35,7 @@ Visual quest trees, co-op teams, item inspector, and in-game editor for Project 
 
 ## Screenshots
 
-FTB Tactile is the default theme in `v1.0.4`. To switch to Obsidian, Field Manual or Tactical Slate, open **Settings**. The book keeps your saved theme when you update.
+Tactile Dark is the default theme in `v1.0.4`. To switch to Obsidian, Field Manual or Tactical Slate, open **Settings**. The book keeps your saved theme when you update.
 
 I captured these screens offline at 1920 × 1080 using the built-in `vanilla_b42` guide, `starter_pack`, simulated progress and a sample based on the game's `MakeJar` recipe.
 
@@ -140,10 +140,10 @@ For a manual Lua-only server build from `mod/42/`, remove `media/java/client/` a
 
 | v1.0.4 file | Size | SHA-256 |
 |---|---|---|
-| [Client ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-client-v1.0.4.zip) | `1,994,201 B` | `7587b98e32585d4ebd5349f015f679f67c7ca64e7c63d8d2caa52257e58f31ce` |
-| [Server ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-server-lua-only-v1.0.4.zip) | `119,202 B` | `d0ed1e9137e8041e8b14e39f4422f877e24e58d562af1e186328e3e756da27b0` |
-| `KnoxQuest_Client.jar` (`1dd4555f87`) | `371,133 B` | `1dd4555f87718f75abbc87ce68e8f729803ed5fb5ac1836246e269d16779963b` |
-| [SHA256SUMS.txt](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/SHA256SUMS.txt) | `197 B` | `e373d357be73d00efb4dbcbabbde0573957e04e633bea9089bb33070067adfc8` |
+| [Client ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-client-v1.0.4.zip) | `2,007,314 B` | `fcb58911d26dd61575abc29a11894611b0d1a0adf4f6dd9c8875445fd5db82a7` |
+| [Server ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-server-lua-only-v1.0.4.zip) | `120,757 B` | `60f519064b0a32b06f98a278881f68a64c591d95652f2238ac2c7058bab59280` |
+| `KnoxQuest_Client.jar` (`ee2fb4b4ff`) | `382,942 B` | `ee2fb4b4fff10097c1c0dca18366091b083022d4ecefe519c0c9cc3c78bdee50` |
+| [SHA256SUMS.txt](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/SHA256SUMS.txt) | `197 B` | `e2220cea57a2b032e802d550433db7878044373165839911962330d3e0a30f4f` |
 
 [All releases](https://github.com/xhthc/knoxquest/releases) · [v1.0.3 checksums](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/SHA256SUMS.txt)
 
@@ -155,7 +155,7 @@ For a manual Lua-only server build from `mod/42/`, remove `media/java/client/` a
 | Is it safe to add mid-wipe or to an existing save? | Live testing on active worlds is still pending. Back up your save and test on a copy first: claim a reward, save, restart, and reconnect before touching your live world. |
 | Will editing quests trigger another approval prompt? | No. Quest JSON lives outside the JAR. Changing `KnoxQuest_Client.jar` can trigger another ZombieBuddy approval prompt. |
 | Does it work with Project Viewpoint? | On earlier builds I verified startup with Viewpoint 0.1.7.2 on Intel Arc B580 and NVIDIA GTX 1060. Both ImGui startup orders passed offline isolation tests. Settings, keyboard, mouse and camera recapture still need in-game checks. |
-| How do I hide or replace the 97-quest guide? | Enable **Hide built-in field guide** in Settings, even if it’s your only pack. Bulk claims skip the guide. To bring it back, clear the checkbox. If another pack replaces it, also enable **Show replaced packs**. Pack authors can add `"replacesPacks": ["vanilla_b42"]` to `pack.json` or pass `--replace-vanilla` to `new_pack.py`. |
+| How do I hide or replace the 97-quest guide? | Enable **Hide built-in field guide** in Settings. Bulk claims skip the guide. Clear the checkbox to restore it, or click **Show built-in field guide** if the book is empty. If another pack replaces it, enable **Show replaced packs**. Pack authors can add `"replacesPacks": ["vanilla_b42"]` to `pack.json` or pass `--replace-vanilla` to `new_pack.py`. |
 | Does progress survive character death? | Yes, for the same username in the same world. The server keeps completions and reward claims across respawns (verified in simulated multiplayer tests). |
 
 ## Architecture, known issues and docs

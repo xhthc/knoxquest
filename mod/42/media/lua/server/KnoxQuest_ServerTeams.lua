@@ -52,15 +52,6 @@ local function join(p,c,team)
         merge(team[field],user[field])
         user[field]=nil
     end
-    if user.seen then
-        local n=0
-        for _ in pairs(team.seen) do n=n+1 end
-        for k,v in pairs(user.seen) do
-            if n>=4096 then break end
-            if not team.seen[k] then team.seen[k]=v; n=n+1 end
-        end
-        user.seen=nil
-    end
     if user.nextReset then team.nextReset=math.min(team.nextReset or user.nextReset,user.nextReset) end
     team.members[name],team.playerClaims[name],team.invites[name]=true,user.claims,nil
     team.version=team.version+1
@@ -96,8 +87,6 @@ local function detach(root,team,name)
     for _,field in ipairs({'stages','claimedTeamRewards','finished','expires'}) do
         user[field]=merge({},team[field])
     end
-    -- Live items already carry KnoxQuestSeen in item ModData; avoid Nx cloning on disband.
-    user.seen={}
     user.nextReset,user.claims,user.teamId=team.nextReset,team.playerClaims[name],nil
     team.playerClaims[name],team.members[name]=nil,nil
 end
@@ -128,7 +117,7 @@ function S.teamCommand(p,c,cmd,a)
             id='t'..tostring(root['$serial'])
         until not root.teams[id]
         team={id=id,owner=name,name=a.name,color='#D4AC68',members={},invites={},version=0,
-            taskProgress={},completedQuests={},stages={},seen={},playerClaims={},claimedTeamRewards={},expires={},finished={},retainedBy={}}
+            taskProgress={},completedQuests={},stages={},playerClaims={},claimedTeamRewards={},expires={},finished={},retainedBy={}}
         root.teams[id]=team
         join(p,c,team)
     elseif cmd=='team_accept' or cmd=='team_decline' then
@@ -151,8 +140,10 @@ function S.teamCommand(p,c,cmd,a)
             root.teams[team.id]=nil
         else detach(root,team,name) end
     elseif name~=team.owner then return
-    elseif cmd=='team_rename' and valid(a.name) then team.name=a.name
-    elseif cmd=='team_color' and type(a.color)=='string' and string.match(a.color,'^#%x%x%x%x%x%x$') then team.color=a.color
+    elseif cmd=='team_rename' and a.name~=team.name and valid(a.name) then team.name=a.name
+    elseif cmd=='team_color' and type(a.color)=='string' and string.match(a.color,'^#%x%x%x%x%x%x$') then
+        if string.upper(a.color)==string.upper(team.color or '') then return end
+        team.color=a.color
     elseif cmd=='team_kick' and a.target~=name and team.members[a.target] then
         local user=root[S.userKey(a.target)]
         if not user or user.teamId~=team.id or not team.playerClaims[a.target] then return end

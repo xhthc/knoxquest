@@ -165,17 +165,18 @@ public final class PackWriter {
         private Path primaryBackup, backupDir;
         private Revision(Path root) { this.root=root; }
         public void commit() {
-            if (prunePrefix!=null) {
+            if (backupDir!=null) {
                 try {
-                    if (backupDir!=null && primaryBackup!=null && !backupDir.equals(primaryBackup) && Files.exists(backupDir,NOFOLLOW_LINKS)) {
-                        deleteTreeQuietly(primaryBackup);
-                        if (Files.notExists(primaryBackup,NOFOLLOW_LINKS)) Files.move(backupDir,primaryBackup,ATOMIC_MOVE);
+                    if (!backupDir.equals(primaryBackup)) {
+                        if (Files.exists(primaryBackup,NOFOLLOW_LINKS))
+                            Files.move(primaryBackup,root.resolve(prunePrefix+"-"+UUID.randomUUID()+".bak"),ATOMIC_MOVE);
+                        Files.move(backupDir,primaryBackup,ATOMIC_MOVE);
                     }
                     String staleHead=prunePrefix+"-";
                     try (var entries=Files.list(root)) {
                         for (Path entry:entries.toList()) {
                             String fname=entry.getFileName().toString();
-                            if ((fname.startsWith(staleHead) || fname.startsWith(".rejected-")) && fname.endsWith(".bak")) {
+                            if (fname.startsWith(staleHead) && fname.substring(staleHead.length()).matches("[0-9a-f-]{36}\\.bak")) {
                                 deleteTreeQuietly(entry);
                             }
                         }
@@ -201,6 +202,7 @@ public final class PackWriter {
                 if (error==null) error=failure; else error.addSuppressed(failure);
             }
             if (error!=null) throw error;
+            backupDir=null;
             commit();
         }
     }

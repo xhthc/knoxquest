@@ -191,36 +191,9 @@ local function atSource(square,id)
     end
 end
 
-local MAX_SEEN=4096
-local function markSeen(c,key)
-    local tbl=c.group.seen
-    if tbl[key] then return end
-    if c.seenTable~=tbl then
-        local n=0
-        for _ in pairs(tbl) do n=n+1 end
-        c.seenTable,c.seenCount=tbl,n
-    end
-    if c.seenCount>=MAX_SEEN then
-        local drop=c.seenCount-math.floor(MAX_SEEN/2)+1
-        local doomed={}
-        for k in pairs(tbl) do
-            doomed[#doomed+1]=k
-            if #doomed>=drop then break end
-        end
-        for i=1,#doomed do tbl[doomed[i]]=nil end
-        c.seenCount=c.seenCount-#doomed
-    end
-    tbl[key]=true
-    c.seenCount=c.seenCount+1
-end
-
 local function owned(c,id,item)
-    if item then
-        local data=item:getModData()
-        if data then data.KnoxQuestSeen=true end
-    end
-    local index=S.index(c)
-    if index.LOOT or index.compost then markSeen(c,tostring(id)) end
+    local data=item:getModData()
+    if data then data.KnoxQuestSeen=true end
     if c.sources then c.sources[id]=nil end
 end
 
@@ -264,9 +237,8 @@ local function confirm(p,c,id)
     local tag=src.bin and 'KnoxQuestComposted' or 'KnoxQuestSeen'
     local key=(src.bin and 'compost:' or '')..tostring(id)
     local data=item:getModData()
-    if (data and data[tag]) or c.group.seen[key] then return end
-    if data then data[tag]=true end
-    markSeen(c,key)
+    if not data or data[tag] or c.root['$seen'][key] then return end
+    data[tag]=true
     if src.bin then event(p,'FARM','COMPOST',nil,src.name)
     else event(p,'LOOT',nil,src.name,src.name) end
 end
@@ -314,11 +286,11 @@ function S.transfer(p,c,cmd,a)
         if outbound then
             if item then owned(c,id,item) end
             if not deposit or not index.compost then item=nil end
-        elseif item or c.group.seen[tostring(id)] then item=nil
+        elseif item or c.root['$seen'][tostring(id)] then item=nil
         else
             item=atSource(sq,id)
             local data=item and item:getModData()
-            if data and data.KnoxQuestSeen then item=nil end
+            if not data or data.KnoxQuestSeen then item=nil end
         end
         if item and (pending<128 or c.sources[id]) then
             if not c.sources[id] then pending=pending+1 end

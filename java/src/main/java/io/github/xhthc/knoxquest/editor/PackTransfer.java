@@ -267,7 +267,7 @@ public final class PackTransfer {
         var payload=new TreeMap<String,Object>(Map.of("version",1,"kind",kind,"data",part,"tables",rewards,"lang",translations));
         payload.put("crc32",crc(MiniJsonWriter.compact(payload).getBytes(UTF_8)));
         var bytes=MiniJsonWriter.compact(payload).getBytes(UTF_8);
-        if (bytes.length>ENTRY) throw new ShareTooLargeException();
+        if (bytes.length>SHARE_JSON_LIMIT) throw new ShareTooLargeException();
         var out=new ByteArrayOutputStream();
         try (var gzip=new GZIPOutputStream(out)) { gzip.write(bytes); }
         String code="KXQ1:"+Base64.getEncoder().encodeToString(out.toByteArray());

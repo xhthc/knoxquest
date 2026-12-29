@@ -82,6 +82,7 @@ public final class ImGuiIsolationTest {
                 new Class<?>[]{type},(proxy,method,args)->true);
         try {
             zombie.core.Core.currentTextEntryBox=entry;
+            KnoxQuestOverlay.swallowGameMouse(); // Publish the MainThread text focus before polling RenderThread hotkeys.
             poll.invoke(null,true);
             check(!KnoxQuestOverlay.isOpen(),"Opened while typing");
             KnoxQuestOverlay.setOpen(true);
@@ -90,7 +91,11 @@ public final class ImGuiIsolationTest {
             zombie.input.Mouse.wheelDelta=1;
             KnoxQuestOverlay.swallowGameMouse();
             check(!zombie.input.Mouse.buttonDownStates[0] && zombie.input.Mouse.wheelDelta==0,"Mouse reached both UIs");
-        } finally { zombie.core.Core.currentTextEntryBox=null; KnoxQuestOverlay.setOpen(false); }
+        } finally {
+            zombie.core.Core.currentTextEntryBox=null;
+            KnoxQuestOverlay.setOpen(false);
+            KnoxQuestOverlay.swallowGameMouse();
+        }
         poll.invoke(null,true); check(!KnoxQuestOverlay.isOpen(),"Held toggle after focus loss");
         poll.invoke(null,false); poll.invoke(null,true); check(KnoxQuestOverlay.isOpen(),"Fresh toggle ignored");
         poll.invoke(null,false); KnoxQuestOverlay.setOpen(false);

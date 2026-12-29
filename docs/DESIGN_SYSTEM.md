@@ -2,11 +2,11 @@
 
 ## The four presets [OFFLINE-VERIFIED]
 
-FTB Tactile is the default in 1.0.4. Settings also offers Obsidian, Field Manual and Tactical Slate. Switching presets resets the edge style to the value below. Players can then change it independently. [ADR-017](DECISIONS.md#adr-017-default-book-theme-offline-verified) covers existing profiles.
+Tactile Dark is the default in 1.0.4. Settings also offers Obsidian, Field Manual and Tactical Slate. Switching presets resets the edge style to the value below. Players can then change it independently. [ADR-017](DECISIONS.md#adr-017-default-book-theme-offline-verified) covers existing profiles.
 
 | Preset | Canvas / panel | Accent | Heading / body | Default edges |
 | --- | --- | --- | --- | --- |
-| FTB Tactile (`ftb_tactile`) | `#1B1D20` / `#26292D` | `#FFCB69` | Fira Sans | Bezier |
+| Tactile Dark (`ftb_tactile`) | `#1B1D20` / `#26292D` | `#FFCB69` | Fira Sans | Bezier |
 | Obsidian (`knox_native`) | `#0E1012` / `#15171A` | `#E5B875` | PT Sans Narrow / IBM Plex Sans | Orthogonal |
 | Field Manual (`field_manual`) | `#EEE4CD` / `#F7EED9` | `#893811` | PT Serif / PT Sans | Orthogonal |
 | Tactical Slate (`tactical_slate`) | `#18232E` / `#202E3A` | `#FFB345` | PT Sans Narrow / IBM Plex Sans | Orthogonal |

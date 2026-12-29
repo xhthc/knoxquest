@@ -130,6 +130,19 @@ function S.context(p, reset)
         root['$editorKeys']=true
     end
     assert(root.packRevision==S.editor.revision and type(root.questmasters)=='table','Inconsistent editor state')
+    if not root['$seen'] then
+        local legacy={}
+        local function retain(record)
+            if type(record)=='table' and type(record.seen)=='table' then
+                for id,owned in pairs(record.seen) do if owned then legacy[id]=true end end
+                record.seen=nil
+            end
+        end
+        -- Old item IDs remain protected across team splits; new evidence lives only on the item.
+        for _,record in pairs(root) do retain(record) end
+        for _,record in pairs(root.teams) do retain(record) end
+        root['$seen']=legacy
+    end
     local key=S.userKey(name)
     local c=sessions[name]
     if not c or c.state~=root[key] or reset then
@@ -139,7 +152,7 @@ function S.context(p, reset)
         end
     end
     if not root[key] then
-        root[key]={progress={},done={},claims={},pending={},stages={},titles={},crates={},seen={},emergency={}}
+        root[key]={progress={},done={},claims={},pending={},stages={},titles={},crates={},emergency={}}
     end
     local user=root[key]
     local team=user.teamId and root.teams[user.teamId]
@@ -612,14 +625,23 @@ local function check(p,c,entry,items,submit,steps)
             if found>=target then break end
         end
     end
-    if t.consume then
+    if t.consume or t.type=='FLUID' then
+        local volume=t.type=='FLUID'
+        -- Keep inventory readings separate from authoritative task progress.
         local held=math.floor(found)
+        if volume then
+            local cap=target*1000-(found<target and 1 or 0)
+            held=math.min(2147483647,cap,math.floor(found*1000+0.5))
+        end
         c.held=c.held or {}
         local prev=c.held[key]
         if prev~=held and (prev~=nil or held>0) then
             c.held[key]=held
-            S.delta(p,'progress_delta','h:'..key,held)
+            S.delta(p,'progress_delta',(volume and 'v:' or 'h:')..key,held)
         end
+    end
+    if submit and found<target then S.send(p,'task_unmet',{data=key}) end
+    if t.consume then
         if not submit or found<target then return end
         for _,part in ipairs(parts) do
             if part.fluid then

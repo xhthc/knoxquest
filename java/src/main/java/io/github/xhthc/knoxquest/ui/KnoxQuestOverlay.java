@@ -311,7 +311,7 @@ public final class KnoxQuestOverlay {
             if (!open) {
                 presses.clear();
                 TYPED_CHARS.clear();
-                ATLAS.dragging = false;
+                ATLAS.bookClosed();
                 if (!ATLAS.hasOverlay(STORE.getSnapshot())) return;
             }
 

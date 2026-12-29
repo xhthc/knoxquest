@@ -1,8 +1,10 @@
 package io.github.xhthc.knoxquest.core;
 
+import io.github.xhthc.knoxquest.editor.PackWriter;
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Render-thread settings. The HUD position is a fraction of the free viewport. */
 public final class ClientPrefs {
@@ -26,7 +28,10 @@ public final class ClientPrefs {
     public static String defaultEdge(String preset) { return preset.equals("ftb_tactile")?"bezier":"orthogonal"; }
     public String language(String game) { return lang.equals("AUTO") ? (validLanguage(game)?game:"EN") : lang; }
     private static final java.util.regex.Pattern LANGUAGE=java.util.regex.Pattern.compile("[A-Z]{2,6}");
-    public static boolean validLanguage(String code) { return code!=null && !code.equals("AUTO") && LANGUAGE.matcher(code).matches(); }
+    private static final AtomicBoolean WARNED_LOAD = new AtomicBoolean();
+    public static boolean validLanguage(String code) {
+        return code!=null && !code.equals("AUTO") && LANGUAGE.matcher(code).matches() && !PackWriter.isReservedWindowsName(code);
+    }
     public boolean canOpen(boolean inGame) { return inGame || allowInMainMenu; }
     public boolean menuEdit(boolean inGame,boolean client) { return !inGame && !client && allowInMainMenu; }
     public static String notice(boolean inGame,boolean client,boolean active,boolean ready) {
@@ -82,8 +87,12 @@ public final class ClientPrefs {
             p.autoPinLimit=limit.intValue();
             for (Object id:(Collection<?>)m.getOrDefault("collapsedGroups",defaults.collapsedGroups)) p.collapsedGroups.add((String)id);
             if (limit.doubleValue()==p.autoPinLimit && p.valid()) return p;
-        } catch (IOException | RuntimeException ignored) {
-            // Corrupt local settings must not prevent opening the book.
+            throw new IllegalArgumentException("Invalid values");
+        } catch (NoSuchFileException missing) {
+            // The first launch has no preferences file yet.
+        } catch (IOException | RuntimeException unreadable) {
+            if (WARNED_LOAD.compareAndSet(false,true))
+                System.err.println("[KnoxQuest] Cannot load prefs.json; using defaults ("+unreadable.getClass().getSimpleName()+").");
         }
         return defaults;
     }

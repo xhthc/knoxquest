@@ -10,6 +10,12 @@ import se.krka.kahlua.vm.*;
 /** Run the Lua harness on the game's Kahlua VM without initializing a game or a network. */
 class ServerLuaTests {
     public static void main(String[] args) throws Exception {
+        try (var zip = args.length>1 ? FileSystems.newFileSystem(Path.of(args[1])) : null) {
+            run(Path.of(args[0]),zip==null?Path.of("mod/42"):zip.getPath("/KnoxQuest/42"));
+        }
+    }
+
+    private static void run(Path game,Path root) throws Exception {
         var platform = J2SEPlatform.getInstance();
         var env = platform.newTable();
         env.rawset("_G", env);
@@ -19,11 +25,10 @@ class ServerLuaTests {
         StringLib.register(platform, env);
         TableLib.register(platform, env);
         var vm = new KahluaThread(platform, env);
-        KahluaUtil.setupLibraryText(env, vm, Path.of(args[0], "stdlib.lua").toFile());
-        Path root = Path.of("mod/42");
+        KahluaUtil.setupLibraryText(env, vm, game.resolve("stdlib.lua").toFile());
         var files = platform.newTable();
         env.rawset("historyEntry", new zombie.characters.PlayerCraftHistory.CraftHistoryEntry());
-        Path vanilla = Path.of(args[0], "media/lua");
+        Path vanilla = game.resolve("media/lua");
         for (String file : new String[]{"server/BuildRecipeCode/buildRecipeCode", "server/Farming/farmingCommands",
                 "shared/Entity/TimedActions/ISHandcraftAction", "shared/TimedActions/ISCraftAction",
                 "shared/TimedActions/Animals/ISPetAnimal", "shared/TimedActions/Animals/ISButcherAnimal",
@@ -76,7 +81,8 @@ class ServerLuaTests {
         var result = vm.pcall(test, new Object[0]);
         if (!Boolean.TRUE.equals(result[0]) || result.length < 3 || !Boolean.TRUE.equals(result[1]))
             throw new AssertionError(Arrays.toString(result));
-        System.out.println("[PASS] Kahlua ServerLuaTests: gameplay, teams, two dedicated clients, editor, transport, " + result[2]);
+        String source=root.getFileSystem()==FileSystems.getDefault()?"source tree":"server ZIP via ZipFS";
+        System.out.println("[PASS] Kahlua ServerLuaTests ("+source+"): gameplay, teams, two dedicated clients, editor, transport, " + result[2]);
     }
     // Validate the game's persistence types and rebuild nested tables without shared references.
     private static KahluaTable copySave(KahluaTable source) {

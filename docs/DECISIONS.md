@@ -162,6 +162,6 @@ Use the case-sensitive fallback described in [the storage audit](API_CONTRACT_ZB
 
 ## ADR-017: Default book theme [OFFLINE-VERIFIED]
 
-Version 1.0.4 supersedes ADR-011's default for new profiles. The shipped `theme.json` selects FTB Tactile (`ftb_tactile`) with `bezier` edges. Settings lists it first. Obsidian keeps the ID `knox_native`. Preset names come from `IG_UI.json`. The other three presets still start with `orthogonal` edges.
+Version 1.0.4 supersedes ADR-011's default for new profiles. The shipped `theme.json` selects Tactile Dark (`ftb_tactile`) with `bezier` edges. Settings lists it first. Both Tactile Dark and Obsidian keep their saved IDs (`ftb_tactile` and `knox_native`). Preset names come from `IG_UI.json`. The other three presets still start with `orthogonal` edges.
 
 Use the configured preset when `prefs.json` or its `themePreset` key is missing. Honor a saved edge style independently. Keep ADR-011's three legacy mappings, including the `ftb_classic` and `bezier` pair. A subsequent save writes the current ID so that the migration runs only once.

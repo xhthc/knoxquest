@@ -116,11 +116,13 @@ Write-Host "Built JAR: $($jarInfo.FullName)"
 Write-Host "Size: $($jarInfo.Length) bytes"
 Write-Host "SHA-256: $sha256"
 
-# 4. Real offline ZombieBuddy 2.3.4 weaving test
+# 4. Full-classpath hardening and real offline ZombieBuddy 2.3.4 weaving tests
+$testSrc = Get-ChildItem -Path (Join-Path $JavaRoot 'src\test\java') -Recurse -Filter '*.java' | Sort-Object FullName | Select-Object -ExpandProperty FullName
+& javac --release 21 -encoding UTF-8 -cp "$OutJar;$compileCp" -d $TestClasses @testSrc
+if ($LASTEXITCODE -ne 0) { throw "Test compilation failed (exit $LASTEXITCODE)" }
+& java "-Djava.io.tmpdir=$BuildDir" "-Duser.home=$BuildDir" "-Dknoxquest.mod.dir=$(Join-Path $RepoRoot 'mod\42')" -cp "$TestClasses;$OutJar;$compileCp" io.github.xhthc.knoxquest.HardeningTests
+if ($LASTEXITCODE -ne 0) { throw 'HardeningTests failed' }
 if (-not $SkipWeaveTest -or $TestImGuiIsolation) {
-    $testSrc = Get-ChildItem -Path (Join-Path $JavaRoot 'src\test\java') -Recurse -Filter '*.java' | Sort-Object FullName | Select-Object -ExpandProperty FullName
-    & javac --release 21 -encoding UTF-8 -cp "$OutJar;$compileCp" -d $TestClasses @testSrc
-    if ($LASTEXITCODE -ne 0) { throw "Test compilation failed (exit $LASTEXITCODE)" }
     & java "-Djava.io.tmpdir=$BuildDir" "-Duser.home=$BuildDir" -cp "$TestClasses;$OutJar;$compileCp" io.github.xhthc.knoxquest.RecipeRegressionTests
     if ($LASTEXITCODE -ne 0) { throw 'RecipeRegressionTests failed' }
 }

@@ -233,15 +233,23 @@ local task=KnoxQuestData.quests.ex_water.tasks[2]
 task.consume=true
 command('submit_task','ex_welcome','t_read_intro')
 command('check_inventory')
+assert((KnoxQuestServer.context(user).held or {})['ex_water:t1']==500,'half-liter preview on a consume task')
 command('submit_task','ex_water','t1')
 assert(fluid.amount==0.5 and not saved.fluid.done.ex_water)
 fluid.amount=1.5
 command('check_inventory')
 assert(fluid.amount==1.5 and not saved.fluid.done.ex_water)
-command('submit_task','ex_water','t1')
+    command('submit_task','ex_water','t1')
 command('submit_task','ex_water','t1')
 assert(fluid.amount==0.5 and saved.fluid.done.ex_water)
 task.consume=nil
+local drinker=player('partial_drink')
+drinker:getInventory():AddItem(instanceItem('Base.WaterBottle')).fluid=fluid
+p=drinker
+fluid.amount=0.9
+command('submit_task','ex_welcome','t_read_intro')
+command('submit_task','ex_water','t1')
+assert((KnoxQuestServer.context(drinker).held or {})['ex_water:t1']==900 and not saved.partial_drink.done.ex_water,'partial fluid check')
 local incoming={'submit_task:ex_welcome:t_read_intro','claim_reward:ex_welcome:r0'}
 local replies={}
 KnoxQuestBridge={isOverlayOpen=function() return false end, disconnect=function() end,
@@ -2339,7 +2347,7 @@ local function safeHandIns()
     verify(not c.progress['hand_ins:pour'] and b.fluid.amount==0.099,'006 real shortage')
     b.fluid.amount=0.10000000149011612
     S.inventory(who,c,q.id,nil,{})
-    verify(who.messages.progress_delta=='h:hand_ins:pour=1','006 fractional hint')
+    verify(who.messages.progress_delta=='v:hand_ins:pour=1000','006 fractional hint')
     check('pour')
     verify(c.progress['hand_ins:pour']==1 and a.fluid.amount==0 and b.fluid.amount==0,'006 split consumption')
     c.done[q.id],c.progress['hand_ins:pour'],c.active=nil,nil,nil
@@ -2616,7 +2624,7 @@ local function transferEvidence()
     KnoxQuestLootActive=false; D.order={}
     ISInventoryTransferAction.checkQueueList(action)
     KnoxQuestLootActive=true; D.order={q}
-    check(own.data.KnoxQuestSeen==true and not c.group.seen[tostring(own.id)] and not c.sources[own.id],'031/P1-1 outbound ownership before unlock should tag item without ModData bloat')
+    check(own.data.KnoxQuestSeen==true and not c.group.seen and not c.sources[own.id],'031/P1-1 outbound ownership before unlock should tag item without ModData bloat')
     move(own,shelf); source(own); move(own,bag); take(own)
     check(not c.sources[own.id] and own.data.KnoxQuestSeen==true and found()==1,'031 returned shelf item')
     local drop=bag:AddItem(instanceItem('Base.Nails'))
@@ -2631,7 +2639,7 @@ local function transferEvidence()
         check(placed.data.KnoxQuestSeen==true,'031 direct drop')
     end
     local foreign=shelf:AddItem(instanceItem('Base.Nails'))
-    source(foreign,{outbound=true}); check(not foreign.data.KnoxQuestSeen and not c.group.seen[tostring(foreign.id)],'031 forged outbound')
+    source(foreign,{outbound=true}); check(not foreign.data.KnoxQuestSeen and not c.group.seen,'031 forged outbound')
     sent=0
     action.destContainer=bag
     ISInventoryTransferAction.checkQueueList(action)
@@ -2846,8 +2854,9 @@ local function hardening()
     end
     assert(K.packId('con_pack') and K.language('EN') and K.language('PTBR'))
 
-    -- P1-1: Bounded c.group.seen + zero ModData bloat when no LOOT active + no Nx cloning on disband.
+    -- P1-1: migrate old evidence once; new items carry their own evidence.
     saved,private,mp={},{},true
+    saved.offline_witness={progress={},seen={['10']=true,['compost:11']=true}}
     Events.OnInitGlobalModData.fire()
     local qLoot={id='hloot',tasks={{id='t',type='LOOT',item='Base.Nails',count=10}}}
     local qConsume={id='hcons',tasks={{id='t',type='ITEM',item='Base.Pen',count=2,consume=true}}}
@@ -2858,24 +2867,25 @@ local function hardening()
     function getOnlinePlayers() return online end
     S.handle(leader,'request_sync',{})
     local ctx=S.context(leader)
-    -- No LOOT quest active: floor drop tags item ModData but adds 0 entries to c.group.seen.
+    assert(saved['$seen'] and saved['$seen']['10'] and saved['$seen']['compost:11'] and not saved.offline_witness.seen,'legacy item evidence survives migration')
+    -- No LOOT quest active: floor drop tags item ModData without adding world history.
     local it0=leader:getInventory():AddItem(instanceItem('Base.Nails'))
     Events.OnProcessTransaction.fire('dropOnFloor',leader,it0,{getContainer=function() return leader:getInventory() end})
     local seenN=0
-    for _ in pairs(ctx.group.seen) do seenN=seenN+1 end
-    assert(it0.data.KnoxQuestSeen==true and seenN==0,'P1-1 wrote ModData seen with zero LOOT tasks')
+    assert(it0.data.KnoxQuestSeen==true and not ctx.group.seen,'P1-1 wrote ModData seen with zero LOOT tasks')
 
-    -- Active LOOT quest: 4500 drops stay bounded <= 4096.
+    -- Active LOOT quest: new drops never grow the legacy registry.
     D.order={qLoot,qConsume,qFluid}; D.quests={hloot=qLoot,hcons=qConsume,hfluid=qFluid}
     ctx.active=nil
     for i=1,4500 do
         local it=leader:getInventory():AddItem(instanceItem('Base.Nails'))
         Events.OnProcessTransaction.fire('dropOnFloor',leader,it,{getContainer=function() return leader:getInventory() end})
+        assert(it.data.KnoxQuestSeen,'new ownership was not recorded on the item')
         leader:getInventory():Remove(it)
     end
     seenN=0
-    for _ in pairs(ctx.group.seen) do seenN=seenN+1 end
-    assert(seenN>0 and seenN<=4096,'P1-1 seen exceeded 4096 cap: '..seenN)
+    for _ in pairs(saved['$seen']) do seenN=seenN+1 end
+    assert(not ctx.group.seen and seenN==2,'new drops grew the legacy registry')
 
     -- Disband across members must NOT clone team.seen into detached user records.
     S.handle(m1,'request_sync',{}); S.handle(m2,'request_sync',{})
@@ -2886,10 +2896,9 @@ local function hardening()
     S.handle(m2,'team_accept',{teamId=saved.h_leader.teamId})
     S.handle(leader,'team_leave',{})
     for _,uname in ipairs({'h_leader','h_m1','h_m2'}) do
-        local cSeen=0
-        for _ in pairs(saved[uname].seen) do cSeen=cSeen+1 end
-        assert(cSeen==0,'P1-1 disband cloned seen into '..uname..': '..cSeen)
+        assert(not saved[uname].seen,'P1-1 disband cloned seen into '..uname)
     end
+    assert(copySave(saved)['$seen']['compost:11'],'legacy evidence did not survive a persisted team split')
 
     -- P1-12: h: packet deduplication on check_inventory.
     leader.messages.progress_delta=nil
@@ -2904,6 +2913,9 @@ local function hardening()
     leader:getInventory():Remove(pen)
     S.handle(leader,'check_inventory',{})
     assert(leader.messages.progress_delta=='h:hcons:t=0','P1-12 missed h: drop back to 0')
+    assert(not leader.messages.task_unmet,'background inventory check showed a refusal')
+    S.handle(leader,'submit_task',{questId='hcons',taskId='t'})
+    assert(leader.messages.task_unmet=='hcons:t','explicit empty hand-in returned no refusal')
 
     -- P3-5: FLUID task checks t.items alternative containers.
     local canteen=leader:getInventory():AddItem(instanceItem('Base.Canteen'))
@@ -2958,6 +2970,13 @@ local function hardening()
     time=time+2000
     Events.OnClientCommand.fire('KnoxQuest','team_rename',leader,{name='Gamma',revision=1})
     assert(teamObj.name=='Gamma' and guest.messages.snapshot==nil,'P1-3 team_rename broadcast snapshot to non-member invitee')
+    local lastSnapshot=packets.snapshot
+    Events.OnClientCommand.fire('KnoxQuest','team_color',leader,{color=teamObj.color,revision=1})
+    assert(packets.snapshot==lastSnapshot,'unchanged team color sent a snapshot')
+    time=time+1600
+    Events.OnClientCommand.fire('KnoxQuest','team_color',leader,{color='#112233',revision=1})
+    Events.OnClientCommand.fire('KnoxQuest','team_color',leader,{color='#223344',revision=1})
+    assert(teamObj.color=='#112233','changed team color ignored cooldown')
     -- Cap team.invites at 16.
     for i=1,20 do
         local target='inv_'..i

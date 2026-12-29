@@ -374,7 +374,7 @@ public class SnapshotStore implements ProgressStore {
                 if (needle.startsWith("#")) {
                     if (q.tags().stream().anyMatch(t -> t.equalsIgnoreCase(needle.substring(1)))) results.add(q.id());
                 } else if (needle.isEmpty() || q.id().equals(needle) || contains(q.titleKey(),needle)) results.add(q.id());
-                else if (contains(q.descKey(),needle) || matches(c,q)) fuzzyHits.add(q.id());
+                else if (contains(q.descKey(),needle) || matches(c,q,needle)) fuzzyHits.add(q.id());
             }
         }
         results.addAll(fuzzyHits);
@@ -390,14 +390,14 @@ public class SnapshotStore implements ProgressStore {
         return s;
     }
 
-    private boolean matches(Chapter c, Quest q) {
-        if (key(c.titleKey()) || key(q.titleKey()) || key(q.subtitleKey()) || fuzzy(q.icon()) || fuzzy(q.id())
-                || q.tags().stream().anyMatch(this::fuzzy)) return true;
-        for (var t : q.tasks()) if (key(t.labelKey()) || key("IGUI_KnoxQuest_"+t.type()) || fuzzy(t.icon()) || fuzzy(t.type().name())
-                || fuzzy(t.params().getOrDefault("item","").toString()) || fuzzy(t.params().getOrDefault("items","").toString())) return true;
+    private boolean matches(Chapter c, Quest q, String needle) {
+        if (key(c.titleKey(),needle) || key(q.titleKey(),needle) || key(q.subtitleKey(),needle) || fuzzy(q.icon(),needle) || fuzzy(q.id(),needle)
+                || q.tags().stream().anyMatch(tag->fuzzy(tag,needle))) return true;
+        for (var t : q.tasks()) if (key(t.labelKey(),needle) || key("IGUI_KnoxQuest_"+t.type(),needle) || fuzzy(t.icon(),needle) || fuzzy(t.type().name(),needle)
+                || fuzzy(t.params().getOrDefault("item","").toString(),needle) || fuzzy(t.params().getOrDefault("items","").toString(),needle)) return true;
         for (var r : q.rewards()) {
-            if (key(r.labelKey()) || fuzzy(r.icon())) return true;
-            if (!r.tableId().isEmpty()) for (var e : book.tables().get(r.tableId()).entries()) if (fuzzy(e.icon()) || key(e.labelKey())) return true;
+            if (key(r.labelKey(),needle) || fuzzy(r.icon(),needle)) return true;
+            if (!r.tableId().isEmpty()) for (var e : book.tables().get(r.tableId()).entries()) if (fuzzy(e.icon(),needle) || key(e.labelKey(),needle)) return true;
         }
         return false;
     }
@@ -405,12 +405,11 @@ public class SnapshotStore implements ProgressStore {
         for (var dict:book.strings().values()) if (dict.getOrDefault(key,"").toLowerCase(Locale.ROOT).contains(needle)) return true;
         return false;
     }
-    private boolean key(String k) {
-        for (var dict:book.strings().values()) if (fuzzy(dict.getOrDefault(k,""))) return true;
+    private boolean key(String k,String needle) {
+        for (var dict:book.strings().values()) if (fuzzy(dict.getOrDefault(k,""),needle)) return true;
         return false;
     }
-    private boolean fuzzy(String text) {
-        String needle = query.strip().toLowerCase(Locale.ROOT);
+    private static boolean fuzzy(String text,String needle) {
         int i = 0;
         for (int j = 0; j < text.length(); j++) if (Character.toLowerCase(text.charAt(j)) == needle.charAt(i) && ++i == needle.length()) return true;
         return false;

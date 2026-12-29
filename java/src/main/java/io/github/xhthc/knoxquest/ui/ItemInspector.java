@@ -16,6 +16,8 @@ final class ItemInspector {
     final ItemInspection nav=new ItemInspection();
     private RewardSpec table;
     private float tableScroll;
+    private List<RecipeInfo> usesSource=List.of(), filteredUses=List.of();
+    private String usesQuery="";
     record Hover(String id,int count,String rule,String hint,String extra,boolean choice) {
         String identity() { return id+"\n"+count+"\n"+rule+"\n"+hint+"\n"+extra; }
     }
@@ -34,7 +36,7 @@ final class ItemInspector {
         if (!typing()) nav.back();
         else if (!p.query.isEmpty()) p.filter(p.query.substring(0,p.query.offsetByCodePoints(p.query.length(),-1)));
     }
-    void reset() { nav.escape(); table=null; hover=null; }
+    void reset() { nav.escape(); table=null; hover=null; usesSource=filteredUses=List.of(); usesQuery=""; }
     boolean escape() {
         if (nav.escape()) return true;
         if (table==null) return false;
@@ -222,7 +224,10 @@ final class ItemInspector {
                     row=paragraph(x,row+25,width,location(spots.getFirst()))+6;
                 }
                 a.small(x,row,a.muted,ui("Locations"));
-                String label=ui("RelativeWeight"); a.small(end-a.width(a.label,label),row,a.muted,label); row+=27;
+                String label=ui("RelativeWeight"); float weightX=end-a.width(a.label,label);
+                a.small(weightX,row,a.muted,label);
+                if (a.hit(weightX,row,end-weightX,23)) note(ui("RelativeWeightTip"),"");
+                row+=27;
                 var names=new HashMap<String,Integer>(); double maxWeight=0;
                 for (var spot:spots) {
                     if (spot.weight()==0) continue;
@@ -249,10 +254,18 @@ final class ItemInspector {
                     a.shorten(p.query.isEmpty() && !p.searching?ui("Search"):p.query+(p.searching?"|":""),width-20));
             top+=45;
         }
-        String filter=p.query.toLowerCase(Locale.ROOT);
-        var list=filter.isEmpty()?source:source.stream().filter(r->r.name().toLowerCase(Locale.ROOT).contains(filter)).toList();
+        var list=source;
+        if (!p.query.isEmpty()) {
+            if (p.tab==1) {
+                if (usesSource!=source || !usesQuery.equals(p.query)) {
+                    usesSource=source; usesQuery=p.query;
+                    filteredUses=filter(source,p.query);
+                }
+                list=filteredUses;
+            } else list=filter(source,p.query);
+        }
         if (list.isEmpty()) {
-            paragraph(x,top,width,ui(index==null?"LoadingItems":!filter.isEmpty()?"Inspector_NoResults":p.tab==1?"NoUses":"WorldItem")); return;
+            paragraph(x,top,width,ui(index==null?"LoadingItems":!p.query.isEmpty()?"Inspector_NoResults":p.tab==1?"NoUses":"WorldItem")); return;
         }
         if (p.tab==1 && !p.detail) {
             start(p,x,top,end,bottom);
@@ -308,6 +321,10 @@ final class ItemInspector {
         if (recipe.outputs().isEmpty()) row=paragraph(x,row,width,ui("NoOutput"));
         finish(p,top,row,end,bottom);
     }
+    private static List<RecipeInfo> filter(List<RecipeInfo> source,String query) {
+        String needle=query.toLowerCase(Locale.ROOT);
+        return source.stream().filter(r->r.name().toLowerCase(Locale.ROOT).contains(needle)).toList();
+    }
     private static OutputInfo product(RecipeInfo recipe) {
         for (var out:recipe.outputs()) if (out.mapping()==Mapping.MATCHED || out.mapping()==Mapping.DEFAULT) return out;
         for (var out:recipe.outputs()) if (!out.items().isEmpty()) return out;
@@ -330,6 +347,7 @@ final class ItemInspector {
             String amount=amount(q,input!=null?input.fluid():output.fluid());
             boolean group=i==0 && items.size()>1;
             float right=end-max(96,a.width(a.bold,amount)+12);
+            if (group && a.hit(right-68,y+5,65,30)) note(ui("AlternativeItems").replace("{count}",Integer.toString(items.size()-1)),"");
             if (group && a.button(right-68,y+5,65,30,p.expanded==index?"-":"+"+(items.size()-1),false,true)) p.expanded=p.expanded==index?-1:index;
             if (group) right-=74;
             String name=Objects.toString(label,"");

@@ -95,7 +95,7 @@ final class PackDialog {
         for (int i=0;i<2;i++) if (a.button(x+i*(half+12),y+31,half,35,ui(i==0?"ExportZip":"ModZip"),false,id!=null))
             export(a,store,a.editor==null?store.document(id):a.editor.draft(),i==1);
         a.rule(x,y+82,x+width);
-        a.text(x,y+100,a.ink,"KnoxQuest/imports/*.zip");
+        a.text(x,y+100,a.ink,"Zomboid/KnoxQuest/imports/*.zip");
         if (a.button(x+width-128,y+94,128,31,a.ui("Reload"),false,true)) transfer();
         int rows=4;
         offset=clamp(offset-round(a.wheel),0,max(0,imports.size()-rows));
