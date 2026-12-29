@@ -140,10 +140,10 @@ powershell -ExecutionPolicy Bypass -File scripts/package_release.ps1 -FontsDir <
 
 | Файл v1.0.4 | Размер | SHA-256 |
 |---|---|---|
-| [ZIP для клиента](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-client-v1.0.4.zip) | `2,007,313 B` | `cf4ba2a616a70e77b246c6dc6389937099c4607b81daeb633856627816ac4355` |
-| [ZIP для сервера](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-server-lua-only-v1.0.4.zip) | `120,756 B` | `a748f065830c220560fb6f2b77ef78f5854f131777634752d4b0784ebfa5805f` |
+| [ZIP для клиента](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-client-v1.0.4.zip) | `2,007,274 B` | `1f103da5ccacd782ba658f963098a76f00937de36aa25035d72be563e6495b76` |
+| [ZIP для сервера](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-server-lua-only-v1.0.4.zip) | `120,717 B` | `a36409ea4112d1486eaf2586a71162f29ab8c3bed3576f926189209048f8de3e` |
 | `KnoxQuest_Client.jar` (`ee2fb4b4ff`) | `382,942 B` | `ee2fb4b4fff10097c1c0dca18366091b083022d4ecefe519c0c9cc3c78bdee50` |
-| [SHA256SUMS.txt](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/SHA256SUMS.txt) | `197 B` | `aea5c11a90cd90ba455b93eb2bf37a5e4f3fee35614bcd71c1bfdac4740dc44a` |
+| [SHA256SUMS.txt](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/SHA256SUMS.txt) | `197 B` | `bdb3c49b48fb6d75cbf1c2906c833f026e400499786d0a3ddd0a67662e5b2cbe` |
 
 [Все версии](https://github.com/xhthc/knoxquest/releases) · [Контрольные суммы v1.0.3](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/SHA256SUMS.txt)
 

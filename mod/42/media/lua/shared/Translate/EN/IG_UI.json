@@ -447,7 +447,7 @@
   "IGUI_KnoxQuest_RewardReceived": "Received",
   "IGUI_KnoxQuest_Check": "Check",
   "IGUI_KnoxQuest_CheckmarkAction": "Mark",
-  "IGUI_KnoxQuest_TaskUnmet": "Not enough matching supplies. Unequip any you want to hand in.",
+  "IGUI_KnoxQuest_TaskUnmet": "Not enough matching supplies.",
   "IGUI_KnoxQuest_ClaimChoose": "Select a reward option first",
   "IGUI_KnoxQuest_ClaimTasks": "Complete required tasks first",
   "IGUI_KnoxQuest_Undo": "Undo",

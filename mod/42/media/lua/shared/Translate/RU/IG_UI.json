@@ -446,7 +446,7 @@
   "IGUI_KnoxQuest_Rewards": "Награда",
   "IGUI_KnoxQuest_Check": "Проверить",
   "IGUI_KnoxQuest_CheckmarkAction": "Отметить",
-  "IGUI_KnoxQuest_TaskUnmet": "Не хватает подходящих припасов. Перед сдачей снимите их с экипировки.",
+  "IGUI_KnoxQuest_TaskUnmet": "Не хватает подходящих припасов.",
   "IGUI_KnoxQuest_ClaimChoose": "Сначала выберите вариант награды",
   "IGUI_KnoxQuest_ClaimTasks": "Сначала выполните обязательные задачи",
   "IGUI_KnoxQuest_Undo": "Отменить",
