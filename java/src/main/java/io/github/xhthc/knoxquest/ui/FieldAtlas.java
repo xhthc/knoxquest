@@ -1158,7 +1158,9 @@ final class FieldAtlas {
         return !snap.toasts().isEmpty() && System.nanoTime()-snap.toasts().getLast().started()<3_600_000_000L;
     }
     void overlay(RenderSnapshot snap, boolean interactive) {
-        if (interactive && prefs.welcomeOpen || !hasOverlay(snap)) return;
+        if (!hasOverlay(snap)) return;
+        String notifications=prefs.notifications(multiplayer);
+        if (interactive && prefs.welcomeOpen && !notifications.equals("chat")) return;
         if (!interactive || s!=snap) update(snap);
         d=ImGui.getForegroundDrawList();
         w=ImGui.getIO().getDisplaySizeX(); h=ImGui.getIO().getDisplaySizeY();
@@ -1166,7 +1168,6 @@ final class FieldAtlas {
         if (prefs.hudVisible() && !s.pinnedQuestIds().isEmpty() && (!interactive || editHud)) pinnedHud(interactive);
         boolean covered=interactive && (editor!=null || searching || sheet!=Panel.NONE || editHud || selected!=null);
         long now=System.nanoTime(); float y=interactive ? 10 : 24;
-        String notifications=prefs.notifications(multiplayer);
         for (var t:s.toasts()) {
             float age=(now-t.started())/1e9f;
             if (age>=3.6f) continue;
@@ -1562,7 +1563,7 @@ final class FieldAtlas {
             float end=TAU*smooth(q,s.fraction(q))-TAU/4;
             d.pathArcTo(x,y,r+6,-TAU/4,end,32); d.pathStroke(tint,0,3);
         }
-        float corner=NodeShape.cornerX(q.shape(),r);
+        float corner=NodeShape.cornerX(q.shape(),r,q.optional());
         if (n.link()) glyph("link",x-corner,y-r,tint,16);
         boolean showLabel=editor!=null ? active || camera.getZoom()>.7f : prefs.showLabelsMode.equals("always") || prefs.showLabelsMode.equals("auto") && (active || camera.getZoom()>.52f);
         boolean mark=editor==null && (state!=LOCKED || !q.hideLockIcon());

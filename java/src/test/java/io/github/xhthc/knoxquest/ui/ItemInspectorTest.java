@@ -22,6 +22,7 @@ public final class ItemInspectorTest {
 
     public static void run(Path root) {
         new ItemInspectorTest().welcome(root);
+        new ItemInspectorTest().welcomeChat(root);
         new ItemInspectorTest().exercise(root,false);
         new ItemInspectorTest().exercise(root,true);
         new ItemInspectorTest().synchronization(root);
@@ -53,6 +54,24 @@ public final class ItemInspectorTest {
                 if (!atlas.canPan() || atlas.escape()) throw new AssertionError("Welcome button did not return to book");
             }
             System.out.println("[PASS] Welcome: first opening, Esc, saved preference, Guide and Settings");
+        } catch (java.io.IOException e) { throw new AssertionError(e); }
+    }
+
+    private void welcomeChat(Path root) {
+        try {
+            var file=java.nio.file.Files.createTempDirectory("welcome-chat").resolve("prefs.json");
+            var prefs=new ClientPrefs(); prefs.notificationStyle="chat"; prefs.save(file);
+            store.multiplayer(true); store.reloadFromDisk(root,Set.of());
+            atlas.inGame=atlas.multiplayer=true; atlas.loadPrefs(file);
+            store.receive("snapshot","f:user=Alex;"); atlas.drainUpdates(); frame(0);
+            store.receive("reward_delivered","Base.Nails=2"); atlas.drainUpdates();
+            for (int i=0;i<2;i++) {
+                ImGui.newFrame(); atlas.overlay(store.getSnapshot(),true); ImGui.render(); ImGui.freeDrawData(ImGui.getDrawData());
+            }
+            var message=store.poll();
+            if (message==null || !message.startsWith("local_chat:") || !message.contains("×2") || store.poll()!=null || !atlas.escape())
+                throw new AssertionError("Expected one MP receipt during welcome: "+message);
+            System.out.println("[PASS] Welcome preserves MP reward chat exactly once");
         } catch (java.io.IOException e) { throw new AssertionError(e); }
     }
 

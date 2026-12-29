@@ -38,13 +38,17 @@ public final class NodeShape {
         };
         return 2*min(radius*scale,shape.equals("none")?radius:max(1,radius*limit-stroke/2-1));
     }
-    public static float cornerX(String shape,float radius) {
+    public static float cornerX(String shape,float radius,boolean optional) {
         // Keep the 14 px backing outside the 5 px selection rim, even when zoomed out.
         float gap=switch (shape) {
             case "square", "rsquare", "heart" -> 13;
             default -> clamp(17-radius*.3f,10f,13f);
         };
-        return radius+gap;
+        float x=radius+gap;
+        if (!optional) return x;
+        // Keep the nearest corner outside the dotted ring, including its antialiasing fringe.
+        float outer=radius+12, y=radius-7;
+        return max(x,7+(float)sqrt(outer*outer-y*y));
     }
     public static float rim(String shape,float dx,float dy,float radius) {
         if (shape.equals("circle")) return 1;

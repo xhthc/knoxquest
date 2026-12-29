@@ -18,7 +18,7 @@
 > Я вдохновился **FTB Quests** из Minecraft и решил сделать похожую книгу заданий для Project Zomboid. KnoxQuest написан с нуля, без кода и ресурсов FTB, под [лицензией MIT](LICENSE). Это независимый проект. FTB Team и Feed The Beast с ним не связаны и официально его не поддерживают.
 
 > [!NOTE]
-> В `v1.0.4` я собрал подсказки для первого знакомства с книгой на одной странице. Она откроется при первом нажатии **F9**. Нажмите **Esc**, чтобы перейти к заданиям. Вернуться к подсказкам можно через **«Справку»** или **«Настройки»**. Эту сборку я пока проверил только офлайн. Ещё нужны лог выделенного сервера с подтверждением исправления крафта `LIVE-CRAFT-001` и полноценная игра вдвоём.
+> В `v1.0.4` я собрал подсказки на одной странице. Вы увидите её, когда впервые откроете книгу. Нажмите **Esc**, чтобы перейти к заданиям. Вернуться к подсказкам можно через **«Справку»** или **«Настройки»**. Эту сборку я пока проверил только офлайн. Ещё нужны лог выделенного сервера с подтверждением исправления крафта `LIVE-CRAFT-001` и полноценная игра вдвоём.
 
 ## Совместимость и статус проверок
 
@@ -138,10 +138,10 @@ powershell -ExecutionPolicy Bypass -File scripts/package_release.ps1 -FontsDir <
 
 | Файл v1.0.4 | Размер | SHA-256 |
 |---|---|---|
-| [ZIP для клиента](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-client-v1.0.4.zip) | `1,993,915 B` | `6d5c95e6555230261bc8c57cd1d72a4e19af1aaff6d9747feaa552134975e70e` |
+| [ZIP для клиента](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-client-v1.0.4.zip) | `1,994,000 B` | `57141513f87edb09c948a97ed7f84698376c4364ed6adf89fd7340f3e65fdbc6` |
 | [ZIP для сервера](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-server-lua-only-v1.0.4.zip) | `119,193 B` | `455c87a1989ecaf075ab41d7840d034853dcb838437591008ab2aa01e5e340ff` |
-| `KnoxQuest_Client.jar` (`6774f72a5f`) | `370,894 B` | `6774f72a5f150cc97973f2d8ea3c01f05c68a4499fc16a6ad8857d8daabaf205` |
-| [SHA256SUMS.txt](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/SHA256SUMS.txt) | `197 B` | `72da20168dc0c33bc849599c55e2c37aac4e3ffdc127d337c19c37865f4e7423` |
+| `KnoxQuest_Client.jar` (`02adbb8cfe`) | `370,980 B` | `02adbb8cfe079bdbfa6bb7f34644430dde8cd6308722be8560352165bc527c2e` |
+| [SHA256SUMS.txt](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/SHA256SUMS.txt) | `197 B` | `3c206ef47fbd4a030dc955453adcdcbba68e048b9e92e193ebae880a1c9e9438` |
 
 [Все версии](https://github.com/xhthc/knoxquest/releases) · [Контрольные суммы v1.0.3](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/SHA256SUMS.txt)
 

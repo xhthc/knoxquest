@@ -84,7 +84,7 @@ public final class CoreUnitTests {
         passed++;
         for (String shape:QuestModel.SHAPES) for (float size:List.of(.75f,1f,1.5f,2f)) {
             float radius=34*size, side=NodeShape.iconSize(shape,radius,.68f,2);
-            float dx=NodeShape.cornerX(shape,radius);
+            float dx=NodeShape.cornerX(shape,radius,false);
             eq(true,dx-7>radius && dx+7<=radius+20 && side>0 && side<=1.36f*radius);
             if (shape.equals("none")) continue;
             for (int i=0;i<360;i++) {
@@ -96,6 +96,11 @@ public final class CoreUnitTests {
                 if (Math.abs(x)*outer+.7f>=dx-7 && Math.abs(y)*outer+.7f>=radius-7)
                     throw new AssertionError("Corner mark clips selected "+shape+" at "+i);
             }
+        }
+        for (String shape:QuestModel.SHAPES) for (float radius:new float[]{12,16,20,25.5f,34,51,68}) {
+            float dx=NodeShape.cornerX(shape,radius,true);
+            if (Math.hypot(dx-7,radius-7)<=radius+10.8f)
+                throw new AssertionError("Corner mark clips optional ring at radius "+radius);
         }
         passed++;
     }

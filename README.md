@@ -18,7 +18,7 @@ Visual quest trees, co-op teams, item inspector, and in-game editor for Project 
 > I was inspired by **FTB Quests** for Minecraft and built a similar quest book for Project Zomboid. KnoxQuest is written from scratch with no FTB code or assets, under the [MIT license](LICENSE). It is an independent project, not affiliated with or endorsed by FTB Team or Feed The Beast.
 
 > [!NOTE]
-> New to the book? In `v1.0.4` I put the controls and a few pointers on one page. It opens the first time you press **F9**. Press **Esc** to go straight to your quests. You can always reopen it from **Guide** or **Settings**. I’ve tested this build offline. I still need a dedicated-server log for `LIVE-CRAFT-001` and a full two-player session.
+> New to the book? In `v1.0.4` I put the controls and a few pointers on one page. You’ll see it the first time you open the book. Press **Esc** to go straight to your quests. You can always reopen it from **Guide** or **Settings**. I’ve tested this build offline. I still need a dedicated-server log for `LIVE-CRAFT-001` and a full two-player session.
 
 ## Compatibility and status
 
@@ -138,10 +138,10 @@ For a manual Lua-only server build from `mod/42/`, remove `media/java/client/` a
 
 | v1.0.4 file | Size | SHA-256 |
 |---|---|---|
-| [Client ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-client-v1.0.4.zip) | `1,993,915 B` | `6d5c95e6555230261bc8c57cd1d72a4e19af1aaff6d9747feaa552134975e70e` |
+| [Client ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-client-v1.0.4.zip) | `1,994,000 B` | `57141513f87edb09c948a97ed7f84698376c4364ed6adf89fd7340f3e65fdbc6` |
 | [Server ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-server-lua-only-v1.0.4.zip) | `119,193 B` | `455c87a1989ecaf075ab41d7840d034853dcb838437591008ab2aa01e5e340ff` |
-| `KnoxQuest_Client.jar` (`6774f72a5f`) | `370,894 B` | `6774f72a5f150cc97973f2d8ea3c01f05c68a4499fc16a6ad8857d8daabaf205` |
-| [SHA256SUMS.txt](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/SHA256SUMS.txt) | `197 B` | `72da20168dc0c33bc849599c55e2c37aac4e3ffdc127d337c19c37865f4e7423` |
+| `KnoxQuest_Client.jar` (`02adbb8cfe`) | `370,980 B` | `02adbb8cfe079bdbfa6bb7f34644430dde8cd6308722be8560352165bc527c2e` |
+| [SHA256SUMS.txt](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/SHA256SUMS.txt) | `197 B` | `3c206ef47fbd4a030dc955453adcdcbba68e048b9e92e193ebae880a1c9e9438` |
 
 [All releases](https://github.com/xhthc/knoxquest/releases) · [v1.0.3 checksums](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/SHA256SUMS.txt)
 
