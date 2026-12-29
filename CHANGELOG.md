@@ -2,6 +2,13 @@
 
 All notable changes to **KnoxQuest** are documented in this file.
 
+## [1.0.4] - 2026-12-29
+
+- [OFFLINE-VERIFIED] The first time you open the book, a single page shows your hotkey, how to claim rewards, where to look up items and how to invite teammates or edit quests. Press Esc or click **Open quest book** to dismiss it. Reopen it from Guide or Settings.
+- [OFFLINE-VERIFIED] The right rail, hover highlights and controls share pixel centers. Item sprites fit inside all ten node shapes, and status icons leave the rims visible.
+- [OFFLINE-VERIFIED] The editor gives longer labels more room. At 1366 × 768 and 125% scale, the Russian Publish button fits and the item picker keeps the right edge of each slot visible.
+- [UNVERIFIED] Live play, including a dedicated server check for `LIVE-CRAFT-001`, is still pending.
+
 ## [1.0.3] - 2026-12-29
 
 - [OFFLINE-VERIFIED] **Hide built-in field guide** removes the guide from your book, pack list and bulk claims. Settings stays available when the book is empty. The server keeps your progress and claims.

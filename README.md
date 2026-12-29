@@ -8,7 +8,7 @@ Visual quest trees, co-op teams, item inspector, and in-game editor for Project 
 
 **English** · [Русский](README_RU.md)
 
-[Release 1.0.3](https://github.com/xhthc/knoxquest/releases/tag/v1.0.3) · [Download ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/KnoxQuest-client-v1.0.3.zip) · [Features](#what-knoxquest-includes) · [Controls](#controls)<br>[Installation](#installation) · [FAQ](#faq) · [Docs](#architecture-known-issues-and-docs) · [Changelog](CHANGELOG.md) · [Report a bug](https://github.com/xhthc/knoxquest/issues/new?template=bug_report.yml)
+[Release 1.0.4](https://github.com/xhthc/knoxquest/releases/tag/v1.0.4) · [Download ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-client-v1.0.4.zip) · [Features](#what-knoxquest-includes) · [Controls](#controls)<br>[Installation](#installation) · [FAQ](#faq) · [Docs](#architecture-known-issues-and-docs) · [Changelog](CHANGELOG.md) · [Report a bug](https://github.com/xhthc/knoxquest/issues/new?template=bug_report.yml)
 
 </div>
 
@@ -18,14 +18,14 @@ Visual quest trees, co-op teams, item inspector, and in-game editor for Project 
 > I was inspired by **FTB Quests** for Minecraft and built a similar quest book for Project Zomboid. KnoxQuest is written from scratch with no FTB code or assets, under the [MIT license](LICENSE). It is an independent project, not affiliated with or endorsed by FTB Team or Feed The Beast.
 
 > [!NOTE]
-> Playing with your own pack? In `v1.0.3` I added **Hide built-in field guide** to Settings. You can bring the guide back without losing progress. I’ve tested this build offline. A live dedicated-server log confirming the `LIVE-CRAFT-001` crafting fix and a full two-player co-op session are still pending.
+> New to the book? In `v1.0.4` I put the controls and a few pointers on one page. It opens the first time you press **F9**. Press **Esc** to go straight to your quests. You can always reopen it from **Guide** or **Settings**. I’ve tested this build offline. I still need a dedicated-server log for `LIVE-CRAFT-001` and a full two-player session.
 
 ## Compatibility and status
 
 | Component | Status | Evidence |
 |---|---|---|
 | Client startup with Viewpoint 0.1.7.2 | **[LIVE-VERIFIED]** | On earlier builds I checked Dear ImGui and Cyrillic fonts in Project Zomboid 42.23.0 on Intel Arc B580 and NVIDIA GTX 1060. |
-| `v1.0.3` automated tests | **[OFFLINE-VERIFIED]** | [Ubuntu and Windows](https://github.com/xhthc/knoxquest/actions/runs/52430893009) each passed 173 `CoreUnitTests` assertion groups, the editor tests and 2,240 motion assertions. |
+| `v1.0.4` automated tests | **[OFFLINE-VERIFIED]** | On Windows I ran 178 `CoreUnitTests` groups, the editor tests and 2,240 motion assertions. I also checked the welcome page in all four themes. |
 | Original crafting error | **[LIVE-VERIFIED]** | A dedicated server logged [`LIVE-CRAFT-001`](docs/API_CONTRACT_ZB_B4223.md#15-version-102) when Lua tried to read `getCraftCount`. |
 | B42 crafting fix (`v1.0.2+`) | **[OFFLINE-VERIFIED]** | The tracker and game history both counted four successful crafts. Two failed attempts left both counts at four. |
 | Lua server and co-op sync | **[OFFLINE-VERIFIED]** | Kahlua ran the scripts from the server ZIP with two simulated clients, covering team updates, respawns, and chapter claims. |
@@ -53,7 +53,7 @@ Offline captures from `v1.0.1` at 1920 × 1080. They show the built-in `vanilla_
 
 Press **F9** to open the quest book. In a world you can check what unlocks next, pin tasks to the HUD or look up where a generator spawns. You can build your own quest pack right from the main menu.
 
-- **Vanilla B42 Survival Guide.** Follow 97 quests across 12 chapters in English or Russian. In `v1.0.3` I added hints for finding tires, unpacking garbage bags and handing in water. Three optional quests consume supplies when you submit them, so read the note before handing anything in.
+- **Vanilla B42 Survival Guide.** Follow 97 quests across 12 chapters in English or Russian. I’ve included hints for finding tires, unpacking garbage bags and handing in water. Three optional quests consume supplies when you submit them, so read the note before handing anything in. Playing your own pack? Turn on **Hide built-in field guide** in Settings. You can bring it back without losing progress.
 - **Quest maps.** Pan and zoom across chapters, follow cross-chapter links and pin tasks to the HUD. Pick from four themes or turn on **Reduce motion**. Disabled **Check**, **Submit** and **Claim reward** buttons show a padlock.
 - **Collect rewards.** Click the gift, pick **Current Chapter** or **All Chapters**, then click the button below the list. Only visible chapters count. Pick choice rewards separately. Hover over a filled container to check its fluid type and volume.
 - **Item Inspector.** Hover over an item slot to preview recipes and loot spots. Compare alternative ingredients, fluid amounts and relative container weights. The standard list skips “Other location” when named sources exist and lists generator floor spawns separately. In the main menu, the inspector tells you to load a world for loot locations.
@@ -80,18 +80,18 @@ Press **F9** to open the quest book. In a world you can check what unlocks next,
 ## Installation
 
 > [!WARNING]
-> Back up your world and **update the server and all clients together** to `v1.0.3` so everyone has the same quest requirements. Stop if any [checksum](#downloads-and-checksums) differs.
+> Back up your world and **update the server and all clients together** to `v1.0.4` so everyone has the same quest requirements. Stop if any [checksum](#downloads-and-checksums) differs.
 
 ### Players
 
 1. Install ZombieBuddy 2.3.4+ for Project Zomboid Build 42.23.0 and close the game.
-2. Extract [KnoxQuest-client-v1.0.3.zip](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/KnoxQuest-client-v1.0.3.zip) into `Zomboid/mods/`. Check that `KnoxQuest/42/mod.info` sits directly under that folder. The client ZIP already includes the fonts.
+2. Extract [KnoxQuest-client-v1.0.4.zip](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-client-v1.0.4.zip) into `Zomboid/mods/`. Check that `KnoxQuest/42/mod.info` sits directly under that folder. The client ZIP already includes the fonts.
 3. [Check the SHA-256 hash](#downloads-and-checksums) of `KnoxQuest/42/media/java/client/KnoxQuest_Client.jar`. Enable `KnoxQuest` in game and approve the matching JAR when ZombieBuddy asks.
 4. Press **F9** in the main menu to browse or edit packs. Load a world to track quests, view loot spawns, and claim rewards.
 
 ### Dedicated Linux server
 
-1. Stop the server. Extract [KnoxQuest-server-lua-only-v1.0.3.zip](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/KnoxQuest-server-lua-only-v1.0.3.zip) into its `Zomboid/mods/` directory and enable `KnoxQuest`. The server needs no ZombieBuddy installation.
+1. Stop the server. Extract [KnoxQuest-server-lua-only-v1.0.4.zip](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-server-lua-only-v1.0.4.zip) into its `Zomboid/mods/` directory and enable `KnoxQuest`. The server needs no ZombieBuddy installation.
 2. If you run custom packs, check `Zomboid/Lua/KnoxQuest/packs/index.json` against the folder names because Linux paths are case-sensitive. Copy unpublished packs and their index to clients too.
 3. Restart the server. A `Questmaster` can edit existing packs and define rewards, while only admins can publish new packs. Test hand-ins and claims with two players on a copy of the world first.
 
@@ -134,16 +134,16 @@ For a manual Lua-only server build from `mod/42/`, remove `media/java/client/` a
 
 ### Downloads and checksums
 
-[SHA256SUMS.txt](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/SHA256SUMS.txt) lists the hashes for both ZIPs. Check the extracted client JAR separately before clicking **Approve** in ZombieBuddy (`Get-FileHash -Algorithm SHA256 <path>` in PowerShell or `sha256sum <path>` on Linux).
+[SHA256SUMS.txt](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/SHA256SUMS.txt) lists the hashes for both ZIPs. Check the extracted client JAR separately before clicking **Approve** in ZombieBuddy (`Get-FileHash -Algorithm SHA256 <path>` in PowerShell or `sha256sum <path>` on Linux).
 
-| v1.0.3 file | Size | SHA-256 |
+| v1.0.4 file | Size | SHA-256 |
 |---|---|---|
-| [Client ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/KnoxQuest-client-v1.0.3.zip) | `1,990,680 B` | `0b858da9c33561a8a310874f65e447dce1737ee19671ccbff318f86152a6eea1` |
-| [Server ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/KnoxQuest-server-lua-only-v1.0.3.zip) | `117,962 B` | `3a782fa9d76e89fa8bc87cae41871b3bdf5457e330140697d10b22ace0a0f1b2` |
-| `KnoxQuest_Client.jar` (`fa497f9f51`) | `368,922 B` | `fa497f9f51d907b550ce4600c537b8f99e4af38f33ecba75ab48bea6d1489cc0` |
-| [SHA256SUMS.txt](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/SHA256SUMS.txt) | `197 B` | `b1f835a00f95603203d21f7eb6438ee5c8f3f562bf324a40a7197a5df4b65c39` |
+| [Client ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-client-v1.0.4.zip) | `1,993,855 B` | `478fa615275ec4be92f7e2851ef70e3fc5b7673cbce40d7389dc1a7a7de9628d` |
+| [Server ZIP](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/KnoxQuest-server-lua-only-v1.0.4.zip) | `119,193 B` | `455c87a1989ecaf075ab41d7840d034853dcb838437591008ab2aa01e5e340ff` |
+| `KnoxQuest_Client.jar` (`3842c281c4`) | `370,837 B` | `3842c281c42444b3598380d53ff726328f04830e66917579255c4015478eaef4` |
+| [SHA256SUMS.txt](https://github.com/xhthc/knoxquest/releases/download/v1.0.4/SHA256SUMS.txt) | `197 B` | `730c3079aedc7fbee1c8a49bfd06b27caa98b4d16de303c8c0670b3e5dd75e3d` |
 
-[All releases](https://github.com/xhthc/knoxquest/releases) · [v1.0.2 checksums](https://github.com/xhthc/knoxquest/releases/download/v1.0.2/SHA256SUMS.txt)
+[All releases](https://github.com/xhthc/knoxquest/releases) · [v1.0.3 checksums](https://github.com/xhthc/knoxquest/releases/download/v1.0.3/SHA256SUMS.txt)
 
 ## FAQ
 
